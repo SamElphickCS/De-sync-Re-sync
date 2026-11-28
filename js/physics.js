@@ -9,10 +9,35 @@ import { sfxJump, sfxButton, sfxEchoButton, sfxCorrupt, sfxDoorOpen, sfxDoorClos
 import { emit } from './events.js';
 import { effectiveDelay, computeEcho, isInvincible } from './desync.js';
 
+const STEP_UP = 0.65;
+
+function terrainTopY(s, px, pz) {
+  const fn = s.terrain && s.islandArt && s.islandArt.userData && s.islandArt.userData.getSurfaceY;
+  if (typeof fn !== 'function') return null;
+  const cx = (s.min.x + s.max.x) * 0.5;
+  const cz = (s.min.z + s.max.z) * 0.5;
+  const r = HALF_W * 0.7;
+  let best = null;
+  const pts = [[px, pz], [px - r, pz], [px + r, pz], [px, pz - r], [px, pz + r]];
+  for (let i = 0; i < 5; i++) {
+    const x = pts[i][0], z = pts[i][1];
+    if (x < s.min.x || x > s.max.x || z < s.min.z || z > s.max.z) continue;
+    const v = fn(x - cx, z - cz);
+    if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+    const sy = s.min.y + v;
+    if (best === null || sy > best) best = sy;
+  }
+  return best;
+}
+
 export function overlapsAt(px, py, pz, s) {
-  return px - HALF_W < s.max.x && px + HALF_W > s.min.x &&
-         py < s.max.y && py + HEIGHT > s.min.y &&
-         pz - HALF_W < s.max.z && pz + HALF_W > s.min.z;
+  if (px - HALF_W >= s.max.x || px + HALF_W <= s.min.x ||
+      pz - HALF_W >= s.max.z || pz + HALF_W <= s.min.z) return false;
+  if (s.terrain) {
+    const topY = terrainTopY(s, px, pz);
+    return topY !== null && py < topY && py + HEIGHT > s.min.y;
+  }
+  return py < s.max.y && py + HEIGHT > s.min.y;
 }
 const overlaps = s => overlapsAt(S.pos.x, S.pos.y, S.pos.z, s);
 const isSolid = s => !(s.door && s.door.open) && !(s.phase && !s.phase.solid);
@@ -27,14 +52,20 @@ export function sampleGroundHeight(x, y, z) {
   for (const s of S.solids) {
     if (!isSolid(s)) continue;
     if (x + HALF_W <= s.min.x || x - HALF_W >= s.max.x || z + HALF_W <= s.min.z || z - HALF_W >= s.max.z) continue;
-    if (s.max.y > y + 0.45) continue;
     let sy = s.max.y;
     const fn = s.islandArt && s.islandArt.userData && s.islandArt.userData.getSurfaceY;
     if (typeof fn === 'function') {
-      const cx = (s.min.x + s.max.x) * 0.5;
-      const cz = (s.min.z + s.max.z) * 0.5;
-      sy = s.min.y + fn(x - cx, z - cz);
+      if (x < s.min.x || x > s.max.x || z < s.min.z || z > s.max.z) {
+        sy = s.terrain ? terrainTopY(s, x, z) : s.max.y;
+      } else {
+        const cx = (s.min.x + s.max.x) * 0.5;
+        const cz = (s.min.z + s.max.z) * 0.5;
+        const v = fn(x - cx, z - cz);
+        sy = (typeof v === 'number' && Number.isFinite(v)) ? (s.min.y + v) : (s.terrain ? terrainTopY(s, x, z) : null);
+      }
+      if (sy === null) continue;
     }
+    if (sy > y + 0.75) continue;
     if (best === null || sy > best) best = sy;
   }
   return best;
@@ -45,7 +76,24 @@ function moveAxis(k, d) {
   const { pos, vel } = S;
   pos[k] += d;
   for (const s of S.solids) {
-    if (!isSolid(s) || (S.ds.underclockThinWall && isThinWall(s)) || !overlaps(s)) continue;
+    if (!isSolid(s) || (S.ds.underclockThinWall && isThinWall(s))) continue;
+    if (pos.x - HALF_W >= s.max.x || pos.x + HALF_W <= s.min.x ||
+        pos.z - HALF_W >= s.max.z || pos.z + HALF_W <= s.min.z) continue;
+    if (s.terrain) {
+      const topY = terrainTopY(s, pos.x, pos.z);
+      if (topY === null || pos.y >= topY || pos.y + HEIGHT <= s.min.y) continue;
+      if (k === 'y') {
+        if (d < 0) { pos.y = topY; S.grounded = true; vel.y = 0; }
+        else if (pos.y + HEIGHT - d <= s.min.y + 0.35) { pos.y = s.min.y - HEIGHT; vel.y = 0; }
+      } else if (topY - pos.y <= STEP_UP) {
+        pos.y = topY;
+      } else {
+        pos[k] -= d;
+        vel[k] = 0;
+      }
+      continue;
+    }
+    if (!overlaps(s)) continue;
     if (k === 'y') {
       if (d < 0) { pos.y = s.max.y; S.grounded = true; } else pos.y = s.min.y - HEIGHT;
       vel.y = 0;
@@ -61,6 +109,11 @@ function depenetrate() {
   const { pos } = S;
   for (const s of S.solids) {
     if (!isSolid(s) || (S.ds.underclockThinWall && isThinWall(s)) || !overlaps(s)) continue;
+    if (s.terrain) {
+      const topY = terrainTopY(s, pos.x, pos.z);
+      if (topY !== null && topY - pos.y <= STEP_UP) pos.y = topY;
+      continue;
+    }
     const opts = [
       [s.max.x - (pos.x - HALF_W), 'x', 1], [(pos.x + HALF_W) - s.min.x, 'x', -1],
       [s.max.y - pos.y, 'y', 1], [(pos.y + HEIGHT) - s.min.y, 'y', -1],
@@ -71,7 +124,7 @@ function depenetrate() {
   }
 }
 
-const padHit = (b, x, y, z) => Math.abs(x - b.x) < 0.9 && Math.abs(z - b.z) < 0.9 && y > b.y - 0.2 && y < b.y + 0.6;
+const padHit = (b, x, y, z) => Math.abs(x - b.x) < 0.95 && Math.abs(z - b.z) < 0.95 && y > b.y - 0.4 && y < b.y + 0.75;
 let idleTime = 0, nextIdleEmit = 0.5;
 
 export function physStep(dt) {
@@ -106,10 +159,22 @@ export function physStep(dt) {
   vel.y = Math.max(vel.y - GRAVITY * dt, -30);
 
   depenetrate();
+  const wasGrounded = S.grounded;
   S.grounded = false;
   moveAxis('x', vel.x * dt);
   moveAxis('z', vel.z * dt);
   moveAxis('y', vel.y * dt);
+  if (wasGrounded && !S.grounded && vel.y <= 0) {
+    for (const s of S.solids) {
+      if (!isSolid(s) || !s.terrain) continue;
+      if (pos.x - HALF_W >= s.max.x || pos.x + HALF_W <= s.min.x ||
+          pos.z - HALF_W >= s.max.z || pos.z + HALF_W <= s.min.z) continue;
+      const topY = terrainTopY(s, pos.x, pos.z);
+      if (topY !== null && pos.y >= topY && pos.y - topY <= 0.45) {
+        pos.y = topY; S.grounded = true; vel.y = 0; break;
+      }
+    }
+  }
 
   S.simTime += dt;
   S.history.push(snapshot());
@@ -154,13 +219,13 @@ export function physStep(dt) {
     const lowered = S.simTime < lf.downUntil;
     if (lowered !== lf.lowered) { lf.lowered = lowered; if (lowered) { sfxDoorOpen(); emit('doorOpen'); } else { sfxDoorClose(); emit('doorClose'); } }
     const prevOffset = lf.curOffset;
-    const prevMaxY = lf.solid.max.y;
+    const prevSurf = lf.solid.terrain ? terrainTopY(lf.solid, pos.x, pos.z) : lf.solid.max.y;
     lf.curOffset = approach(lf.curOffset, lowered ? 0 : lf.offsetY, 4.5 * dt);
     const dy = lf.curOffset - prevOffset;
     lf.solid.min.y = lf.baseMinY + lf.curOffset;
     lf.solid.max.y = lf.baseMaxY + lf.curOffset;
-    if (dy !== 0 && pos.x + HALF_W > lf.solid.min.x && pos.x - HALF_W < lf.solid.max.x &&
-        pos.z + HALF_W > lf.solid.min.z && pos.z - HALF_W < lf.solid.max.z && Math.abs(pos.y - prevMaxY) < 0.25) {
+    if (dy !== 0 && prevSurf !== null && pos.x + HALF_W > lf.solid.min.x && pos.x - HALF_W < lf.solid.max.x &&
+        pos.z + HALF_W > lf.solid.min.z && pos.z - HALF_W < lf.solid.max.z && Math.abs(pos.y - prevSurf) < 0.35) {
       pos.y += dy;
     }
     if (lf.carriesExit) S.exitPos.y = lf.baseExitY + lf.curOffset;

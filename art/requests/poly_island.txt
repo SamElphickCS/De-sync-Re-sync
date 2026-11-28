@@ -1,8 +1,18 @@
-STATUS: DONE
+STATUS: PENDING
 ASSET: art/assets/poly_island.js
 BOUNDS: [12, 3.5, 16]
 PIVOT: bottom_center
 ROLE: platform
-DESCRIPTION: Faceted low-poly floating sky-island (options.width/height/depth, options.theme = 'meadow' | 'desert' | 'winter'). Solid colour per face/triangle (flatShading: true) with moderate triangle count: tapered craggy rocky underside narrowing toward y = 0, topped by a slightly bumpy undulating walkable surface near y = height.
+DESCRIPTION: Faceted low-poly floating sky-island (options.width/height/depth, options.theme = 'meadow' | 'desert' | 'winter'). Solid colour per face/triangle (flatShading: true) with irregular non-equilateral triangles over organically curved macro-undulating terrain, non-square rounded outline, overhanging biome rim lip, and tapered dirt/rock underside narrowing toward y = 0.
 REQUESTED_BY: coding agent
-NOTES: Top surface bumps MUST stay gentle (+/- 0.14 m around options.height) so player footing aligns with the collision box. Attach group.userData.getSurfaceY = (localX, localZ) => y (height relative to bottom_center pivot) so the game steps character feet accurately onto the bumpy terrain! 'meadow' = lush sunlit multi-tone greens + brown/grey rocky underside; 'desert' = warm sand/ochre multi-tone dunes + terracotta sandstone underside; 'winter' = snow-white/ice-blue cap + dark frosted slate underside with small icicles.
+REVISION 2026-11-28: Upgrade poly_island from mostly-flat square slabs to truly three-dimensional, curved, non-square organic floating islands with overhanging biome edges:
+1. ORGANIC NON-SQUARE PERIMETER: No square boxes or sharp 90-degree corners! Build a rounded, gently undulating organic footprint inside options.width x options.depth (preserving ~86-90% usable walkable width/depth through the interior while rounding corners and sculpting subtle natural edge lobes). Update group.userData.getSurfaceY(localX, localZ) so it returns `null` whenever (localX, localZ) is outside this organic top surface footprint!
+2. TWO-SCALE CURVED TERRAIN (Macro Hills + Curved Edge Roll-Off + Small Low-Poly Triangles):
+   - Smooth larger rolling hills & valleys across the interior (+/- 0.35 m to +/- 0.48 m around options.height, scaled gently on narrow islands so max walkable slope stays <= 28 degrees).
+   - Smoothly curve the outer ~1.2-1.8 m edge downward toward vertical (dropping ~0.45-0.65 m into the overhanging lip, like a rounded floating earth mound).
+   - Triangulate over that curved macro surface using irregular jittered non-equilateral low-poly triangles (flatShading: true, solid per-triangle colours) plus subtle micro-facet jitter (+/- 0.05 m). Scale grid spacing gracefully with island area so large islands (up to 22 x 66 m in Level 3) stay under ~6k triangles.
+3. OVERHANGING BIOME CAP OVER DIRT / ROCK UNDERSIDE:
+   - 'meadow': Multi-tone sunlit green faceted grass cap curves down and stops in a distinct chunky overhanging turf lip (~0.18-0.32 m overhang with scalloped low-poly edge tufts) above rich EARTHY BROWN DIRT making up the tapered craggy island body, with dark slate rock tips at the bottom.
+   - 'desert': Warm multi-tone ochre sand dune cap curves down and overhangs as a sculpted drifted sand/sandstone lip over LAYERED TERRACOTTA / CANYON ROCK making up the rugged tapered underside.
+   - 'winter': Faceted snow-white/ice-blue snow cap curves down and overhangs as thick sculpted snow eaves (with small hanging icicles) over DARK FROZEN EARTHY DIRT making up the tapered island body, with frosted slate rock near the bottom point.
+NOTES: Keep createAsset(options) signature (width, height, depth, theme, seed), PIVOT: bottom_center, castShadow = receiveShadow = true, and exact triangle-interpolated group.userData.getSurfaceY = (localX, localZ) => y | null matching the rendered top triangles (or `null` outside the organic rim).

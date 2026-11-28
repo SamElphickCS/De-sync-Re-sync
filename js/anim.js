@@ -55,7 +55,7 @@ function updateTerrainIK(art, x, y, z, yaw, grounded) {
   s.footOffsetL = clampVal(lY - cY, -0.25, 0.25);
   s.footOffsetR = clampVal(rY - cY, -0.25, 0.25);
   s.groundSlope = clampVal(Math.atan2(fY - bY, 0.5), -0.45, 0.45);
-  return clampVal(cY - y, -0.18, 0.18);
+  return clampVal(cY - y, -0.10, 0.10);
 }
 
 export function updateAnimations(dt) {

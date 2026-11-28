@@ -39,7 +39,7 @@ const PROPS = {
   poly_bush: { create: createPolyBush },
   poly_cactus: { create: createPolyCactus },
   poly_dead_bush: { create: createPolyDeadBush },
-  poly_winter_tree: { create: createPolyWinterTree },
+  poly_winter_tree: { create: createPolyWinterTree, size: [2.2, 5.2, 2.2] },
 };
 
 function track(...xs) { S.disposables.push(...xs); return xs[0]; }
@@ -71,10 +71,12 @@ function sampleIslandSurface(x, y, z, solids = S.solids) {
     const fn = s.islandArt && s.islandArt.userData && s.islandArt.userData.getSurfaceY;
     if (typeof fn !== 'function') continue;
     if (x < s.min.x || x > s.max.x || z < s.min.z || z > s.max.z) continue;
-    if (Math.abs(s.max.y - y) > 0.35) continue;
+    if (Math.abs(s.max.y - y) > 0.9) continue;
     const cx = (s.min.x + s.max.x) * 0.5;
     const cz = (s.min.z + s.max.z) * 0.5;
-    return s.min.y + fn(x - cx, z - cz);
+    const v = fn(x - cx, z - cz);
+    if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+    return s.min.y + v;
   }
   return y;
 }
@@ -88,12 +90,13 @@ export function addProp(p, parent = undefined, islandBox = null, islandArt = nul
   if (islandBox && islandArt?.userData?.getSurfaceY) {
     const cx = (islandBox[0] + islandBox[1]) * 0.5;
     const cz = (islandBox[4] + islandBox[5]) * 0.5;
-    sy = islandBox[2] + islandArt.userData.getSurfaceY(p.pos[0] - cx, p.pos[2] - cz);
+    const v = islandArt.userData.getSurfaceY(p.pos[0] - cx, p.pos[2] - cz);
+    if (typeof v === 'number' && Number.isFinite(v)) sy = islandBox[2] + v;
   } else {
     sy = sampleIslandSurface(p.pos[0], p.pos[1], p.pos[2]);
   }
   if (p.asset === 'floor_marking') {
-    py = Math.max(p.pos[1], sy) + 0.03;
+    py = sy + 0.04;
   } else if (BIOME_VEG.has(p.asset)) {
     py = sy - 0.04;
   }
@@ -102,8 +105,8 @@ export function addProp(p, parent = undefined, islandBox = null, islandArt = nul
   if (p.solid && def.size) {
     // collision from the prop's BOUNDS; quarter turns only
     const [w, h, d] = def.size, turned = Math.abs(Math.round((p.rotY || 0) / 90)) % 2 === 1;
-    const hx = (turned ? d : w) / 2, hz = (turned ? w : d) / 2, [x, y, z] = p.pos;
-    S.solids.push(aabb([x - hx, x + hx, y, y + h, z - hz, z + hz]));
+    const hx = (turned ? d : w) / 2, hz = (turned ? w : d) / 2, [x, , z] = p.pos;
+    S.solids.push(aabb([x - hx, x + hx, py, py + h, z - hz, z + hz]));
   }
   return art;
 }
@@ -137,6 +140,7 @@ export function buildLevel(L) {
     S.staticBlockers.push(art);
     const s = aabb(b);
     s.islandArt = art;
+    s.terrain = Boolean(typeof b[6] === 'string' && b[6].startsWith('island_') && (b[3] - b[2]) <= 4.8);
     S.solids.push(s);
   }
 
@@ -150,6 +154,7 @@ export function buildLevel(L) {
     s.min.y += lf.offsetY;
     s.max.y += lf.offsetY;
     s.islandArt = art;
+    s.terrain = Boolean(typeof lf.box[6] === 'string' && lf.box[6].startsWith('island_'));
     S.solids.push(s);
     S.lifts.push({
       group: liftGroup,
@@ -178,7 +183,7 @@ export function buildLevel(L) {
     const [x, y, z] = b.pos;
     const sy = sampleIslandSurface(x, y, z);
     S.buttons.push({
-      x, y, z,
+      x, y: sy, z,
       art: makePad(x, sy, z, createButton, 'amber'),
       doors: (b.doors || []).map(k => S.doors[k]),
       lifts: (b.lifts || []).map(k => S.lifts[k]),
@@ -189,7 +194,7 @@ export function buildLevel(L) {
     const [x, y, z] = b.pos;
     const sy = sampleIslandSurface(x, y, z);
     S.echoButtons.push({
-      x, y, z,
+      x, y: sy, z,
       art: makePad(x, sy, z, createEchoPad, 'cyan'),
       doors: (b.doors || []).map(k => S.doors[k]),
       lifts: (b.lifts || []).map(k => S.lifts[k]),
@@ -239,7 +244,8 @@ export function buildLevel(L) {
     if (typeof fn === 'function') {
       const cx = (lf.solid.min.x + lf.solid.max.x) * 0.5;
       const cz = (lf.solid.min.z + lf.solid.max.z) * 0.5;
-      lf.baseExitY = lf.baseMinY + fn(L.exit[0] - cx, L.exit[2] - cz);
+      const v = fn(L.exit[0] - cx, L.exit[2] - cz);
+      if (typeof v === 'number' && Number.isFinite(v)) lf.baseExitY = lf.baseMinY + v;
     }
     lf.exitSign = exitSign;
     S.exitPos.y = lf.baseExitY + lf.curOffset;

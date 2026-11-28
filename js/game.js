@@ -2,6 +2,7 @@
 import { S } from './state.js';
 import { LEVEL_PACKS, TEST_LEVELS } from './levels/index.js';
 import { buildLevel } from './level.js';
+import { sampleGroundHeight } from './physics.js';
 import { snapshot } from './echo.js';
 import { $ } from './util.js';
 import { banner, flashHud, showOverlay } from './hud.js';
@@ -37,7 +38,8 @@ export function loadLevel(i, pack, useCheckpoint = false) {
   const spawn = (useCheckpoint && S.checkpoint) ? S.checkpoint.pos : L.spawn;
   const face = (useCheckpoint && S.checkpoint) ? S.checkpoint.face : L.face;
   S.afterimages = [];   // their art was level-scoped, so js/art.js already disposed it on levelUnload
-  S.pos.set(...spawn); S.vel.set(0, 0, 0);
+  const spawnGround = sampleGroundHeight(spawn[0], spawn[1] + 1.0, spawn[2]);
+  S.pos.set(spawn[0], spawnGround !== null ? spawnGround : spawn[1], spawn[2]); S.vel.set(0, 0, 0);
   S.yaw = Math.atan2(-face[0], -face[1]); S.pitch = 0.35;
   S.simTime = 0; S.acc = 0; S.grounded = false; S.lastSnap = -9; S.wantSnap = false; S.jumpBuffer = 0; S.coyote = 0;
   S.corruptUntil = -1; S.desync = 0;
