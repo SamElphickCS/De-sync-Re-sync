@@ -150,6 +150,10 @@ class SlidingRateLimiter:
             q.append(now)
             return 0
 
+    def clear(self, key: str = "") -> None:
+        with self._lock:
+            self._buckets.pop(key, None)
+
 
 def _sanitize_log(value: object) -> str:
     return CTRL_RE.sub("?", str(value))[:160]
@@ -310,11 +314,12 @@ class TunnelManager:
                     m = TUNNEL_ORIGIN_RE.search(line)
                     if m and (m.start() == 0 or line[m.start() - 1].isspace() or line[m.start() - 1] in "|\"'("):
                         origin = m.group(0)
-                        with self._lock:
-                            self._tunnel_origin = origin
-                            self._status = "ready"
-                        if self.p2_token:
-                            print(f"  P2 Tunnel URL: {origin}/cli.html?key={self.p2_token}", flush=True)
+                        if origin != "https://api.trycloudflare.com":
+                            with self._lock:
+                                self._tunnel_origin = origin
+                                self._status = "ready"
+                            if self.p2_token:
+                                print(f"  P2 Tunnel URL: {origin}/cli.html?key={self.p2_token}", flush=True)
         except (OSError, ValueError):
             pass
         finally:
@@ -521,6 +526,12 @@ class RelayHandler(BaseHTTPRequestHandler):
         self.close_connection = True
         self._send_text(code, f"HTTP {code}")
 
+    def _is_direct_local(self) -> bool:
+        return (
+            self.client_address[0] in ("127.0.0.1", "::1")
+            and not any(h in self.headers for h in PROXY_HEADERS)
+        )
+
     def _client_source_key(self) -> str:
         # Behind cloudflared all sockets come from 127.0.0.1; CF-Connecting-IP isolates remote IPs.
         cf_ip = (self.headers.get("CF-Connecting-IP") or "").strip()
@@ -553,10 +564,12 @@ class RelayHandler(BaseHTTPRequestHandler):
             return False
 
         src = self._client_source_key()
-        retry = self.server.auth_limiter.retry_after(src)
-        if retry > 0:
-            self._send_text(429, "Too Many Requests", [("Retry-After", str(retry))])
-            return True
+        is_local = self._is_direct_local()
+        if not is_local:
+            retry = self.server.auth_limiter.retry_after(src)
+            if retry > 0:
+                self._send_text(429, "Too Many Requests", [("Retry-After", str(retry))])
+                return True
 
         keys = qs["key"]
         matched_token: str | None = None
@@ -574,6 +587,8 @@ class RelayHandler(BaseHTTPRequestHandler):
                     matched_token = self.server.p2_token
 
         if matched_token is not None:
+            if is_local:
+                self.server.auth_limiter.clear(src)
             is_https = self.headers.get("X-Forwarded-Proto", "").strip().lower() == "https"
             secure_attr = "; Secure" if is_https else ""
             self.send_response(302)
@@ -640,10 +655,7 @@ class RelayHandler(BaseHTTPRequestHandler):
         if self.headers.get("X-Requested-With") != "oos-relay":
             self._send_text(403, "Forbidden")
             return
-        if self.client_address[0] not in ("127.0.0.1", "::1"):
-            self._send_text(403, "Forbidden")
-            return
-        if any(h in self.headers for h in PROXY_HEADERS):
+        if not self._is_direct_local():
             self._send_text(403, "Forbidden")
             return
 

@@ -30,6 +30,7 @@ export function createBus(channelName = 'oos-p2-cli') {
 
   if (isRelayMode()) {
     const cid = 'c-' + Math.random().toString(36).slice(2, 10);
+    let authDead = false;
     const es = new EventSource('/api/events?cid=' + encodeURIComponent(cid));
     es.onmessage = e => {
       try {
@@ -37,8 +38,12 @@ export function createBus(channelName = 'oos-p2-cli') {
         if (isPlainObject(parsed)) dispatch(parsed);
       } catch (_) {}
     };
+    es.onerror = () => {
+      if (es.readyState === EventSource.CLOSED) authDead = true;
+    };
     return {
       send(msg) {
+        if (authDead) return;
         try {
           fetch('/api/msg', {
             method: 'POST',
@@ -49,11 +54,18 @@ export function createBus(channelName = 'oos-p2-cli') {
               'X-Client-Id': cid,
             },
             body: JSON.stringify(msg),
-          }).catch(() => {});
+          })
+            .then(res => {
+              if (res.status === 403) {
+                authDead = true;
+                try { es.close(); } catch (_) {}
+              }
+            })
+            .catch(() => {});
         } catch (_) {}
       },
       onMessage(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-      close() { listeners.clear(); try { es.close(); } catch (_) {} },
+      close() { authDead = true; listeners.clear(); try { es.close(); } catch (_) {} },
     };
   }
 

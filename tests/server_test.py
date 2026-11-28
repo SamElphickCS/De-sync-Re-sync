@@ -464,6 +464,47 @@ class ServerSecurityTests(unittest.TestCase):
         self.assertEqual(r.status, 200)
         c.close()
 
+        # Proxied/remote source locked out by failed auth STILL gets 429 even with valid ?key=
+        c = self._conn()
+        c.request("GET", f"/cli.html?key={P2_TOKEN}", headers=attacker_hdr)
+        r = c.getresponse()
+        r.read()
+        self.assertEqual(r.status, 429)
+        c.close()
+
+        # Direct loopback stale-cookie flood does NOT lock out valid local ?key= entry (clears stale lockout)
+        for _ in range(srv.AUTH_RATE_LIMIT + 5):
+            c = self._conn()
+            c.request(
+                "POST",
+                "/api/msg",
+                body=b'{"type":"hello"}',
+                headers={
+                    "Cookie": "oos_session=stale-old-token",
+                    "X-Requested-With": "oos-relay",
+                    "Content-Type": "application/json",
+                    "X-Client-Id": "stale",
+                },
+            )
+            r = c.getresponse()
+            r.read()
+            c.close()
+
+        c = self._conn()
+        c.request("GET", f"/index-3d.html?key={TOKEN}")
+        r = c.getresponse()
+        r.read()
+        self.assertEqual(r.status, 302)
+        fresh_cookie = [ck.split(";", 1)[0] for ck in (r.headers.get_all("Set-Cookie") or [])]
+        c.close()
+
+        c = self._conn()
+        c.request("GET", "/index-3d.html", headers={"Cookie": "; ".join(fresh_cookie)})
+        r = c.getresponse()
+        r.read()
+        self.assertEqual(r.status, 200)
+        c.close()
+
         # Another client IP can still authenticate cleanly
         c = self._conn()
         c.request("GET", f"/cli.html?key={P2_TOKEN}", headers={"CF-Connecting-IP": "203.0.113.20"})
@@ -696,6 +737,7 @@ class ServerSecurityTests(unittest.TestCase):
                 f"#!{sys.executable}\n"
                 "import time\n"
                 "print('https://evil.com/x', flush=True)\n"
+                "print('https://api.trycloudflare.com/tunnel', flush=True)\n"
                 "print('https://-bad.trycloudflare.com', flush=True)\n"
                 "print('https://sub.trycloudflare.com.attacker.org', flush=True)\n"
                 "print('https://alpha-01.trycloudflare.com/', flush=True)\n"
