@@ -4,10 +4,11 @@ import { S } from './state.js';
 import { lerp, lerpAngle } from './util.js';
 import { sample, echoCorrupt } from './echo.js';
 import { scene, camera, glitchPass, player, ghost, ghostMat, ghostWire, ghostRingMat,
-  tetherGeo, tetherMat, TETHER_N, CYAN, RED } from './scene.js';
+  tetherGeo, tetherMat, TETHER_N, RED } from './scene.js';
+import { getDesyncColor, effectiveDelay, isSpatialActive } from './desync.js';
 
 const ray = new THREE.Raycaster();
-const tmpV = new THREE.Vector3(), back = new THREE.Vector3();
+const tmpV = new THREE.Vector3(), back = new THREE.Vector3(), modeCol = new THREE.Color();
 
 // Other modules can take over the camera (e.g. death replays) by setting this to a function(camera).
 export const cameraOverride = { fn: null };
@@ -28,16 +29,23 @@ export function updateVisuals(dt, t) {
   if (Math.random() < (corrupt ? 0.4 : 0.05)) ghost.position.x += (Math.random() - 0.5) * (corrupt ? 0.6 : 0.25);
   if (Math.hypot(echo.vx, echo.vz) > 0.5) ghost.rotation.y = Math.atan2(echo.vx, echo.vz);
   const near = Math.hypot(echo.x - pos.x, echo.y - pos.y, echo.z - pos.z) < 0.4;
-  const col = corrupt ? RED : CYAN;
+  const col = corrupt ? RED : modeCol.setHex(getDesyncColor());
   ghostMat.color.copy(col); ghostWire.color.copy(col); ghostRingMat.color.copy(col); tetherMat.color.copy(col);
   ghostMat.opacity = (near ? 0.08 : 0.28) + Math.random() * 0.12;
   ghostWire.opacity = near ? 0.05 : 0.22;
 
   // tether
-  const arr = tetherGeo.attributes.position.array, t0 = Math.max(S.history[0].t, S.simTime - L.delay);
+  const arr = tetherGeo.attributes.position.array;
+  const directTether = S.ds.frozen || isSpatialActive() || S.ds.gridSize > 0;
+  const t0 = Math.max(S.history[0].t, S.simTime - effectiveDelay());
   for (let i = 0; i < TETHER_N; i++) {
-    const s = sample(lerp(t0, S.simTime, i / (TETHER_N - 1)));
-    arr[i * 3] = s.x; arr[i * 3 + 1] = s.y + 0.9; arr[i * 3 + 2] = s.z;
+    const k = i / (TETHER_N - 1);
+    if (directTether) {
+      arr[i * 3] = lerp(echo.x, pos.x, k); arr[i * 3 + 1] = lerp(echo.y, pos.y, k) + 0.9; arr[i * 3 + 2] = lerp(echo.z, pos.z, k);
+    } else {
+      const s = sample(lerp(t0, S.simTime, k));
+      arr[i * 3] = s.x; arr[i * 3 + 1] = s.y + 0.9; arr[i * 3 + 2] = s.z;
+    }
   }
   tetherGeo.attributes.position.needsUpdate = true;
 

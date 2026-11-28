@@ -8,6 +8,7 @@ import { $ } from './util.js';
 import { banner, flashHud, showOverlay } from './hud.js';
 import { sfxWin, sfxFail } from './audio.js';
 import { emit } from './events.js';
+import { resetTransientDesync } from './desync.js';
 
 export function loadLevel(i) {
   clearTimeout(S.winTimer);
@@ -20,6 +21,7 @@ export function loadLevel(i) {
   S.simTime = 0; S.acc = 0; S.grounded = false; S.lastSnap = -9; S.wantSnap = false; S.jumpBuffer = 0; S.coyote = 0;
   S.corruptUntil = -1; S.desync = 0;
   S.history = [snapshot()]; S.echo = S.history[0];
+  resetTransientDesync();
 
   $('lvlname').textContent = L.name; $('lvlname').dataset.text = L.name;
   $('delay').textContent = `ECHO DELAY  ${L.delay.toFixed(1)}s`;

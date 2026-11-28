@@ -1,0 +1,251 @@
+/* P2 Breach Terminal — phosphor CRT hacker aesthetic for cli.html */
+:root {
+  --cli-bg: #020705;
+  --cli-green: #00ff66;
+  --cli-dim: #1c6b42;
+  --cli-fg: #c9ffe0;
+  --cli-accent: #00f0ff;
+  --cli-danger: #ff2e63;
+  --cli-font: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+}
+
+body.cli-standalone {
+  margin: 0;
+  height: 100vh;
+  background: var(--cli-bg);
+  color: var(--cli-fg);
+  font-family: var(--cli-font);
+  overflow: hidden;
+}
+body.cli-standalone #app { height: 100%; }
+
+.cli-term {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 255, 102, .035) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, #04150d 0%, #020705 78%);
+  color: var(--cli-fg);
+  font-family: var(--cli-font);
+  font-size: 12.5px;
+  text-shadow: 0 0 6px rgba(0, 255, 102, .22);
+}
+
+/* Subtle CRT vignette */
+.cli-term::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 70px rgba(0, 0, 0, .72);
+}
+
+.cli-term.cli-flash { animation: cli-glitch-flash .16s steps(2) 1; }
+@keyframes cli-glitch-flash {
+  0% { filter: brightness(1.35) contrast(1.2); transform: translateX(2px); }
+  50% { filter: hue-rotate(12deg) brightness(1.15); transform: translateX(-2px); }
+  100% { filter: none; transform: none; }
+}
+
+.cli-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--cli-dim);
+  background: rgba(0, 20, 10, .75);
+}
+.cli-title {
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: .12em;
+  color: var(--cli-green);
+  text-shadow: 1px 0 var(--cli-danger), -1px 0 var(--cli-accent), 0 0 10px rgba(0, 255, 102, .5);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cli-link {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  letter-spacing: .12em;
+  padding: 2px 7px;
+  border: 1px solid var(--cli-danger);
+  color: var(--cli-danger);
+  white-space: nowrap;
+}
+.cli-link.on { border-color: var(--cli-green); color: var(--cli-green); }
+.cli-dot {
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+  animation: cli-blink 1s infinite steps(2);
+}
+@keyframes cli-blink { 50% { opacity: .2; } }
+
+.cli-telemetry {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 12px;
+  font-size: 11px;
+  letter-spacing: .06em;
+  border-bottom: 1px dashed var(--cli-dim);
+  background: rgba(0, 255, 102, .03);
+}
+.cli-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.cli-badge {
+  padding: 1px 7px;
+  font-weight: 700;
+  color: #020705;
+  background: var(--cli-accent);
+  box-shadow: 0 0 10px var(--cli-accent);
+  text-shadow: none;
+}
+.cli-meta { color: var(--cli-fg); opacity: .88; }
+.cli-bar { margin-left: auto; color: var(--cli-green); font-weight: 700; }
+.cli-bar.danger { color: var(--cli-danger); text-shadow: 0 0 10px var(--cli-danger); }
+.cli-coords-row { font-size: 10.5px; opacity: .82; }
+.cli-coords { color: #7dffb3; }
+.cli-mods { margin-left: auto; color: var(--cli-accent); font-weight: 700; }
+.cli-mods:empty { display: none; }
+
+.cli-log {
+  flex: 1;
+  min-height: 90px;
+  overflow-y: auto;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.cli-line {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font: inherit;
+  line-height: 1.42;
+}
+.cli-banner { color: var(--cli-green); font-size: 11.5px; opacity: .92; margin-bottom: 4px; }
+.cli-cmd { color: var(--cli-accent); }
+.cli-ok { color: var(--cli-green); }
+.cli-err { color: var(--cli-danger); text-shadow: 0 0 8px rgba(255, 46, 99, .45); }
+.cli-info { color: var(--cli-fg); opacity: .8; }
+
+/* TUI Payload Deck */
+.cli-deck {
+  padding: 7px 12px 8px;
+  border-top: 1px solid var(--cli-dim);
+  border-bottom: 1px solid var(--cli-dim);
+  background: rgba(0, 18, 9, .82);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cli-deck-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  letter-spacing: .1em;
+  color: var(--cli-green);
+}
+.cli-toggle {
+  background: transparent;
+  border: 1px dashed var(--cli-dim);
+  color: #7dffb3;
+  font: inherit;
+  font-size: 10.5px;
+  padding: 1px 6px;
+  cursor: pointer;
+}
+.cli-toggle:hover { border-color: var(--cli-green); color: var(--cli-green); }
+.cli-toggle.on {
+  border-style: solid;
+  border-color: var(--cli-danger);
+  color: var(--cli-danger);
+  box-shadow: 0 0 8px rgba(255, 46, 99, .4);
+}
+.cli-deck-rows { display: flex; flex-direction: column; gap: 5px; }
+.cli-deck-group { display: flex; align-items: baseline; gap: 7px; }
+.cli-deck-label {
+  font-size: 10px;
+  letter-spacing: .1em;
+  color: var(--cli-dim);
+  min-width: 64px;
+  flex-shrink: 0;
+}
+.cli-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.cli-chip {
+  --chip-col: var(--cli-green);
+  background: rgba(0, 12, 6, .9);
+  border: 1px solid var(--chip-col);
+  color: var(--chip-col);
+  font-family: var(--cli-font);
+  font-size: 11px;
+  letter-spacing: .06em;
+  padding: 2px 6px;
+  cursor: pointer;
+  text-shadow: 0 0 6px var(--chip-col);
+  transition: background .08s, color .08s, box-shadow .08s;
+}
+.cli-chip:hover {
+  background: var(--chip-col);
+  color: #020705;
+  text-shadow: none;
+  box-shadow: 0 0 10px var(--chip-col);
+}
+.cli-chip:active { transform: translateY(1px); }
+
+/* Prompt */
+.cli-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-top: 1px solid var(--cli-accent);
+  background: rgba(0, 10, 5, .95);
+}
+.cli-ps1 {
+  color: var(--cli-green);
+  font-weight: 700;
+  user-select: none;
+  white-space: nowrap;
+}
+.cli-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  color: var(--cli-fg);
+  font: inherit;
+  caret-color: var(--cli-green);
+}
+.cli-input::placeholder { color: rgba(125, 255, 179, .32); }
+.cli-exec {
+  background: transparent;
+  border: 1px solid var(--cli-green);
+  color: var(--cli-green);
+  font-family: var(--cli-font);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  padding: 3px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cli-exec:hover {
+  background: var(--cli-green);
+  color: #020705;
+  text-shadow: none;
+  box-shadow: 0 0 10px var(--cli-green);
+}

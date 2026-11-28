@@ -6,6 +6,7 @@ import { doSnap, sample, snapshot, echoCorrupt } from './echo.js';
 import { win, fail } from './game.js';
 import { sfxJump, sfxButton, sfxEchoButton, sfxCorrupt, sfxDoorOpen, sfxDoorClose } from './audio.js';
 import { emit } from './events.js';
+import { effectiveDelay, computeEcho, isInvincible } from './desync.js';
 
 export function overlapsAt(px, py, pz, s) {
   return px - HALF_W < s.max.x && px + HALF_W > s.min.x &&
@@ -65,9 +66,11 @@ export function physStep(dt) {
   vel.x = approach(vel.x, ix * speed, a);
   vel.z = approach(vel.z, iz * speed, a);
 
+  if (S.grounded) S.ds.airJumpsLeft = S.ds.extraJumps;
   S.coyote = S.grounded ? 0.1 : S.coyote - dt;
   S.jumpBuffer -= dt;
   if (S.jumpBuffer > 0 && S.coyote > 0) { vel.y = JUMP_V; S.jumpBuffer = 0; S.coyote = 0; sfxJump(); }
+  else if (S.jumpBuffer > 0 && S.ds.airJumpsLeft > 0) { vel.y = JUMP_V; S.jumpBuffer = 0; S.ds.airJumpsLeft--; sfxJump(); }
   vel.y = Math.max(vel.y - GRAVITY * dt, -30);
 
   depenetrate();
@@ -78,9 +81,10 @@ export function physStep(dt) {
 
   S.simTime += dt;
   S.history.push(snapshot());
-  const cutoff = S.simTime - L.delay;
-  while (S.history.length > 2 && S.history[1].t <= cutoff) S.history.shift();
-  const echo = S.echo = sample(cutoff);
+  const delay = effectiveDelay();
+  const keep = S.simTime - Math.max(delay, L.delay);
+  while (S.history.length > 2 && S.history[1].t <= keep) S.history.shift();
+  const echo = S.echo = computeEcho(sample(S.simTime - delay));
   S.desync = Math.max(0, S.desync - DESYNC_DECAY * dt);
 
   // standing still (for echo taunts etc.)
@@ -118,13 +122,13 @@ export function physStep(dt) {
     l.active = ph < l.onTime;
     l.warn = !l.active && l.period - ph < 0.3;
     if (!l.active) continue;
-    if (overlaps(l)) { fail('LASERED'); return; }
+    if (overlaps(l) && !isInvincible()) { fail('LASERED'); return; }
     if (overlapsAt(echo.x, echo.y, echo.z, l)) {
       if (!echoCorrupt()) { sfxCorrupt(); emit('corrupt'); }
       S.corruptUntil = S.simTime + CORRUPT_LINGER;
     }
   }
-  for (const s of S.spikes) if (overlaps(s)) { fail('SPIKED'); return; }
+  for (const s of S.spikes) if (overlaps(s) && !isInvincible()) { fail('SPIKED'); return; }
 
   emit('step');                       // per-physics-step hook for features (e.g. crash triggers)
   if (S.state !== 'play') return;

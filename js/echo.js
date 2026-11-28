@@ -8,6 +8,7 @@ import { flashHud } from './hud.js';
 import { sfxSnap } from './audio.js';
 import { fail } from './game.js';
 import { emit } from './events.js';
+import { isSpatialActive, snapToGrid, syncEcho } from './desync.js';
 
 export function snapshot() {
   const { pos, vel } = S;
@@ -27,32 +28,50 @@ export function sample(t) {
 
 export const echoCorrupt = () => S.simTime < S.corruptUntil;
 
-export function doSnap() {
-  if (S.simTime - S.lastSnap < SNAP_COOLDOWN) return;
-  const target = sample(S.simTime - S.L.delay);
-  const { pos } = S;
-  const dist = Math.hypot(target.x - pos.x, target.y - pos.y, target.z - pos.z);
+export function doSnap(opts = {}) {
+  if (S.state !== 'play' || S.simTime - S.lastSnap < SNAP_COOLDOWN) return;
+  const e = S.echo;
+  const target = S.ds.gridSize > 0
+    ? { ...e, x: snapToGrid(e.x), y: snapToGrid(e.y), z: snapToGrid(e.z) }
+    : e;
+  const { pos, vel } = S;
+  const dx = target.x - pos.x, dy = target.y - pos.y, dz = target.z - pos.z;
+  const dist = Math.hypot(dx, dy, dz);
   const corrupt = echoCorrupt();
+  const rubberband = S.ds.mode === 'rubberband' || Boolean(opts && opts.rubberband);
+  const direct = rubberband || S.ds.frozen || isSpatialActive() || S.ds.gridSize > 0;
 
-  // afterimages along the path being undone
+  // afterimages along the path being undone (or straight line for spatial/frozen/rubberband)
   const n = 8;
   for (let i = 1; i <= n; i++) {
-    const s = sample(lerp(target.t, S.simTime, i / (n + 1)));
+    const f = i / (n + 1);
+    const s = direct
+      ? { x: lerp(pos.x, target.x, f), y: lerp(pos.y, target.y, f), z: lerp(pos.z, target.z, f) }
+      : sample(lerp(target.t, S.simTime, f));
     const m = new THREE.Mesh(bodyGeo, afterMatBase.clone());
     m.position.set(s.x, s.y, s.z); m.userData.life = 0.25 + 0.5 * (i / n);
     scene.add(m); S.afterimages.push(m);
   }
 
-  S.stutterFrom.copy(pos); S.stutterUntil = performance.now() / 1000 + 0.14;
-  pos.set(target.x, target.y, target.z);          // velocity is KEPT: snapping preserves momentum
-  S.history = [{ ...target, t: S.simTime }];      // echo re-anchors here; you can't chain snaps further back
-  S.echo = S.history[0];
+  if (rubberband) {
+    if (dist > 0.05) {
+      const p = S.ds.rubberbandPower;
+      vel.set((dx / dist) * p, Math.max((dy / dist) * p, p * 0.3), (dz / dist) * p);
+      S.grounded = false;
+    }
+  } else {
+    S.stutterFrom.copy(pos); S.stutterUntil = performance.now() / 1000 + 0.14;
+    pos.set(target.x, target.y, target.z);          // velocity is KEPT: snapping preserves momentum
+    S.history = [{ ...target, t: S.simTime }];      // echo re-anchors here; you can't chain snaps further back
+    syncEcho();
+  }
+
   S.lastSnap = S.simTime;
   S.desync += SNAP_COST;
 
   S.glitch = Math.min(1.2, 0.5 + dist / 10); S.shake = 0.25 + Math.min(0.4, dist / 40);
   flashHud(); sfxSnap();
-  emit('snap', { dist });
+  emit('snap', { dist, rubberband });
 
   if (corrupt) fail('CORRUPTED');
   else if (S.desync > 1.001) fail('OVERLOAD');

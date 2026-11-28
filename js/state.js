@@ -15,6 +15,13 @@ export const S = {
   lastSnap: -9, wantSnap: false,
   corruptUntil: -1, desync: 0,
 
+  // P2 desync overrides (managed by js/desync.js)
+  ds: {
+    mode: 'temporal', delay: null, spatialOffset: [0, 0, 0],
+    rubberbandPower: 14, frozen: false, invincibleUntil: -1,
+    extraJumps: 0, airJumpsLeft: 0, tickScale: 1, gridSize: 0,
+  },
+
   // camera + effects
   yaw: 0, pitch: 0.35,
   glitch: 0, spike: 0, shake: 0,

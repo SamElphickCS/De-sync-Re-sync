@@ -6,8 +6,9 @@ import * as narrator from './narrator.js';
 import * as taunts from './taunts.js';
 import * as replays from './replays.js';
 import * as crash from './crash.js';
+import * as cli from './cli.js';
 
-const FEATURES = [narrator, taunts, replays, crash];
+const FEATURES = [narrator, taunts, replays, crash, cli];
 
 export function tickFeatures(dt, t) {
   for (const f of FEATURES) if (f.tick) f.tick(dt, t);

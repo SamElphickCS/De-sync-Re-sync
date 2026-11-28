@@ -23,7 +23,7 @@ function frame(now) {
   if (S.keys.has('ArrowDown')) S.pitch = Math.max(-0.25, S.pitch - 1.5 * dt);
 
   if (S.state === 'play') {
-    S.acc += dt;
+    S.acc += dt * S.ds.tickScale;
     while (S.acc >= STEP && S.state === 'play') { physStep(STEP); S.acc -= STEP; }
   }
   updateVisuals(dt, now / 1000);
