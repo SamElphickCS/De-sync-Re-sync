@@ -1,4 +1,4 @@
-STATUS: PENDING
+STATUS: DONE
 ASSET: art/assets/exit.js
 BOUNDS: [2.2, 2.6, 0.6]
 PIVOT: bottom_center

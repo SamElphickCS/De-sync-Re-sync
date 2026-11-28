@@ -292,11 +292,13 @@ export function buildRunnerSilhouette(mats) {
 
 export function createRunnerAnimator(rig, options = {}) {
   const allowDance = !!options.allowDance;
+  const allowSmug = !!options.allowSmug;
   const cur = new Float32Array(21);
   const tgt = new Float32Array(21);
   cur[1] = 1;
   cur[2] = 1;
   let lastTime = -1;
+  let spinY = 0;
 
   const update = (time, anim = 'idle', animTime = 0, speed = 0, sinceSnap = Infinity) => {
     const dt = (lastTime < 0 || time < lastTime || time - lastTime > 0.5)
@@ -311,6 +313,15 @@ export function createRunnerAnimator(rig, options = {}) {
 
     let mode = anim;
     if (mode === 'dance' && !allowDance) mode = 'idle';
+    if (mode === 'smug' && !allowSmug) mode = 'idle';
+
+    if (mode === 'victory') {
+      spinY = (spinY + 5.0 * dt) % (Math.PI * 2);
+    } else if (spinY !== 0) {
+      if (spinY > Math.PI) spinY -= Math.PI * 2;
+      spinY *= Math.exp(-dt / 0.08);
+      if (Math.abs(spinY) < 0.002) spinY = 0;
+    }
 
     if (mode === 'run' || mode === 'sprint') {
       const isSprint = mode === 'sprint' || speed >= 8;
@@ -416,6 +427,76 @@ export function createRunnerAnimator(rig, options = {}) {
       tgt[10] = -0.35 * inv;
       tgt[12] = -0.35 * inv;
       tgt[13] = 0.35 * inv;
+    } else if (mode === 'victory') {
+      const hop = Math.abs(Math.sin(animTime * 5.2));
+      tgt[0] = 0.14 * hop;
+      tgt[3] = -0.08;
+      tgt[6] = -0.20;
+      tgt[9] = -0.45;
+      tgt[10] = -0.35;
+      tgt[11] = -1.2;
+      tgt[12] = -2.45 + 0.35 * Math.sin(animTime * 10.4);
+      tgt[13] = 0.25;
+      tgt[14] = -0.35;
+      tgt[15] = -0.18 * hop;
+      tgt[16] = 0.38 * hop;
+      tgt[17] = -0.18 * hop;
+      tgt[18] = 0.38 * hop;
+    } else if (mode === 'bored') {
+      const c = animTime % 6.0;
+      const tap = Math.max(0, Math.sin(animTime * 7.5));
+      tgt[5] = 0.08;
+      if (c < 3.2) {
+        tgt[6] = 0.32;
+        tgt[7] = -0.35;
+        tgt[9] = -1.15;
+        tgt[10] = 0.25;
+        tgt[11] = -1.25;
+      } else {
+        tgt[6] = 0.06;
+        tgt[7] = 0.45 * Math.sin((c - 3.2) * 2.2);
+        tgt[9] = 0.05;
+        tgt[10] = -0.08;
+        tgt[11] = -0.3;
+      }
+      tgt[12] = 0.12;
+      tgt[13] = 0.14;
+      tgt[14] = -0.55;
+      tgt[17] = -0.14 * tap;
+      tgt[18] = 0.22 * tap;
+    } else if (mode === 'hurt') {
+      const u = Math.min(1, animTime / 0.3);
+      const fl = Math.sin(u * Math.PI);
+      tgt[0] = -0.10 * fl;
+      tgt[20] = -0.08 * fl;
+      tgt[3] = -0.45 * fl;
+      tgt[6] = -0.35 * fl;
+      tgt[8] = 0.22 * fl;
+      tgt[9] = -0.55 * fl;
+      tgt[10] = -0.65 * fl;
+      tgt[11] = -0.5 * fl;
+      tgt[12] = -0.55 * fl;
+      tgt[13] = 0.65 * fl;
+      tgt[14] = -0.5 * fl;
+      tgt[15] = -0.25 * fl;
+      tgt[16] = 0.48 * fl;
+      tgt[17] = 0.15 * fl;
+      tgt[18] = 0.25 * fl;
+    } else if (mode === 'smug') {
+      const sh = Math.pow(Math.max(0, Math.sin(animTime * 2.8)), 4);
+      tgt[0] = -0.02 + 0.015 * Math.sin(animTime * 2.4);
+      tgt[3] = -0.08;
+      tgt[5] = -0.11 + 0.04 * Math.sin(animTime * 2.4);
+      tgt[7] = 0.22 * Math.sin(animTime * 1.9);
+      tgt[8] = 0.24;
+      tgt[9] = -0.85 + 0.45 * sh;
+      tgt[10] = 0.38 - 0.72 * sh;
+      tgt[11] = -1.35 + 0.45 * sh;
+      tgt[12] = -0.85 + 0.45 * sh;
+      tgt[13] = -0.38 + 0.72 * sh;
+      tgt[14] = -1.35 + 0.45 * sh;
+      tgt[15] = -0.06;
+      tgt[16] = 0.12;
     } else if (mode === 'dance') {
       const beat = animTime * 6.2;
       const b1 = Math.sin(beat);
@@ -457,6 +538,7 @@ export function createRunnerAnimator(rig, options = {}) {
     }
 
     rig.bodyRig.position.set(0, cur[0], cur[20]);
+    rig.bodyRig.rotation.y = spinY;
     rig.bodyRig.scale.set(cur[2], cur[1], cur[2]);
 
     rig.torso.rotation.set(cur[3], cur[4], cur[5]);

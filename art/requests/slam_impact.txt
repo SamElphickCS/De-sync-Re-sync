@@ -1,4 +1,4 @@
-STATUS: PENDING
+STATUS: DONE
 ASSET: art/assets/slam_impact.js
 BOUNDS: [5, 6, 5]
 PIVOT: bottom_center

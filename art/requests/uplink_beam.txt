@@ -1,4 +1,4 @@
-STATUS: PENDING
+STATUS: DONE
 ASSET: art/assets/uplink_beam.js
 BOUNDS: [0.6, 0.6, 20]
 PIVOT: center

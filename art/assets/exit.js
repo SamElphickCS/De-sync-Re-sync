@@ -10,7 +10,10 @@ export function createAsset(options = {}) {
 
   const group = new THREE.Group();
   const root = new THREE.Group();
-  root.scale.set(w / BOUNDS[0], h / BOUNDS[1], d / BOUNDS[2]);
+  const sx = w / BOUNDS[0];
+  const sy = h / BOUNDS[1];
+  const sz = d / BOUNDS[2];
+  root.scale.set(sx, sy, sz);
   group.add(root);
 
   const frameMat = new THREE.MeshStandardMaterial({
@@ -51,7 +54,7 @@ export function createAsset(options = {}) {
     root.add(strip);
   }
 
-  // Twin side pylons + upper hexagonal arch frame (middle kept completely open)
+  // Twin side pylons + upper hexagonal arch frame
   const pylonGeo = new THREE.BoxGeometry(0.24, 1.92, 0.44);
   const archSlantGeo = new THREE.BoxGeometry(0.22, 0.72, 0.40);
   const nodeGeo = new THREE.BoxGeometry(0.08, 0.14, 0.48);
@@ -108,7 +111,7 @@ export function createAsset(options = {}) {
   const innerGyro = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.022, 6, 16), mintGlowMat);
   portalCenter.add(innerGyro);
 
-  // Hollow holographic rim halo (interior r < 0.66 is completely open air)
+  // Hollow holographic rim halo (interior r < 0.66 is open air)
   const rimHoloMat = createHoloShaderMaterial(PALETTE.safeMint, {
     opacity: 0.42,
     scanDensity: 16.0,
@@ -129,18 +132,116 @@ export function createAsset(options = {}) {
     moteGroup.add(mote);
   }
 
-  group.userData.state = {};
+  // Activation burst meshes
+  const actRingMat = new THREE.MeshBasicMaterial({
+    color: PALETTE.safeMint,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+  });
+  const actRing = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.86, 24), actRingMat);
+  actRing.visible = false;
+  portalCenter.add(actRing);
+
+  const actCoreMat = new THREE.MeshBasicMaterial({
+    color: 0xccffee,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const actCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), actCoreMat);
+  actCore.visible = false;
+  portalCenter.add(actCore);
+
+  let firstTime = -1;
+  let actStart = -1;
+
+  group.userData.state = { activated: false };
   group.userData.update = (time, desyncState) => {
     if (!desyncState) return;
-    outerGyro.rotation.z = time * 0.65;
-    innerGyro.rotation.z = -time * 1.1;
-    innerGyro.rotation.y = Math.sin(time * 1.4) * 0.14;
-    moteGroup.rotation.z = time * 1.5;
+    if (firstTime < 0) firstTime = time;
+
+    const s = group.userData.state || {};
+    const matElapsed = Math.max(0, time - firstTime);
+
+    // Materialise over first 0.6s
+    let matScaleX = 1, matScaleY = 1, matSpin = 0, matFlare = 0;
+    if (matElapsed < 0.6) {
+      const m = matElapsed / 0.6;
+      const e = 1 - Math.pow(1 - m, 3);
+      matScaleX = 0.25 + 0.75 * e;
+      matScaleY = 0.1 + 0.9 * e;
+      matSpin = (1 - e) * 6.0;
+      matFlare = (1 - m) * 1.4;
+    }
+    root.scale.set(sx * matScaleX, sy * matScaleY, sz);
+
+    if (s.activated && actStart < 0) {
+      actStart = time;
+    } else if (!s.activated) {
+      actStart = -1;
+    }
 
     rimHoloMat.uniforms.uTime.value = time;
-    const pulse = Math.sin(time * 3.0);
-    mintGlowMat.emissiveIntensity = 1.4 + 0.55 * pulse;
-    rimHoloMat.uniforms.uOpacity.value = 0.36 + 0.14 * pulse;
+
+    if (actStart >= 0) {
+      const u = Math.min(1, Math.max(0, (time - actStart) / 1.0));
+      const spinBoost = u * u * 18.0;
+      outerGyro.rotation.z = time * 0.65 + spinBoost;
+      innerGyro.rotation.z = -time * 1.1 - spinBoost * 1.4;
+      innerGyro.rotation.y = Math.sin(time * 6.0) * 0.25;
+      moteGroup.rotation.z = time * 1.5 + spinBoost * 1.6;
+
+      let portalScale = 1.0;
+      if (u < 0.45) {
+        const p = u / 0.45;
+        portalScale = 1.0 + 0.12 * Math.sin(p * Math.PI);
+        mintGlowMat.emissiveIntensity = 1.8 + p * 3.0;
+        rimHoloMat.uniforms.uOpacity.value = 0.5 + p * 0.45;
+        actRing.visible = true;
+        actRingMat.opacity = p * 0.85;
+        actRing.scale.setScalar(1.0 - p * 0.25);
+        actCore.visible = false;
+      } else {
+        const c = (u - 0.45) / 0.55;
+        const inv = 1 - c;
+        portalScale = Math.max(0.02, inv * inv);
+        mintGlowMat.emissiveIntensity = 4.8 * inv;
+        rimHoloMat.uniforms.uOpacity.value = 0.95 * inv;
+        actRing.visible = c < 0.85;
+        actRingMat.opacity = 0.85 * inv;
+        actRing.scale.setScalar(0.75 * inv);
+
+        const flash = Math.exp(-Math.pow((u - 0.72) / 0.12, 2));
+        actCore.visible = flash > 0.02;
+        actCoreMat.opacity = flash;
+        actCore.scale.setScalar(0.4 + flash * 1.8);
+        actCore.rotation.set(time * 8, time * 10, 0);
+      }
+      outerGyro.scale.setScalar(portalScale);
+      innerGyro.scale.setScalar(portalScale);
+      rimHalo.scale.setScalar(portalScale);
+      moteGroup.scale.setScalar(portalScale);
+    } else {
+      outerGyro.scale.setScalar(1);
+      innerGyro.scale.setScalar(1);
+      rimHalo.scale.setScalar(1);
+      moteGroup.scale.setScalar(1);
+      actRing.visible = false;
+      actCore.visible = false;
+
+      outerGyro.rotation.z = time * 0.65 + matSpin;
+      innerGyro.rotation.z = -time * 1.1 - matSpin * 1.3;
+      innerGyro.rotation.y = Math.sin(time * 1.4) * 0.14;
+      moteGroup.rotation.z = time * 1.5;
+
+      const pulse = Math.sin(time * 3.0);
+      mintGlowMat.emissiveIntensity = 1.4 + 0.55 * pulse + matFlare;
+      rimHoloMat.uniforms.uOpacity.value = 0.36 + 0.14 * pulse + matFlare * 0.25;
+    }
   };
 
   return group;

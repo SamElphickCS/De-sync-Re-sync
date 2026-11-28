@@ -64,7 +64,7 @@ export function createAsset(options = {}) {
   baseRing.receiveShadow = false;
   rig.root.add(baseRing);
 
-  const animator = createRunnerAnimator(rig, { allowDance: true });
+  const animator = createRunnerAnimator(rig, { allowDance: true, allowSmug: true });
 
   group.userData.state = { anim: 'idle', animTime: 0, speed: 0, opacity: 1 };
   group.userData.update = (time, desyncState) => {

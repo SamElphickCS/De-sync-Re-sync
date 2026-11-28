@@ -51,7 +51,7 @@ export function createAsset(options = {}) {
   rig.root.scale.set(w / BOUNDS[0], h / BOUNDS[1], d / BOUNDS[2]);
   group.add(rig.root);
 
-  const animator = createRunnerAnimator(rig, { allowDance: false });
+  const animator = createRunnerAnimator(rig, { allowDance: false, allowSmug: false });
 
   group.userData.state = { anim: 'idle', animTime: 0, speed: 0 };
   group.userData.update = (time, desyncState) => {
