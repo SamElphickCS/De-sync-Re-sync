@@ -65,11 +65,20 @@ export function doSnap(opts = {}) {
       const horiz = Math.hypot(dx, dz);
       const dirX = horiz > 0.25 ? dx / horiz : -Math.sin(S.yaw);
       const dirZ = horiz > 0.25 ? dz / horiz : -Math.cos(S.yaw);
-      const vHoriz = 13 + 9 * stretch;
-      const vy = Math.max(10.5 + 2.5 * stretch, (dy / Math.max(dist, 0.1)) * 16 + 7);
+      const vHoriz = 12 + 12 * stretch;
+      let vy = 0;
+      if (dy > 0.18) {
+        vy = Math.min(15.5, (dy - 0.18) * 11.5);
+      } else if (dy < -0.18) {
+        vy = Math.max(-14, (dy + 0.18) * 6.0);
+      }
       vel.set(dirX * vHoriz, vy, dirZ * vHoriz);
-      S.grounded = false;
-      S.launchUntil = S.simTime + 0.95;
+      if (vy > 0.1) {
+        S.grounded = false;
+        S.launchUntil = S.simTime + 0.95;
+      } else {
+        S.launchUntil = S.simTime + 0.45;
+      }
       S.ds.spatialStage = 0;
       S.ds.spatialExpiresAt = -1;
       S.ds.spatialOffset = [0, 0, 0];
