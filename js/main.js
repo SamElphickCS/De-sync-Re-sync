@@ -26,8 +26,8 @@ function frame(now) {
     S.acc += dt;
     while (S.acc >= STEP && S.state === 'play') { physStep(STEP); S.acc -= STEP; }
   }
-  tickFeatures(dt, now / 1000);
   updateVisuals(dt, now / 1000);
+  tickFeatures(dt, now / 1000);     // after visuals, so features can override meshes/camera
   updateHUD();
   if (composer) composer.render();
 }

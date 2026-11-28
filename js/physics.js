@@ -47,7 +47,7 @@ function depenetrate() {
 }
 
 const padHit = (b, x, y, z) => Math.abs(x - b.x) < 0.9 && Math.abs(z - b.z) < 0.9 && y > b.y - 0.2 && y < b.y + 0.6;
-let idleTime = 0;
+let idleTime = 0, nextIdleEmit = 0.5;
 
 export function physStep(dt) {
   if (S.wantSnap) { S.wantSnap = false; doSnap(); if (S.state !== 'play') return; }
@@ -85,8 +85,8 @@ export function physStep(dt) {
 
   // standing still (for echo taunts etc.)
   const moving = Math.hypot(vel.x, vel.z) > 0.3 || !S.grounded;
-  idleTime = moving ? 0 : idleTime + dt;
-  if (!moving && Math.floor(idleTime / dt) % 60 === 0 && idleTime > 0) emit('idle', { seconds: idleTime });
+  if (moving) { idleTime = 0; nextIdleEmit = 0.5; }
+  else if ((idleTime += dt) >= nextIdleEmit) { nextIdleEmit += 0.5; emit('idle', { seconds: idleTime }); }
 
   // phase platforms: solid while the echo stands in their shadow
   for (const p of S.phases)
