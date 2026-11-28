@@ -8,27 +8,6 @@
 </head>
 <body class="cli-standalone">
 <main id="app"></main>
-<script type="module">
-import { createBus } from './js/cli/bus.js';
-import { createRunner } from './js/cli/runner.js';
-import { createTerminal } from './js/cli/terminal.js';
-
-const bus = createBus();
-const runner = createRunner();
-const term = createTerminal(document.getElementById('app'), { bus, runner });
-term.focus();
-
-// Handshake with P1's index-3d.html window (including if P1 reloads)
-let linked = false;
-bus.onMessage(msg => {
-  if (msg?.state) linked = true;
-  if (msg?.boot) bus.send({ type: 'hello' });
-});
-bus.send({ type: 'hello' });
-const ping = setInterval(() => {
-  if (linked) clearInterval(ping);
-  else bus.send({ type: 'hello' });
-}, 1500);
-</script>
+<script type="module" src="js/cli/standalone.js"></script>
 </body>
 </html>

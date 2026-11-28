@@ -10,7 +10,9 @@ const BOOT_BANNER = [
   '└────────────────────────────────────────────────────────┘',
 ].join('\n');
 
-const vec = v => (Array.isArray(v) ? v.map(n => Number(n).toFixed(1)).join(',') : '0.0,0.0,0.0');
+const vec = v => (Array.isArray(v) ? v.slice(0, 3).map(n => (Number.isFinite(Number(n)) ? Number(n) : 0).toFixed(1)).join(',') : '0.0,0.0,0.0');
+const LOG_CTRL_RE = /[\x00-\x09\x0b-\x1f\x7f]/g;
+const INLINE_CTRL_RE = /[\x00-\x1f\x7f]/g;
 
 function asciiBar(ratio, width = 10) {
   const n = Math.max(0, Math.min(width, Math.round(ratio * width)));
@@ -87,11 +89,12 @@ export function createTerminal(container, { bus, runner } = {}) {
   }
 
   function log(text, kind = 'info', raw = false) {
-    if (!text) return;
+    const clean = String(text ?? '').replace(LOG_CTRL_RE, '').slice(0, 1000);
+    if (!clean) return;
     const pre = document.createElement('pre');
     pre.className = `cli-line cli-${kind}`;
     const prefix = raw ? '' : kind === 'cmd' ? `${nextTag()} >> ` : kind === 'ok' ? `${nextTag()} [OK] ` : kind === 'err' ? `${nextTag()} [ERR] ` : `${nextTag()} `;
-    pre.textContent = prefix + text;
+    pre.textContent = prefix + clean;
     logEl.appendChild(pre);
     while (logEl.childNodes.length > MAX_LINES) logEl.removeChild(logEl.firstChild);
     logEl.scrollTop = logEl.scrollHeight;
@@ -176,39 +179,49 @@ export function createTerminal(container, { bus, runner } = {}) {
   });
 
   function updateState(s) {
-    if (!s) return;
+    if (!s || typeof s !== 'object' || Array.isArray(s)) return;
     setLinked(true);
     container.style.setProperty('--cli-accent', hexColor(s.color ?? 0x00ff66));
-    modeEl.textContent = `MODE: ${String(s.mode || 'temporal').toUpperCase()}`;
-    const lvl = s.levelIdx !== undefined ? `LVL ${s.levelIdx + 1}` : 'LVL -';
-    metaEl.textContent = `${lvl} · DELAY ${Number(s.delay ?? 0).toFixed(1)}s`;
+    const mode = String(s.mode || 'temporal').replace(INLINE_CTRL_RE, '').slice(0, 24) || 'temporal';
+    modeEl.textContent = `MODE: ${mode.toUpperCase()}`;
+    const lvlNum = Number(s.levelIdx);
+    const lvl = Number.isFinite(lvlNum) ? `LVL ${Math.trunc(lvlNum) + 1}` : 'LVL -';
+    const delayNum = Number(s.delay ?? 0);
+    metaEl.textContent = `${lvl} · DELAY ${(Number.isFinite(delayNum) ? delayNum : 0).toFixed(1)}s`;
 
-    const d = Math.max(0, Math.min(1, Number(s.desync ?? 0)));
+    const rawDesync = Number(s.desync ?? 0);
+    const d = Math.max(0, Math.min(1, Number.isFinite(rawDesync) ? rawDesync : 0));
     desyncEl.textContent = `DESYNC ${asciiBar(d)}`;
     desyncEl.classList.toggle('danger', d >= 0.7);
     coordsEl.textContent = `P1 (${vec(s.pos)}) :: ECHO (${vec(s.echo)})`;
 
     const pills = [];
     if (s.frozen) pills.push('FROZEN');
-    if (s.invincibleLeft > 0) pills.push(`INV ${s.invincibleLeft.toFixed(1)}s`);
-    if (s.extraJumps > 0) pills.push(`DJ+${s.extraJumps}`);
-    if (s.tickScale !== undefined && s.tickScale !== 1) pills.push(`TICK ${s.tickScale}x`);
-    if (s.gridSize > 0) pills.push(`GRID ${s.gridSize}`);
-    if (s.spatialOffset && (s.mode === 'spatial' || s.spatialOffset.some(v => v !== 0))) {
-      pills.push(`OFF ${vec(s.spatialOffset)}`);
+    const inv = Number(s.invincibleLeft);
+    if (Number.isFinite(inv) && inv > 0) pills.push(`INV ${inv.toFixed(1)}s`);
+    const ej = Number(s.extraJumps);
+    if (Number.isFinite(ej) && ej > 0) pills.push(`DJ+${Math.trunc(ej)}`);
+    const ts = Number(s.tickScale);
+    if (s.tickScale !== undefined && Number.isFinite(ts) && ts !== 1) pills.push(`TICK ${ts}x`);
+    const gs = Number(s.gridSize);
+    if (Number.isFinite(gs) && gs > 0) pills.push(`GRID ${gs}`);
+    const off = Array.isArray(s.spatialOffset) ? s.spatialOffset : null;
+    if (off && (mode === 'spatial' || off.some(v => Number(v) !== 0))) {
+      pills.push(`OFF ${vec(off)}`);
     }
-    if (s.mode === 'rubberband') pills.push(`RB ${s.rubberbandPower}`);
+    const rb = Number(s.rubberbandPower ?? 0);
+    if (mode === 'rubberband') pills.push(`RB ${Number.isFinite(rb) ? rb : 0}`);
     modsEl.textContent = pills.join(' · ');
   }
 
   const unsub = bus.onMessage(msg => {
-    if (!msg) return;
+    if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return;
     if (msg.state) updateState(msg.state);
     if (msg.type === 'result' && msg.from === clientId) {
       clearTimeout(ackTimer);
       if (msg.clear) clear();
-      else if (msg.ok) log(msg.text, 'ok');
-      else log(msg.error || 'Command failed', 'err');
+      else if (msg.ok) log(String(msg.text ?? ''), 'ok');
+      else log(String(msg.error || 'Command failed'), 'err');
     }
   });
 
@@ -234,8 +247,8 @@ export function createTerminal(container, { bus, runner } = {}) {
     clearTimeout(ackTimer);
     ackTimer = setTimeout(() => {
       setLinked(false);
-      log('NO_CARRIER :: P1 window unreachable. Open index-3d.html in this browser.', 'err');
-    }, 600);
+      log('NO_CARRIER :: P1 unreachable. Check index-3d.html and connection.', 'err');
+    }, 2500);
     bus.send({ type: 'cmd', from: clientId, line });
   }
 

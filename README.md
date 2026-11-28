@@ -15,6 +15,22 @@ python3 -m http.server 8765
   for the Three.js CDN.
 - http://localhost:8765/index.html: 2D canvas prototype (frozen).
 
+### Two-computer P1 + P2 co-op (built-in authenticated relay + Cloudflare Tunnel)
+
+To play P1 in your browser and let P2 control the Desync CLI from a second computer:
+
+1. Optional (for two-computer play across networks): install `cloudflared` (macOS: `brew install cloudflared`, Windows: `winget install Cloudflare.cloudflared`, Linux: install the `cloudflared` package/binary from Cloudflare). Without `cloudflared` (or with `--no-tunnel`), `server.py` still runs locally.
+2. Start the authenticated relay server (it auto-starts `cloudflared` when installed):
+
+   ```bash
+   python3 server.py
+   ```
+
+   (`python3 server.py --no-tunnel` runs local-only without spawning `cloudflared`.)
+   It prints independent one-time tokens/URLs for P1 (host) and P2 (guest).
+3. Open the printed local P1 URL (`http://127.0.0.1:8765/index-3d.html?key=<P1_TOKEN>`) in your browser, then click **COPY P2 LINK** in-game (or copy the printed P2 Tunnel URL) and send it to P2.
+4. Press `Ctrl+C` in the terminal to stop both the server and `cloudflared`.
+
 ### 3D controls
 
 | Key | Action |
