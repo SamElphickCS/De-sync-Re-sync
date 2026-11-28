@@ -10,6 +10,11 @@ import { emit } from './events.js';
 import { effectiveDelay, computeEcho, isInvincible } from './desync.js';
 
 const STEP_UP = 0.65;
+export const octDist = (x, z) => Math.max(Math.abs(x), Math.abs(z), (Math.abs(x) + Math.abs(z)) * Math.SQRT1_2);
+function inOctXZ(px, pz, s) {
+  const d = octDist(px - s.oct.cx, pz - s.oct.cz);
+  return d + HALF_W > s.oct.innerR && d - HALF_W < s.oct.outerR;
+}
 
 function terrainTopY(s, px, pz) {
   const fn = s.terrain && s.islandArt && s.islandArt.userData && s.islandArt.userData.getSurfaceY;
@@ -31,6 +36,9 @@ function terrainTopY(s, px, pz) {
 }
 
 export function overlapsAt(px, py, pz, s) {
+  if (s.oct) {
+    return inOctXZ(px, pz, s) && py < s.max.y && py + HEIGHT > s.min.y;
+  }
   if (px - HALF_W >= s.max.x || px + HALF_W <= s.min.x ||
       pz - HALF_W >= s.max.z || pz + HALF_W <= s.min.z) return false;
   if (s.terrain) {
@@ -42,7 +50,7 @@ export function overlapsAt(px, py, pz, s) {
 const overlaps = s => overlapsAt(S.pos.x, S.pos.y, S.pos.z, s);
 const isSolid = s => !(s.door && s.door.open) && !(s.phase && !s.phase.solid);
 export const isThinWall = s => Boolean(
-  !s.door && !s.phase &&
+  !s.door && !s.phase && !s.oct &&
   (s.max.y - s.min.y) >= 1.5 &&
   ((s.max.x - s.min.x) <= 0.55 || (s.max.z - s.min.z) <= 0.55)
 );
@@ -51,6 +59,11 @@ export function sampleGroundHeight(x, y, z) {
   let best = null;
   for (const s of S.solids) {
     if (!isSolid(s)) continue;
+    if (s.oct) {
+      if (!inOctXZ(x, z, s)) continue;
+      if (s.max.y <= y + 0.75 && (best === null || s.max.y > best)) best = s.max.y;
+      continue;
+    }
     if (x + HALF_W <= s.min.x || x - HALF_W >= s.max.x || z + HALF_W <= s.min.z || z - HALF_W >= s.max.z) continue;
     let sy = s.max.y;
     const fn = s.islandArt && s.islandArt.userData && s.islandArt.userData.getSurfaceY;
@@ -77,6 +90,17 @@ function moveAxis(k, d) {
   pos[k] += d;
   for (const s of S.solids) {
     if (!isSolid(s) || (S.ds.underclockThinWall && isThinWall(s))) continue;
+    if (s.oct) {
+      if (!inOctXZ(pos.x, pos.z, s) || pos.y >= s.max.y || pos.y + HEIGHT <= s.min.y) continue;
+      if (k === 'y') {
+        if (d < 0) { pos.y = s.max.y; S.grounded = true; } else pos.y = s.min.y - HEIGHT;
+        vel.y = 0;
+      } else {
+        pos[k] -= d;
+        vel[k] = 0;
+      }
+      continue;
+    }
     if (pos.x - HALF_W >= s.max.x || pos.x + HALF_W <= s.min.x ||
         pos.z - HALF_W >= s.max.z || pos.z + HALF_W <= s.min.z) continue;
     if (s.terrain) {
@@ -109,6 +133,18 @@ function depenetrate() {
   const { pos } = S;
   for (const s of S.solids) {
     if (!isSolid(s) || (S.ds.underclockThinWall && isThinWall(s)) || !overlaps(s)) continue;
+    if (s.oct) {
+      if (s.max.y - pos.y <= STEP_UP) pos.y = s.max.y;
+      else if (pos.y + HEIGHT - s.min.y <= 0.4) pos.y = s.min.y - HEIGHT;
+      else {
+        const dx = pos.x - s.oct.cx, dz = pos.z - s.oct.cz;
+        const r = Math.hypot(dx, dz) || 1;
+        const pushOut = r < (s.oct.innerR + s.oct.outerR) * 0.5 ? -1 : 1;
+        pos.x += (dx / r) * pushOut * 0.08;
+        pos.z += (dz / r) * pushOut * 0.08;
+      }
+      continue;
+    }
     if (s.terrain) {
       const topY = terrainTopY(s, pos.x, pos.z);
       if (topY !== null && topY - pos.y <= STEP_UP) pos.y = topY;

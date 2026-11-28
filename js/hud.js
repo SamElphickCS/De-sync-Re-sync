@@ -50,7 +50,7 @@ export function updateHUD() {
   $('barfill').style.width = barPct + '%';
   $('bufLabel').textContent = statusText;
   $('keys').textContent = S.levelPack === 'main'
-    ? `${slots} · [Q] SNAP · [R] RESTART · [M] MENU`
+    ? `${slots} · ${S.hasSword ? '[CLICK/F] SWORD · ' : '[Q] SNAP · '}[R] RESTART · [M] MENU`
     : '[Q] / CLICK SNAP · [R] RESTART · [1-9] TEST LVL · [M] MENU';
   $('dbarfill').style.width = Math.min(100, S.desync * 100) + '%';
   $('desyncLabel').textContent = `DESYNC ${Math.round(S.desync * 100)}%` + (S.desync + SNAP_COST > 1.001 ? ' · NEXT SNAP OVERLOADS' : '');
@@ -60,7 +60,8 @@ export function updateHUD() {
   const liftLines = S.lifts.map((lf, i) => lf.lowered
     ? `<span class="open">ISLAND ${i + 1} LOWERED ${Math.max(0, lf.downUntil - S.simTime).toFixed(2)}s</span>`
     : `<span class="locked">ISLAND ${i + 1} RAISED</span>`);
-  $('doors').innerHTML = [...doorLines, ...liftLines].join('<br>');
+  const extra = S.bossStatus ? [S.bossStatus] : [];
+  $('doors').innerHTML = [...doorLines, ...liftLines, ...extra].join('<br>');
   $('echoWarn').classList.toggle('on', S.state === 'play' && echoCorrupt());
 }
 
