@@ -1,4 +1,4 @@
-STATUS: PENDING
+STATUS: DONE
 ASSET: art/assets/jump_pad.js
 BOUNDS: [2.2, 0.35, 2.2]
 PIVOT: bottom_center

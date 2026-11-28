@@ -1,4 +1,4 @@
-STATUS: PENDING
+STATUS: DONE
 ASSET: art/assets/boss_mech.js
 BOUNDS: [7.0, 9.5, 7.0]
 PIVOT: bottom_center
