@@ -9,15 +9,15 @@ export default {
   ],
   lifts: [
     {
-      box: [-6, 6, -4.0, 0, 15.5, 29.5, 'island_meadow'],
+      box: [-6, 6, -4.0, 0, 13.2, 27.2, 'island_meadow'],
       offsetY: 3.6,
-      open: 1.5,
+      open: 2.5,
       carriesExit: true,
       props: [
-        { asset: 'poly_tree', pos: [-3.8, 0, 21.5], options: { scale: 1.0, seed: 3 } },
-        { asset: 'poly_tree', pos: [3.8, 0, 24.5], options: { scale: 0.9, seed: 7 } },
-        { asset: 'poly_bush', pos: [-3.2, 0, 18.2], rotY: 25 },
-        { asset: 'poly_bush', pos: [3.4, 0, 19.8], rotY: -40 },
+        { asset: 'poly_tree', pos: [-3.8, 0, 19.2], options: { scale: 1.0, seed: 3 } },
+        { asset: 'poly_tree', pos: [3.8, 0, 22.2], options: { scale: 0.9, seed: 7 } },
+        { asset: 'poly_bush', pos: [-3.2, 0, 15.9], rotY: 25 },
+        { asset: 'poly_bush', pos: [3.4, 0, 17.5], rotY: -40 },
       ],
     },
   ],
@@ -33,5 +33,5 @@ export default {
     { asset: 'poly_bush', pos: [4.2, 0, 1.5], rotY: 45 },
     { asset: 'poly_bush', pos: [-3.8, 0, 8.6], rotY: 80 },
   ],
-  exit: [0, 0, 25.8],
+  exit: [0, 0, 23.5],
 };
