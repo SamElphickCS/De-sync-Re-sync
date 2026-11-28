@@ -1,4 +1,4 @@
-STATUS: DONE
+STATUS: PENDING
 ASSET: art/assets/cyber_sword.js
 BOUNDS: [0.35, 1.5, 0.35]
 PIVOT: bottom_center
@@ -6,3 +6,6 @@ ROLE: prop
 DESCRIPTION: Sleek high-tech cyber katana / hard-light energy blade. Dark faceted carbon grip & angular metallic guard with cyan conduit vents, beveled translucent glowing hard-light cyan blade (#00F0FF) with a bright plasma edge spine, and a sweeping crescent slash arc that flares on attack swings.
 REQUESTED_BY: coding agent
 NOTES: Support `group.userData.state = { mode: 'pickup' | 'held', swing: 0..1 }`. In `mode === 'pickup'`, gently levitate and spin above a subtle holographic pedestal ring so the player sees the weapon drop clearly at spawn. In `mode === 'held'`, orient upright along +Y from the grip at y=0..0.3 (parent player transform handles hand grip & swing arc) and flare the crescent slash glow & blade intensity proportionally to `state.swing`. Contract §3 & §10 applies.
+REVISION 2026-11-28: Sword animations (contract §7). Keep everything that works now (mode/swing fields, pickup levitation, held orientation).
+ANIMATIONS: pickup (loop): levitate, slow spin, pedestal ring pulses, blade hums with a soft flicker; equip (once 0.5 s): when picked up, blade ignites from guard to tip with a flash and a spark burst; idle (loop): held at rest, blade shimmer, energy crawling up the edge, faint particle drip; swing (once 0.28 s): driven by state.swing 0→1→0, blade stretches a bright motion-smear/afterimage trail along the arc, the crescent slash arc flares at the peak, edge glow intensifies; hit (once 0.2 s): impact flash at the blade tip + spark shower when a swing connects; finisher (once 0.6 s): extra-big overcharged slash for the final boss strike (blade grows brighter, long crescent wave).
+NOTES: The game will write group.userData.state = { mode, swing, anim, animTime } every frame (anim = 'pickup' | 'equip' | 'idle' | 'swing' | 'hit' | 'finisher', animTime = seconds since anim changed) in addition to the existing mode/swing. The game still rotates the group for the swing arc; animate children only (trail, glow, sparks). Cyan/mint only (contract §8); keep the hit sparks cyan/white, never magenta. Budget ≤ 2k triangles, no per-frame allocation (pre-allocate trail segments/sparks).
