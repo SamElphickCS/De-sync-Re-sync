@@ -18,6 +18,17 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     os.chdir(os.path.dirname(os.path.abspath(__file__)))
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
-    print(f"Serving on http://localhost:{port}/index-3d.html (no-cache)")
-    http.server.ThreadingHTTPServer(("127.0.0.1", port), NoCacheHandler).serve_forever()
+    first = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
+    for port in range(first, first + 20):
+        try:
+            server = http.server.ThreadingHTTPServer(("127.0.0.1", port), NoCacheHandler)
+            break
+        except OSError:
+            print(f"Port {port} is busy (another server may already be serving the game there), trying {port + 1}...")
+    else:
+        sys.exit(f"No free port in {first}-{first + 19}.")
+    print(f"Serving on http://127.0.0.1:{port}/index-3d.html (no-cache). Ctrl+C to stop.")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
