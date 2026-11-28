@@ -1,0 +1,8 @@
+STATUS: PENDING
+ASSET: art/assets/poly_wood_wall.js
+BOUNDS: [18, 5, 0.32]
+PIVOT: bottom_center
+ROLE: platform
+DESCRIPTION: Thin freestanding low-poly wooden board barrier (options.width/height/depth, options.snow default true) spanning a winter floating island. Built from faceted weathered vertical/horizontal wooden planks with visible plank bevels, dark timber crossbeams & support posts, and faceted snow drifts piled along the top edge and ledges (flatShading: true, solid colour per face).
+REQUESTED_BY: coding agent
+NOTES: Must stay strictly thin along Z (<= options.depth, ~0.32 m) so players can phase straight through it while tick-underclocked! Solid meshes castShadow = receiveShadow = true. Contract §9 biome palette applies.

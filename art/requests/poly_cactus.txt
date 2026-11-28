@@ -1,0 +1,8 @@
+STATUS: PENDING
+ASSET: art/assets/poly_cactus.js
+BOUNDS: [1.4, 3.0, 1.4]
+PIVOT: bottom_center
+ROLE: prop
+DESCRIPTION: Stylized faceted low-poly desert saguaro cactus for Level 2 (desert dusk): ribbed faceted vertical column with 1-2 asymmetrical bent arms in sage/olive-green solid face tones (flatShading: true), optional tiny dusk blossom on top.
+REQUESTED_BY: coding agent
+NOTES: Supports optional options.seed / options.scale. Solid meshes castShadow = receiveShadow = true. Contract §9 biome palette applies.

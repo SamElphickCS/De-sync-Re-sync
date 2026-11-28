@@ -1,0 +1,9 @@
+STATUS: PENDING
+ASSET: art/assets/poly_dead_bush.js
+BOUNDS: [1.4, 1.1, 1.4]
+PIVOT: bottom_center
+ROLE: prop
+DESCRIPTION: Stylized low-poly dead desert shrub / dry gnarled driftwood branches radiating outward in sun-bleached tan & dark warm brown solid facets (flatShading: true).
+ANIMATIONS: quiver (loop): subtle dry desert wind quiver.
+REQUESTED_BY: coding agent
+NOTES: Solid meshes castShadow = receiveShadow = true. Contract §9 biome palette applies.

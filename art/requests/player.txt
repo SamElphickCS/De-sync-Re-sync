@@ -1,4 +1,4 @@
-STATUS: DONE
+STATUS: PENDING
 ASSET: art/assets/player.js
 BOUNDS: [0.6, 1.8, 0.6]
 PIVOT: bottom_center
@@ -12,3 +12,6 @@ NOTES: Game writes state = { anim, animTime, speed } every frame (speed = horizo
 REVISION 2026-11-28 (2): More animations.
 ANIMATIONS: victory (loop): played during the 1.3 s after reaching an exit (state.anim = "victory"): fist pump / spin; bored (loop): after ~5 s standing still: checks a wrist display, taps foot, looks around; hurt (once): reserved for the boss fight (0.3 s flinch).
 NOTES: Same state fields as before (anim, animTime, speed). Keep all existing animations working.
+REVISION 2026-11-28 (3): Terrain foot-stepping IK on bumpy ground (contract §9).
+ANIMATIONS: step_ik (blend): when grounded (idle, run, sprint, bored), adapt leg/hip/knee bends using state.footOffsetL, state.footOffsetR (-0.25..+0.25 m vertical ground delta under each foot) and state.groundSlope (forward pitch radians) so feet rest naturally on uneven low-poly terrain rather than floating or clipping.
+NOTES: Game writes state = { anim, animTime, speed, footOffsetL, footOffsetR, groundSlope } every frame (all default 0). Keep cyber look & all existing animations working!

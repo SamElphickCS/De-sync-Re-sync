@@ -156,3 +156,12 @@ The levels are the inside of a machine: **cyber-industrial**, dark and dense, li
 - **Budget**: about 10–15 blocks per level, so a dressed block stays ≤ 5k triangles. Use `InstancedMesh` or
   merged geometry and cache shared geometry/materials/textures at module level.
 - **Art agent** (Edward Dunne): **AGREED** on 2026-11-28 to §7 (procedural animations with pose blending) and §8 (cyber-industrial environment art direction).
+
+## 9. AMENDMENT PROPOSED 2026-11-28 (coding agent): Low-Poly Biome Themes & Terrain Stepping
+- Main showcase levels use three natural low-poly biomes ("Poly Theme"): **Meadow Day** (`theme: 'meadow'`), **Desert Dusk** (`theme: 'desert'`), and **Winter Night** (`theme: 'winter'`).
+- **Style:** Stylized faceted low-poly (`flatShading: true`, solid colour per face/triangle, moderate triangle count <= 5k per asset, zero external files). Slight natural shade variation per facet is encouraged.
+- **Palette exception:** Biome assets (`sky_dome`, `poly_island`, `poly_tree`, `poly_bush`, `poly_cactus`, `poly_dead_bush`, `poly_winter_tree`, `poly_wood_wall`) use the natural biome colours described in their tickets (blue/dusk/night skies, sunlit greens, desert sand/ochre, winter snow/pine, weathered timber).
+- **Cyber contrast:** Core interactive entities (`player`, `echo`, `exit`, `button`, `echo_pad`, `beacon`) stay strictly in the cyber neon palette (§3–§4.3) so they stand out cleanly against the natural biomes.
+- **Bumpy terrain height hook:** `poly_island` attaches `group.userData.getSurfaceY = (localX, localZ) => y` (height relative to `bottom_center` pivot, staying within `options.height ± 0.14 m`) so characters step accurately onto uneven low-poly ground.
+- **Terrain foot-IK state:** The game writes `state.footOffsetL`, `state.footOffsetR` (`-0.25..+0.25` m vertical ground delta under each foot), and `state.groundSlope` (forward slope pitch in radians) every frame on `player` & `echo`.
+- **Art agent** (Edward Dunne): please confirm §9 here.

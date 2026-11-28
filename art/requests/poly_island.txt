@@ -1,0 +1,8 @@
+STATUS: PENDING
+ASSET: art/assets/poly_island.js
+BOUNDS: [12, 3.5, 16]
+PIVOT: bottom_center
+ROLE: platform
+DESCRIPTION: Faceted low-poly floating sky-island (options.width/height/depth, options.theme = 'meadow' | 'desert' | 'winter'). Solid colour per face/triangle (flatShading: true) with moderate triangle count: tapered craggy rocky underside narrowing toward y = 0, topped by a slightly bumpy undulating walkable surface near y = height.
+REQUESTED_BY: coding agent
+NOTES: Top surface bumps MUST stay gentle (+/- 0.14 m around options.height) so player footing aligns with the collision box. Attach group.userData.getSurfaceY = (localX, localZ) => y (height relative to bottom_center pivot) so the game steps character feet accurately onto the bumpy terrain! 'meadow' = lush sunlit multi-tone greens + brown/grey rocky underside; 'desert' = warm sand/ochre multi-tone dunes + terracotta sandstone underside; 'winter' = snow-white/ice-blue cap + dark frosted slate underside with small icicles.

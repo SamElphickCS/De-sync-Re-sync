@@ -1,0 +1,9 @@
+STATUS: PENDING
+ASSET: art/assets/poly_tree.js
+BOUNDS: [3.2, 5.2, 3.2]
+PIVOT: bottom_center
+ROLE: prop
+DESCRIPTION: Hero stylized low-poly grassland tree for Level 1 (meadow). Sculpted tapering brown trunk with slight forked branches and lush layered clusters of faceted polyhedral foliage in rich multi-tone sunlit greens (solid colour per face, flatShading: true, moderate triangle count) so it looks really nice!
+ANIMATIONS: sway (loop): gentle breeze sway of the foliage clusters.
+REQUESTED_BY: coding agent
+NOTES: Supports optional options.scale and options.seed for natural variety. Solid meshes castShadow = receiveShadow = true. Contract §9 biome palette applies.

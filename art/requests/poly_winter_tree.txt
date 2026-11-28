@@ -1,0 +1,9 @@
+STATUS: PENDING
+ASSET: art/assets/poly_winter_tree.js
+BOUNDS: [3.0, 5.5, 3.0]
+PIVOT: bottom_center
+ROLE: prop
+DESCRIPTION: Stylized faceted low-poly winter pine/spruce tree for Level 3 (winter night): dark timber trunk + 3-4 stacked faceted evergreen tiers in deep winter pine green with thick faceted snow layers resting on top of every tier (white/ice-blue solid faces, flatShading: true).
+ANIMATIONS: sway (loop): subtle cold-wind sway.
+REQUESTED_BY: coding agent
+NOTES: Solid meshes castShadow = receiveShadow = true. Contract §9 biome palette applies.

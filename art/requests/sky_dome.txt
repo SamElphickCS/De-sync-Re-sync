@@ -1,0 +1,9 @@
+STATUS: PENDING
+ASSET: art/assets/sky_dome.js
+BOUNDS: [520, 260, 520]
+PIVOT: center
+ROLE: prop
+DESCRIPTION: Low-poly biome sky dome supporting options.theme = 'meadow' | 'desert' | 'winter'. 'meadow' = bright blue daytime sky gradient with slowly drifting faceted low-poly white clouds and warm sun; 'desert' = warm dusk sky (deep indigo-violet zenith blending into burnt amber/coral horizon, low setting sun, and a few twinkling low-poly stars in the upper sky); 'winter' = deep starry midnight-blue sky, glowing faceted moon, twinkling stars, and faint frosty horizon mist.
+ANIMATIONS: drift (loop): clouds drift slowly in meadow/winter, stars twinkle gently in desert/winter.
+REQUESTED_BY: coding agent
+NOTES: All materials MUST set fog: false, depthWrite: false, and renderOrder = -2 (BackSide sky enclosure). Never cast or receive shadows. Contract §9 biome palette applies.
