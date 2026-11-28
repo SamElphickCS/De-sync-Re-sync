@@ -24,9 +24,9 @@ export const canvas = renderer ? renderer.domElement : document.createElement('c
 
 export const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b0e14);
-scene.fog = new THREE.Fog(0x0b0e14, 30, 80);
+scene.fog = new THREE.Fog(0x0b0e14, 35, 115);
 
-export const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 200);
+export const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 600);
 
 scene.add(new THREE.HemisphereLight(0x9ab8ff, 0x0a0a14, 1.3));
 const sun = new THREE.DirectionalLight(0xffffff, 2.2);

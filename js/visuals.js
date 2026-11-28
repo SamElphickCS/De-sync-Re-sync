@@ -5,7 +5,7 @@ import { lerp, lerpAngle } from './util.js';
 import { sample, echoCorrupt } from './echo.js';
 import { scene, camera, glitchPass, player, ghost, ghostRingMat,
   tetherGeo, tetherMat, TETHER_N, RED } from './scene.js';
-import { echoArt, particlesArt } from './characters.js';
+import { echoArt, particlesArt, backdropArt } from './characters.js';
 import { removeArt } from './art.js';
 import { getDesyncColor, effectiveDelay, isSpatialActive } from './desync.js';
 import { glitchConfig } from './glitchConfig.js';
@@ -37,6 +37,7 @@ export function updateVisuals(dt, t) {
   }
   if (Math.hypot(vel.x, vel.z) > 0.5) player.rotation.y = lerpAngle(player.rotation.y, Math.atan2(vel.x, vel.z), 1 - Math.exp(-15 * dt));
   particlesArt.position.copy(pos);
+  backdropArt.position.set(pos.x, 0, pos.z);
 
   // echo (smooth full-frame client ghost during underclock; turns red and glitches when corrupted)
   const corrupt = echoCorrupt();
@@ -111,7 +112,10 @@ export function updateVisuals(dt, t) {
   const ambientAmt = sa.enabled
     ? (S.spike + sa.baseline + S.desync * sa.desyncScale + (corrupt ? sa.corruptBoost : 0)) * sa.intensity
     : 0;
-  glitchPass.uniforms.amount.value = Math.min(1.5, flashAmt + ambientAmt);
+  const desyncActive = S.ds.spatialStage > 0 || S.ds.underclockThinWall || S.ds.frozen || S.ds.mode === 'invincible' || S.ds.mode === 'spatial';
+  const modeEdge = desyncActive ? 0.42 : 0;
+  glitchPass.uniforms.amount.value = Math.min(1.5, Math.max(flashAmt + ambientAmt, modeEdge));
+  if (glitchPass.uniforms.uDesyncColor) glitchPass.uniforms.uDesyncColor.value.copy(col);
   glitchPass.uniforms.time.value = t;
   glitchPass.uniforms.uSliceAmount.value = ss.sliceTearEnabled ? ss.sliceTearIntensity : 0;
   glitchPass.uniforms.uSliceBands.value = ss.sliceBands;

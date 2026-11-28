@@ -21,6 +21,7 @@ export function createAsset(options = {}) {
     uniforms: {
       uTime: { value: 0 },
       uGlitch: { value: 0 },
+      uHalfH: { value: h * 0.5 },
       uVoid: { value: new THREE.Color(0x06080e) },
       uCyan: { value: new THREE.Color(PALETTE.clientCyan) },
       uMint: { value: new THREE.Color(PALETTE.safeMint) },
@@ -35,24 +36,25 @@ export function createAsset(options = {}) {
     fragmentShader: /* glsl */ `
       uniform float uTime;
       uniform float uGlitch;
+      uniform float uHalfH;
       uniform vec3 uVoid;
       uniform vec3 uCyan;
       uniform vec3 uMint;
       varying vec3 vLocalPos;
       void main() {
-        float horizon = exp(-abs(vLocalPos.y) * 0.075);
+        float horizon = exp(-abs(vLocalPos.y) / max(10.0, uHalfH * 0.34));
         float cloud = 0.0;
-        if (vLocalPos.y > 10.0) {
-          float w1 = sin(vLocalPos.x * 0.045 + uTime * 0.14) * cos(vLocalPos.z * 0.04 - uTime * 0.11);
-          float scan = 0.55 + 0.45 * sin(vLocalPos.y * 1.4 - uTime * 1.8);
+        if (vLocalPos.y > uHalfH * 0.25) {
+          float w1 = sin(vLocalPos.x * 0.03 + uTime * 0.14) * cos(vLocalPos.z * 0.028 - uTime * 0.11);
+          float scan = 0.55 + 0.45 * sin(vLocalPos.y * 0.9 - uTime * 1.8);
           cloud = smoothstep(0.2, 0.85, w1) * scan * 0.075;
         }
         float tear = 1.0;
         if (uGlitch > 0.1) {
-          float slice = fract(sin(floor(vLocalPos.y * 0.7 + uTime * 28.0) * 91.3) * 43758.5453);
+          float slice = fract(sin(floor(vLocalPos.y * 0.5 + uTime * 28.0) * 91.3) * 43758.5453);
           if (slice > 0.9 - uGlitch * 0.14) tear = 0.25;
         }
-        vec3 accent = mix(uCyan, uMint, 0.3 + 0.3 * sin(vLocalPos.x * 0.03 + uTime * 0.2));
+        vec3 accent = mix(uCyan, uMint, 0.3 + 0.3 * sin(vLocalPos.x * 0.02 + uTime * 0.2));
         float amt = clamp((horizon * 0.09 + cloud) * tear, 0.0, 0.16);
         gl_FragColor = vec4(mix(uVoid, accent, amt), 1.0);
       }
@@ -62,7 +64,8 @@ export function createAsset(options = {}) {
   skyBox.renderOrder = -2;
   group.add(skyBox);
 
-  // 1. Layer 2: Vast Floor Plane (y = -30) with Abyssal Grid + Flowing Cyan/Mint Data Rivers
+  // 1. Layer 2: Vast Floor Plane (y = -30 * sy) with Abyssal Grid + Flowing Cyan/Mint Data Rivers
+  const maxFloorRad = Math.min(w, d) * 0.49;
   const floorMat = new THREE.ShaderMaterial({
     fog: false,
     transparent: true,
@@ -71,48 +74,50 @@ export function createAsset(options = {}) {
     uniforms: {
       uTime: { value: 0 },
       uGlitch: { value: 0 },
+      uMaxRad: { value: maxFloorRad },
       uCyan: { value: new THREE.Color(PALETTE.clientCyan) },
       uMint: { value: new THREE.Color(PALETTE.safeMint) },
     },
     vertexShader: /* glsl */ `
-      varying vec3 vPos;
+      varying vec2 vLocal;
       void main() {
-        vPos = (modelMatrix * vec4(position, 1.0)).xyz;
+        vLocal = position.xy;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
     fragmentShader: /* glsl */ `
       uniform float uTime;
       uniform float uGlitch;
+      uniform float uMaxRad;
       uniform vec3 uCyan;
       uniform vec3 uMint;
-      varying vec3 vPos;
+      varying vec2 vLocal;
       float gridLine(vec2 p, float scale, float width) {
         vec2 c = p / scale;
         vec2 g = abs(fract(c - 0.5) - 0.5) / (width / scale);
         return 1.0 - clamp(min(g.x, g.y), 0.0, 1.0);
       }
       void main() {
-        vec2 p = vPos.xz;
+        vec2 p = vLocal;
         float dist = length(p);
-        float radialFade = smoothstep(118.0, 26.0, dist);
-        float major = gridLine(p, 12.0, 0.18) * 0.45;
-        float minor = gridLine(p, 3.0, 0.06) * 0.18;
+        float radialFade = smoothstep(uMaxRad, uMaxRad * 0.22, dist);
+        float major = gridLine(p, 16.0, 0.24) * 0.45;
+        float minor = gridLine(p, 4.0, 0.08) * 0.18;
 
         // 6 radial / axial data rivers flowing outward to the horizon
         float angle = atan(p.y, p.x);
-        float riverBand = pow(max(0.0, cos(angle * 3.0)), 18.0) * smoothstep(14.0, 32.0, dist);
-        float riverFlow = 0.45 + 0.55 * pow(0.5 + 0.5 * sin(dist * 0.35 - uTime * 3.6 + floor(angle * 3.0) * 1.4), 3.0);
+        float riverBand = pow(max(0.0, cos(angle * 3.0)), 18.0) * smoothstep(24.0, 56.0, dist);
+        float riverFlow = 0.45 + 0.55 * pow(0.5 + 0.5 * sin(dist * 0.22 - uTime * 3.6 + floor(angle * 3.0) * 1.4), 3.0);
         float river = riverBand * riverFlow * 0.85;
 
         // Axial main channels along X and Z
-        float axLine = max(exp(-abs(p.x) * 0.32), exp(-abs(p.y) * 0.32)) * smoothstep(20.0, 42.0, dist);
-        float axPacket = pow(0.5 + 0.5 * sin(dist * 0.5 - uTime * 5.2), 6.0);
+        float axLine = max(exp(-abs(p.x) * 0.22), exp(-abs(p.y) * 0.22)) * smoothstep(30.0, 64.0, dist);
+        float axPacket = pow(0.5 + 0.5 * sin(dist * 0.35 - uTime * 5.2), 6.0);
         river = max(river, axLine * (0.28 + 0.72 * axPacket));
 
         float dropout = 1.0;
         if (uGlitch > 0.15) {
-          float g = fract(sin(floor(dist * 0.25 + uTime * 30.0) * 53.7) * 43758.5453);
+          float g = fract(sin(floor(dist * 0.18 + uTime * 30.0) * 53.7) * 43758.5453);
           if (g > 0.86) dropout = 0.2;
         }
         vec3 col = mix(uCyan, uMint, clamp(river * 0.65, 0.0, 1.0));

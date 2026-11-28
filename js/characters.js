@@ -9,6 +9,6 @@ import { createAsset as createParticles } from '../art/assets/ambient_particles.
 
 export const playerArt = addArt(createPlayer(), player, { persistent: true });
 export const echoArt = addArt(createEcho(), ghostBody, { persistent: true });
-export const backdropArt = addArt(createBackdrop(), scene, { persistent: true });
+export const backdropArt = addArt(createBackdrop({ width: 520, height: 180, depth: 520 }), scene, { persistent: true });
 // follows the player (visuals.js); the art keeps its particles world-anchored (art/requests/ambient_particles.txt)
 export const particlesArt = addArt(createParticles(), scene, { persistent: true });

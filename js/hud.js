@@ -6,10 +6,9 @@ import { echoCorrupt } from './echo.js';
 import { glitchConfig } from './glitchConfig.js';
 import { isInvincible, SPATIAL_MAX_DIST, SPATIAL_DURATION } from './desync.js';
 
-let bannerTimer = 0;
-export function banner(text, ms) {
-  const b = $('banner'); b.textContent = text; b.style.opacity = 1;
-  clearTimeout(bannerTimer); bannerTimer = setTimeout(() => b.style.opacity = 0, ms);
+export function banner() {
+  const b = $('banner');
+  if (b) b.style.opacity = 0;
 }
 
 export function flashHud() {
