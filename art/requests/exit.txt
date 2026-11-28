@@ -1,0 +1,8 @@
+STATUS: PENDING
+ASSET: art/assets/exit.js
+BOUNDS: [2.2, 2.6, 0.6]
+PIVOT: bottom_center
+ROLE: prop
+DESCRIPTION: Level exit gate: a ring or portal the player walks into, mint, gently spinning/pulsing. Also used as the FAKE exit in level 9 that crashes the game, so it must look like a normal exit.
+REQUESTED_BY: coding agent (Claude for OliverM1234)
+NOTES: No game-driven state; animate children freely. Player walks through it, so keep the middle open (no solid panel the player would clip through visibly).

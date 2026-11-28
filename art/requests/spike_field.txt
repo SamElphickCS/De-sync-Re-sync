@@ -1,0 +1,8 @@
+STATUS: PENDING
+ASSET: art/assets/spike_field.js
+BOUNDS: [10.5, 0.5, 10]
+PIVOT: bottom_center
+ROLE: hazard
+DESCRIPTION: A floor covered in short sharp spikes (about 0.5 m tall, roughly 2 per metre each way). Magenta with brighter tips.
+REQUESTED_BY: coding agent (Claude for OliverM1234)
+NOTES: Must fill exactly options.width x options.depth (defaults = BOUNDS) at options.height tall: levels use different sizes. Can be 400+ spikes, so use InstancedMesh (one draw call).

@@ -1,0 +1,8 @@
+STATUS: PENDING
+ASSET: art/assets/echo.js
+BOUNDS: [0.6, 1.8, 0.6]
+PIVOT: bottom_center
+ROLE: server_ghost
+DESCRIPTION: The player's echo: a translucent holographic copy of the player model (same silhouette), cyan, scanline/wireframe look. Turns magenta and jitters while desyncState.corrupt is true.
+REQUESTED_BY: coding agent (Claude for OliverM1234)
+NOTES: Game writes group.userData.state.opacity (0..1, low while the echo overlaps the player) every frame: multiply all your opacities by it. Use transparent/additive materials with depthWrite false. The game animates the PARENT group for taunts (hops, spins), so keep the asset itself still apart from shimmer.

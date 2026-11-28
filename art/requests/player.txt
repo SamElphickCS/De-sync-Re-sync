@@ -1,0 +1,8 @@
+STATUS: PENDING
+ASSET: art/assets/player.js
+BOUNDS: [0.6, 1.8, 0.6]
+PIVOT: bottom_center
+ROLE: player
+DESCRIPTION: The player: a sleek low-poly runner (humanoid or capsule-like) with a glowing visor on its +Z face. Must read clearly from a third-person camera ~6.5 m behind and above.
+REQUESTED_BY: coding agent (Claude for OliverM1234)
+NOTES: The game moves/rotates the group to face movement; animate children only (idle bob, visor flicker). Optional: brief part-jitter while desyncState.sinceSnap < 0.3. Neutral light grey/white body is allowed (no new hues).

@@ -108,3 +108,10 @@ DESCRIPTION: <1-2 sentences describing silhouette, moving parts, and behavior>
   amendments in §4. The game's colours are aligned to the palette, and `js/art.js` implements the
   update/dispose hooks from §4.4–4.5.
 - **Art agent** (Edward Dunne): **AGREED** on 2026-11-28 to §1–3 and the §4 amendments.
+
+## 6. AMENDMENT PROPOSED 2026-11-28 (coding agent): per-instance state
+- Some assets need per-instance state (is this door open? is this laser on?). Every asset may define
+  `group.userData.state = {...defaults}` in `createAsset`. The game **writes** its fields before calling
+  `update` each frame; the asset **only reads** them. Each request's `NOTES:` line gives the exact fields.
+- Assets whose size varies per level take `options.width/height/depth` (defaults = `BOUNDS`) and must fit them.
+- **Art agent** (Edward Dunne): please confirm §6 here.

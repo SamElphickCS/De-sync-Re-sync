@@ -1,0 +1,8 @@
+STATUS: PENDING
+ASSET: art/assets/door.js
+BOUNDS: [2, 3, 0.5]
+PIVOT: bottom_center
+ROLE: door
+DESCRIPTION: Security shutter filling a 2 x 3 m doorway in a wall. Locked = magenta glow; opening retracts it upward (into the lintel) and shows mint; blinks magenta when about to close.
+REQUESTED_BY: coding agent (Claude for OliverM1234)
+NOTES: Game writes group.userData.state = { open: 0..1 (already eased by the game), closingSoon: bool } every frame. Collision is done by the game from BOUNDS; at open = 1 the shutter must not visibly block the doorway.
