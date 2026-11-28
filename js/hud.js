@@ -4,7 +4,7 @@ import { $ } from './util.js';
 import { SNAP_COST } from './config.js';
 import { echoCorrupt } from './echo.js';
 import { glitchConfig } from './glitchConfig.js';
-import { isInvincible } from './desync.js';
+import { isInvincible, SPATIAL_MAX_DIST, SPATIAL_DURATION } from './desync.js';
 
 let bannerTimer = 0;
 export function banner(text, ms) {
@@ -20,15 +20,19 @@ export function flashHud() {
 export function updateHUD() {
   const L = S.L; if (!L) return;
   const buf = Math.min(L.delay, S.simTime - S.history[0].t);
-  $('barfill').style.width = (buf / L.delay * 100) + '%';
+  let barPct = buf / L.delay * 100;
   let statusText = buf >= L.delay - 1e-3
     ? `ECHO −${L.delay.toFixed(1)}s · READY`
     : `ECHO ANCHORED · ${buf.toFixed(1)} / ${L.delay.toFixed(1)}s`;
-  if (S.ds.spatialStage === 1) statusText = 'SPATIAL PINNED · MOVE THEN [2] LOCK';
-  else if (S.ds.spatialStage === 2) statusText = 'SPATIAL LOCKED · [2]/[Q] SLINGSHOT';
-  else if (S.ds.underclockThinWall) statusText = 'UNDERCLOCK 12Hz · PHASE THIN WALLS · [3] REVERT';
+  if (S.ds.spatialStage === 1) {
+    const left = Math.max(0, S.ds.spatialExpiresAt - S.simTime);
+    const dist = Math.hypot(S.echo.x - S.pos.x, S.echo.y - S.pos.y, S.echo.z - S.pos.z);
+    barPct = (left / SPATIAL_DURATION) * 100;
+    statusText = `SPATIAL · ${left.toFixed(1)}s · DRAW ${dist.toFixed(1)}/${SPATIAL_MAX_DIST.toFixed(0)}m · [2] SLINGSHOT`;
+  } else if (S.ds.underclockThinWall) statusText = 'UNDERCLOCK 12Hz · PHASE THIN WALLS · [3] REVERT';
   else if (isInvincible()) statusText = `I-FRAMES ACTIVE (${Math.max(0, S.ds.invincibleUntil - S.simTime).toFixed(1)}s) · [4] REVERT`;
   else if (S.ds.frozen) statusText = 'TEMPORAL ANCHOR SET · [1]/[Q] SNAP BACK';
+  $('barfill').style.width = barPct + '%';
   $('bufLabel').textContent = statusText;
   $('keys').textContent = S.levelPack === 'main'
     ? '[1] TEMPORAL · [2] SPATIAL · [3] UNDERCLOCK · [4] I-FRAMES · [Q] SNAP · [R] CHECKPOINT · [M] MENU'

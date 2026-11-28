@@ -18,6 +18,9 @@ export const DESYNC_COLORS = {
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const num = v => (typeof v !== 'boolean' && v !== '' && v != null && Number.isFinite(Number(v))) ? Number(v) : null;
 
+export const SPATIAL_MAX_DIST = 6.0;
+export const SPATIAL_DURATION = 4.0;
+
 export const getDesyncColor = () => DESYNC_COLORS[S.ds.mode] ?? DESYNC_COLORS.temporal;
 export const effectiveDelay = () => Math.max(0, S.ds.delay != null ? S.ds.delay : (S.L ? S.L.delay : 0));
 export const isInvincible = () => S.simTime < S.ds.invincibleUntil;
@@ -30,8 +33,24 @@ export function computeEcho(baseSample) {
     emit('desyncChange', getDesyncState());
   }
   if (S.ds.spatialStage === 1) {
-    const [ax, ay, az] = S.ds.spatialAnchor;
-    return { t: S.simTime, x: ax, y: ay, z: az, vx: 0, vy: 0, vz: 0 };
+    if (S.simTime >= S.ds.spatialExpiresAt) {
+      S.ds.spatialStage = 0;
+      S.ds.spatialExpiresAt = -1;
+      if (S.ds.mode === 'spatial') S.ds.mode = 'temporal';
+      emit('desyncChange', getDesyncState());
+    } else {
+      let [ax, ay, az] = S.ds.spatialAnchor;
+      const dx = ax - S.pos.x, dy = ay - S.pos.y, dz = az - S.pos.z;
+      const dist = Math.hypot(dx, dy, dz);
+      if (dist > SPATIAL_MAX_DIST) {
+        const k = SPATIAL_MAX_DIST / dist;
+        ax = S.pos.x + dx * k;
+        ay = S.pos.y + dy * k;
+        az = S.pos.z + dz * k;
+        S.ds.spatialAnchor = [ax, ay, az];
+      }
+      return { t: S.simTime, x: ax, y: ay, z: az, vx: 0, vy: 0, vz: 0 };
+    }
   }
   if (S.ds.frozen) return S.echo;
   let e;
@@ -114,10 +133,11 @@ export function triggerSnap(opts) {
 export function resetDesync() {
   Object.assign(S.ds, {
     mode: 'temporal', delay: null, spatialOffset: [0, 0, 0],
-    spatialStage: 0, spatialAnchor: [0, 0, 0], underclockThinWall: false,
+    spatialStage: 0, spatialAnchor: [0, 0, 0], spatialExpiresAt: -1, underclockThinWall: false,
     rubberbandPower: 14, frozen: false, invincibleUntil: -1, invincibleCooldownUntil: -1,
     extraJumps: 0, airJumpsLeft: 0, tickScale: 1, gridSize: 0,
   });
+  S.launchUntil = -1;
   syncEcho();
   const state = getDesyncState();
   emit('desyncChange', state);
@@ -129,11 +149,13 @@ export function resetTransientDesync() {
   S.ds.frozen = false;
   S.ds.spatialStage = 0;
   S.ds.spatialAnchor = [0, 0, 0];
+  S.ds.spatialExpiresAt = -1;
   S.ds.spatialOffset = [0, 0, 0];
   S.ds.underclockThinWall = false;
   S.ds.invincibleUntil = -1;
   S.ds.invincibleCooldownUntil = -1;
   S.ds.airJumpsLeft = S.ds.extraJumps;
+  S.launchUntil = -1;
   if (S.ds.mode !== 'overload' && S.ds.mode !== 'grid') S.ds.mode = 'temporal';
   syncEcho();
   emit('desyncChange', getDesyncState());
@@ -141,6 +163,7 @@ export function resetTransientDesync() {
 
 export function toggleTemporalAnchor() {
   S.ds.spatialStage = 0;
+  S.ds.spatialExpiresAt = -1;
   S.ds.spatialOffset = [0, 0, 0];
   S.ds.underclockThinWall = false;
   if (!S.ds.frozen) {
@@ -160,20 +183,12 @@ export function stepSpatialDesync() {
   if (S.ds.spatialStage === 0) {
     S.ds.spatialStage = 1;
     S.ds.spatialAnchor = [S.pos.x, S.pos.y, S.pos.z];
+    S.ds.spatialExpiresAt = S.simTime + SPATIAL_DURATION;
     S.ds.spatialOffset = [0, 0, 0];
     S.ds.mode = 'spatial';
     syncEcho();
     emit('desyncChange', getDesyncState());
-    return 'SPATIAL GHOST PINNED';
-  }
-  if (S.ds.spatialStage === 1) {
-    const [ax, ay, az] = S.ds.spatialAnchor;
-    S.ds.spatialOffset = [ax - S.pos.x, ay - S.pos.y, az - S.pos.z];
-    S.ds.spatialStage = 2;
-    S.ds.mode = 'spatial';
-    syncEcho();
-    emit('desyncChange', getDesyncState());
-    return 'OFFSET LOCKED · [2]/[Q] SLINGSHOT';
+    return 'SPATIAL PINNED (4s) · PULL BACK · [2] LAUNCH';
   }
   doSnap({ rubberband: true, slingshot: true });
   return 'SPATIAL SLINGSHOT';

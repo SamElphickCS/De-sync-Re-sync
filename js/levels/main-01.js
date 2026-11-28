@@ -13,22 +13,21 @@ export default {
     [7.5, 12.5, -3.5, -2.5, 6, 12, 'hazard'],
     [-1.8, 1.8, -0.4, 0, 20, 34, 'grate'],
 
-    // STAGE 2: Spatial Drift + Slingshot island & chasm (y = 0 -> y = 2)
-    [-6, 6, -1, 0, 34, 62],
-    [-2.5, 2.5, 0, 1, 44, 48, 'grate'],
-    [-2.5, 2.5, 0, 2, 48, 53, 'grate'],
+    // STAGE 2: Spatial Slingshot runway + raised launch lip + 10m chasm (y = 0 -> y = 2)
+    [-6, 6, -1, 0, 34, 60],
+    [-3.5, 3.5, 0, 0.75, 57, 60, 'grate'],
 
     // STAGE 3: Tick Underclock thin-wall islands (y = 2)
-    [-6, 6, 1, 2, 69, 110],
-    [-6, 6, 2, 6.2, 84, 84.3, 'firewall'],          // 0.3m thin wall: pass through with [3]
-    [-1.6, 1.6, 2, 6.2, 90, 91.6, 'circuit'],        // 1.6m thick pillar: stays solid!
-    [-6, 6, 2, 6.2, 98, 98.3, 'firewall'],          // 0.3m thin wall: pass through, then [3] revert
-    [-2.2, 2.2, 1.6, 2, 110, 118, 'grate'],
+    [-6, 6, 1, 2, 70, 112],
+    [-6, 6, 2, 6.2, 87, 87.3, 'firewall'],          // 0.3m thin wall: pass through with [3]
+    [-1.6, 1.6, 2, 6.2, 93, 94.6, 'circuit'],        // 1.6m thick pillar: stays solid!
+    [-6, 6, 2, 6.2, 101, 101.3, 'firewall'],        // 0.3m thin wall: pass through, then [3] revert
+    [-2.2, 2.2, 1.6, 2, 112, 120, 'grate'],
 
     // STAGE 4: Open-sky Boss Arena ("Sync Core", y = 2)
-    [-14, 14, 1, 2, 118, 152],
-    [-14, -12, 2, 2.3, 122, 148, 'hazard'],
-    [12, 14, 2, 2.3, 122, 148, 'hazard'],
+    [-14, 14, 1, 2, 120, 154],
+    [-14, -12, 2, 2.3, 124, 150, 'hazard'],
+    [12, 14, 2, 2.3, 124, 150, 'hazard'],
   ],
   doors: [{ box: [-1, 1, 0, 3, 16, 16.5], open: 2.2 }],
   buttons: [{ pos: [10, -2.5, 9], doors: [0] }],
@@ -38,30 +37,30 @@ export default {
       pos: [0, 0, 37],
       face: [0, 1],
       banner: 'STAGE 2 // SPATIAL SLINGSHOT',
-      hint: '<b>STAGE 2 — SPATIAL:</b> Press <b>2</b> at the edge to pin ghost, step back &amp; press <b>2</b> to lock offset, walk to edge (ghost floats ahead), then <b>2</b> / <b>Q</b> to slingshot!',
+      hint: '<b>STAGE 2 — SPATIAL SLINGSHOT:</b> Stand on the front lip, press <b>2</b> to pin your ghost (4s / 6m max), pull back 4–5m, then press <b>2</b> / <b>Q</b> to rocket through it across the chasm!',
     },
     {
-      z: 69,
-      pos: [0, 2, 72],
+      z: 70,
+      pos: [0, 2, 73],
       face: [0, 1],
       banner: 'STAGE 3 // UNDERCLOCK',
       hint: '<b>STAGE 3 — UNDERCLOCK:</b> Press <b>3</b> to drop tickrate (12Hz) and walk straight through thin barriers. Press <b>3</b> again to restore normal sync.',
     },
     {
-      z: 118,
-      pos: [0, 2, 121],
+      z: 120,
+      pos: [0, 2, 123],
       face: [0, 1],
       banner: 'STAGE 4 // SYNC CORE',
       hint: '<b>BOSS — I-FRAMES:</b> Press <b>4</b> for brief hitbox invincibility to phase through the sweep laser &amp; slam. Stand on the lit cyan <b>Uplink Pads</b> to purge the Core!',
     },
   ],
   boss: {
-    arenaZ: 120,
-    pos: [0, 6.5, 145],
+    arenaZ: 122,
+    pos: [0, 6.5, 147],
     floorY: 2,
-    pads: [[-7, 2, 134], [7, 2, 134]],
-    sweepStartZ: 147,
-    sweepEndZ: 119,
+    pads: [[-7, 2, 136], [7, 2, 136]],
+    sweepStartZ: 149,
+    sweepEndZ: 121,
   },
   props: [
     // Stage 1
@@ -71,21 +70,22 @@ export default {
     { asset: 'floor_marking', pos: [0, 0, 27], options: { kind: 'arrow', width: 1.4, depth: 3 } },
 
     // Stage 2
-    { asset: 'neon_sign', pos: [0, 2.8, 50.5], rotY: 180, options: { text: '2: SPATIAL', width: 3.4, height: 0.7 } },
-    { asset: 'floor_marking', pos: [0, 0, 58.8], options: { kind: 'wait_here', width: 1.6, depth: 1.6 } },
-    { asset: 'floor_marking', pos: [0, 0, 61.0], options: { kind: 'caution', width: 11.6, depth: 1.4 } },
-    { asset: 'floor_marking', pos: [0, 2, 70.0], options: { kind: 'caution', width: 11.6, depth: 1.4 } },
+    { asset: 'neon_sign', pos: [0, 2.9, 59.5], rotY: 180, options: { text: '2: PIN + PULL BACK', width: 4.0, height: 0.7 } },
+    { asset: 'floor_marking', pos: [0, 0.75, 58.5], options: { kind: 'wait_here', width: 1.6, depth: 1.6 } },
+    { asset: 'floor_marking', pos: [0, 0, 53.5], options: { kind: 'caution', width: 3.6, depth: 1.4 } },
+    { asset: 'floor_marking', pos: [0, 0, 48], options: { kind: 'arrow', width: 1.4, depth: 2.5 } },
+    { asset: 'floor_marking', pos: [0, 2, 71.0], options: { kind: 'caution', width: 11.6, depth: 1.4 } },
 
     // Stage 3
-    { asset: 'neon_sign', pos: [0, 6.8, 84.15], rotY: 180, options: { text: '3: UNDERCLOCK', width: 3.8, height: 0.7, color: 'mint' } },
-    { asset: 'floor_marking', pos: [0, 2, 81], options: { kind: 'arrow', width: 1.4, depth: 2.4 } },
-    { asset: 'floor_marking', pos: [0, 2, 114], options: { kind: 'arrow', width: 1.4, depth: 2.6 } },
+    { asset: 'neon_sign', pos: [0, 6.8, 87.15], rotY: 180, options: { text: '3: UNDERCLOCK', width: 3.8, height: 0.7, color: 'mint' } },
+    { asset: 'floor_marking', pos: [0, 2, 83], options: { kind: 'arrow', width: 1.4, depth: 2.4 } },
+    { asset: 'floor_marking', pos: [0, 2, 116], options: { kind: 'arrow', width: 1.4, depth: 2.6 } },
 
     // Stage 4 Boss framing
-    { asset: 'server_rack', pos: [-12.5, 2, 130], rotY: 90, solid: true },
-    { asset: 'server_rack', pos: [12.5, 2, 130], rotY: -90, solid: true },
-    { asset: 'server_rack', pos: [-12.5, 2, 140], rotY: 90, solid: true },
-    { asset: 'server_rack', pos: [12.5, 2, 140], rotY: -90, solid: true },
+    { asset: 'server_rack', pos: [-12.5, 2, 132], rotY: 90, solid: true },
+    { asset: 'server_rack', pos: [12.5, 2, 132], rotY: -90, solid: true },
+    { asset: 'server_rack', pos: [-12.5, 2, 142], rotY: 90, solid: true },
+    { asset: 'server_rack', pos: [12.5, 2, 142], rotY: -90, solid: true },
   ],
-  exit: [0, 2, 147],
+  exit: [0, 2, 149],
 };

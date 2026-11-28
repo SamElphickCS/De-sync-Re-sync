@@ -9,7 +9,7 @@ import { flashHud } from './hud.js';
 import { sfxSnap } from './audio.js';
 import { fail } from './game.js';
 import { emit } from './events.js';
-import { isSpatialActive, snapToGrid, syncEcho, getDesyncState } from './desync.js';
+import { isSpatialActive, snapToGrid, syncEcho, getDesyncState, SPATIAL_MAX_DIST } from './desync.js';
 
 export function snapshot() {
   const { pos, vel } = S;
@@ -61,15 +61,17 @@ export function doSnap(opts = {}) {
 
   if (rubberband) {
     if (spatialSlingshot) {
-      const p = 18;
-      const safeDist = Math.max(dist, 0.1);
+      const stretch = Math.min(1, Math.max(0.25, dist / SPATIAL_MAX_DIST));
       const horiz = Math.hypot(dx, dz);
-      const vx = horiz > 0.05 ? (dx / safeDist) * p : 0;
-      const vz = horiz > 0.05 ? (dz / safeDist) * p : 0;
-      const vy = Math.max((dy / safeDist) * p + 4.5, 12.2);
-      vel.set(vx, vy, vz);
+      const dirX = horiz > 0.25 ? dx / horiz : -Math.sin(S.yaw);
+      const dirZ = horiz > 0.25 ? dz / horiz : -Math.cos(S.yaw);
+      const vHoriz = 13 + 9 * stretch;
+      const vy = Math.max(10.5 + 2.5 * stretch, (dy / Math.max(dist, 0.1)) * 16 + 7);
+      vel.set(dirX * vHoriz, vy, dirZ * vHoriz);
       S.grounded = false;
+      S.launchUntil = S.simTime + 0.95;
       S.ds.spatialStage = 0;
+      S.ds.spatialExpiresAt = -1;
       S.ds.spatialOffset = [0, 0, 0];
       S.ds.mode = 'temporal';
       S.history = [{ ...snapshot(), vx: 0, vy: 0, vz: 0 }];

@@ -69,11 +69,19 @@ export function physStep(dt) {
   if (keys.has('KeyA')) { ix -= rx; iz -= rz; }
   const len = Math.hypot(ix, iz); if (len > 0) { ix /= len; iz /= len; }
   const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? SPRINT : WALK;
-  const a = (S.grounded ? 90 : 30) * dt;
-  vel.x = approach(vel.x, ix * speed, a);
-  vel.z = approach(vel.z, iz * speed, a);
+  const launching = !S.grounded && S.simTime < S.launchUntil;
+  if (launching) {
+    if (len > 0) {
+      vel.x += ix * 6 * dt;
+      vel.z += iz * 6 * dt;
+    }
+  } else {
+    const a = (S.grounded ? 90 : 30) * dt;
+    vel.x = approach(vel.x, ix * speed, a);
+    vel.z = approach(vel.z, iz * speed, a);
+  }
 
-  if (S.grounded) S.ds.airJumpsLeft = S.ds.extraJumps;
+  if (S.grounded) { S.ds.airJumpsLeft = S.ds.extraJumps; S.launchUntil = -1; }
   S.coyote = S.grounded ? 0.1 : S.coyote - dt;
   S.jumpBuffer -= dt;
   if (S.jumpBuffer > 0 && S.coyote > 0) { vel.y = JUMP_V; S.jumpBuffer = 0; S.coyote = 0; sfxJump(); }

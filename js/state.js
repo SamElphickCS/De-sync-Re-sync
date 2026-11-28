@@ -12,13 +12,13 @@ export const S = {
   simTime: 0, acc: 0,
   history: [],            // [{t, x, y, z, vx, vy, vz}] — your recent past
   echo: { t: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 },   // where the echo is right now
-  lastSnap: -9, wantSnap: false,
+  lastSnap: -9, launchUntil: -1, wantSnap: false,
   corruptUntil: -1, desync: 0,
 
   // P2 & P1 desync overrides (managed by js/desync.js)
   ds: {
     mode: 'temporal', delay: null, spatialOffset: [0, 0, 0],
-    spatialStage: 0, spatialAnchor: [0, 0, 0], underclockThinWall: false,
+    spatialStage: 0, spatialAnchor: [0, 0, 0], spatialExpiresAt: -1, underclockThinWall: false,
     rubberbandPower: 14, frozen: false, invincibleUntil: -1, invincibleCooldownUntil: -1,
     extraJumps: 0, airJumpsLeft: 0, tickScale: 1, gridSize: 0,
   },
