@@ -3,8 +3,10 @@
 // tick runs AFTER the core visuals each frame, so features may override mesh/camera state.
 // To add one: create a file here, import it below, and add it to FEATURES.
 import * as narrator from './narrator.js';
+import * as taunts from './taunts.js';
+import * as replays from './replays.js';
 
-const FEATURES = [narrator];
+const FEATURES = [narrator, taunts, replays];
 
 export function tickFeatures(dt, t) {
   for (const f of FEATURES) if (f.tick) f.tick(dt, t);
