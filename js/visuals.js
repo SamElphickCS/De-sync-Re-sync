@@ -33,19 +33,29 @@ export function updateVisuals(dt, t) {
   } else {
     if (t < S.stutterUntil && Math.random() < 0.5) player.position.copy(S.stutterFrom);
     else player.position.copy(pos);
+    if (S.grounded) player.position.y += S.groundBumpY;
     player.visible = !(t < S.stutterUntil && Math.random() < 0.25);
   }
   if (Math.hypot(vel.x, vel.z) > 0.5) player.rotation.y = lerpAngle(player.rotation.y, Math.atan2(vel.x, vel.z), 1 - Math.exp(-15 * dt));
   particlesArt.position.copy(pos);
-  backdropArt.position.set(pos.x, 0, pos.z);
+  if (S.skyArt) {
+    S.skyArt.position.set(pos.x, 0, pos.z);
+    backdropArt.visible = false;
+    particlesArt.visible = Boolean(L.theme === 'winter');
+  } else {
+    backdropArt.visible = true;
+    backdropArt.position.set(pos.x, 0, pos.z);
+    particlesArt.visible = true;
+  }
 
   // echo (smooth full-frame client ghost during underclock; turns red and glitches when corrupted)
   const corrupt = echoCorrupt();
   if (underclock) {
     ghost.position.copy(pos);
+    if (S.grounded) ghost.position.y += S.groundBumpY;
     if (Math.hypot(vel.x, vel.z) > 0.5) ghost.rotation.y = lerpAngle(ghost.rotation.y, Math.atan2(vel.x, vel.z), 1 - Math.exp(-15 * dt));
   } else {
-    ghost.position.set(echo.x, echo.y, echo.z);
+    ghost.position.set(echo.x, echo.y + S.echoBumpY, echo.z);
     if (Math.random() < (corrupt ? 0.4 : 0.05)) ghost.position.x += (Math.random() - 0.5) * (corrupt ? 0.6 : 0.25);
     if (Math.hypot(echo.vx, echo.vz) > 0.5) ghost.rotation.y = Math.atan2(echo.vx, echo.vz);
   }
@@ -78,6 +88,14 @@ export function updateVisuals(dt, t) {
     d.amount += ((d.open ? 1 : 0) - d.amount) * (1 - Math.exp(-18 * dt));
     d.art.userData.state.open = d.amount;
     d.art.userData.state.closingSoon = d.open && d.openUntil - S.simTime < 0.5;
+  }
+  for (const lf of S.lifts) {
+    lf.group.position.y = lf.curOffset;
+    if (lf.carriesExit) {
+      if (S.exitMesh) S.exitMesh.position.y = lf.baseExitY + lf.curOffset;
+      if (S.exitLight) S.exitLight.position.y = lf.baseExitY + lf.curOffset + 1.3;
+      if (lf.exitSign) lf.exitSign.position.y = lf.baseExitY + lf.curOffset + 3.1;
+    }
   }
   for (const b of S.buttons) b.art.userData.state.pressed = b.down;
   for (const b of S.echoButtons) b.art.userData.state.pressed = b.down;

@@ -22,6 +22,24 @@ export const isThinWall = s => Boolean(
   ((s.max.x - s.min.x) <= 0.55 || (s.max.z - s.min.z) <= 0.55)
 );
 
+export function sampleGroundHeight(x, y, z) {
+  let best = null;
+  for (const s of S.solids) {
+    if (!isSolid(s)) continue;
+    if (x + HALF_W <= s.min.x || x - HALF_W >= s.max.x || z + HALF_W <= s.min.z || z - HALF_W >= s.max.z) continue;
+    if (s.max.y > y + 0.45) continue;
+    let sy = s.max.y;
+    const fn = s.islandArt && s.islandArt.userData && s.islandArt.userData.getSurfaceY;
+    if (typeof fn === 'function') {
+      const cx = (s.min.x + s.max.x) * 0.5;
+      const cz = (s.min.z + s.max.z) * 0.5;
+      sy = s.min.y + fn(x - cx, z - cz);
+    }
+    if (best === null || sy > best) best = sy;
+  }
+  return best;
+}
+
 function moveAxis(k, d) {
   if (d === 0) return;
   const { pos, vel } = S;
@@ -115,6 +133,7 @@ export function physStep(dt) {
     if (inside) {
       if (!b.down) { sfxButton(); emit('button', { echo: false }); }
       for (const d of b.doors) d.openUntil = S.simTime + d.openTime;
+      for (const lf of b.lifts) lf.downUntil = S.simTime + lf.openTime;
     }
     b.down = inside;
   }
@@ -123,12 +142,28 @@ export function physStep(dt) {
     if (inside) {
       if (!b.down) { sfxEchoButton(); emit('button', { echo: true }); }
       for (const d of b.doors) d.openUntil = S.simTime + d.openTime;
+      for (const lf of b.lifts) lf.downUntil = S.simTime + lf.openTime;
     }
     b.down = inside;
   }
   for (const d of S.doors) {
     const open = S.simTime < d.openUntil;
     if (open !== d.open) { d.open = open; if (open) { sfxDoorOpen(); emit('doorOpen'); } else { sfxDoorClose(); emit('doorClose'); } }
+  }
+  for (const lf of S.lifts) {
+    const lowered = S.simTime < lf.downUntil;
+    if (lowered !== lf.lowered) { lf.lowered = lowered; if (lowered) { sfxDoorOpen(); emit('doorOpen'); } else { sfxDoorClose(); emit('doorClose'); } }
+    const prevOffset = lf.curOffset;
+    const prevMaxY = lf.solid.max.y;
+    lf.curOffset = approach(lf.curOffset, lowered ? 0 : lf.offsetY, 4.5 * dt);
+    const dy = lf.curOffset - prevOffset;
+    lf.solid.min.y = lf.baseMinY + lf.curOffset;
+    lf.solid.max.y = lf.baseMaxY + lf.curOffset;
+    if (dy !== 0 && pos.x + HALF_W > lf.solid.min.x && pos.x - HALF_W < lf.solid.max.x &&
+        pos.z + HALF_W > lf.solid.min.z && pos.z - HALF_W < lf.solid.max.z && Math.abs(pos.y - prevMaxY) < 0.25) {
+      pos.y += dy;
+    }
+    if (lf.carriesExit) S.exitPos.y = lf.baseExitY + lf.curOffset;
   }
 
   for (const l of S.lasers) {

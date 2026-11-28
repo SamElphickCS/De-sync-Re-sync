@@ -3,7 +3,7 @@
 // level's boxes, never the art.
 import * as THREE from 'three';
 import { S } from './state.js';
-import { scene } from './scene.js';
+import { scene, applyThemeLighting } from './scene.js';
 import { emit } from './events.js';
 import { addArt } from './art.js';
 import { createAsset as createBlock } from '../art/assets/level_block.js';
@@ -19,6 +19,14 @@ import { createAsset as createMarking } from '../art/assets/floor_marking.js';
 import { createAsset as createSign } from '../art/assets/neon_sign.js';
 import { createAsset as createPipes } from '../art/assets/pipe_run.js';
 import { createAsset as createRack } from '../art/assets/server_rack.js';
+import { createAsset as createSkyDome } from '../art/assets/sky_dome.js';
+import { createAsset as createPolyIsland } from '../art/assets/poly_island.js';
+import { createAsset as createPolyTree } from '../art/assets/poly_tree.js';
+import { createAsset as createPolyBush } from '../art/assets/poly_bush.js';
+import { createAsset as createPolyCactus } from '../art/assets/poly_cactus.js';
+import { createAsset as createPolyDeadBush } from '../art/assets/poly_dead_bush.js';
+import { createAsset as createPolyWinterTree } from '../art/assets/poly_winter_tree.js';
+import { createAsset as createPolyWoodWall } from '../art/assets/poly_wood_wall.js';
 
 // Decorative props a level can place via its `props` list (see js/levels/index.js). Visual only unless the
 // prop has a `size` here and the level sets `solid: true`.
@@ -27,6 +35,11 @@ const PROPS = {
   neon_sign: { create: createSign },
   pipe_run: { create: createPipes },
   server_rack: { create: createRack, size: [1, 2.4, 0.8] },   // bottom_center pivot
+  poly_tree: { create: createPolyTree },
+  poly_bush: { create: createPolyBush },
+  poly_cactus: { create: createPolyCactus },
+  poly_dead_bush: { create: createPolyDeadBush },
+  poly_winter_tree: { create: createPolyWinterTree },
 };
 
 function track(...xs) { S.disposables.push(...xs); return xs[0]; }
@@ -35,16 +48,26 @@ const size = ([x0, x1, y0, y1, z0, z1]) => ({ width: x1 - x0, height: y1 - y0, d
 const bottomCenter = ([x0, x1, y0, , z0, z1]) => new THREE.Vector3((x0 + x1) / 2, y0, (z0 + z1) / 2);
 const center = ([x0, x1, y0, y1, z0, z1]) => new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
 
-// walls/floors/ledges: art/assets/level_block.js sized to the collision box; optional 7th element = surface
-function addBox(b) {
-  const art = addArt(createBlock({ ...size(b), surface: b[6] })); art.position.copy(bottomCenter(b));
+// walls/floors/islands: sized to the collision box; optional 7th element = surface / biome variant
+function addBox(b, parent = undefined) {
+  const surf = b[6];
+  let raw;
+  if (typeof surf === 'string' && surf.startsWith('island_')) {
+    raw = createPolyIsland({ ...size(b), theme: surf.slice(7) });
+  } else if (surf === 'wood_wall') {
+    raw = createPolyWoodWall({ ...size(b), snow: true });
+  } else {
+    raw = createBlock({ ...size(b), surface: surf });
+  }
+  const art = addArt(raw, parent);
+  art.position.copy(bottomCenter(b));
   return art;
 }
 
-export function addProp(p) {
+export function addProp(p, parent = undefined) {
   const def = PROPS[p.asset];
   if (!def) { console.warn(`[level] unknown prop "${p.asset}"`); return null; }
-  const art = addArt(def.create(p.options || {}));
+  const art = addArt(def.create(p.options || {}), parent);
   art.position.set(...p.pos);
   art.rotation.y = (p.rotY || 0) * Math.PI / 180;
   if (p.solid && def.size) {
@@ -74,10 +97,46 @@ function makePad(x, y, z, create, beaconColor) {
 export function buildLevel(L) {
   if (S.levelGroup) { emit('levelUnload'); scene.remove(S.levelGroup); S.disposables.forEach(d => d.dispose()); }
   S.disposables = []; S.levelGroup = new THREE.Group(); scene.add(S.levelGroup);
-  S.solids = []; S.doors = []; S.buttons = []; S.echoButtons = []; S.lasers = []; S.spikes = []; S.phases = [];
-  S.staticBlockers = []; S.beams = []; S.exitLight = null;
+  S.solids = []; S.doors = []; S.lifts = []; S.buttons = []; S.echoButtons = []; S.lasers = []; S.spikes = []; S.phases = [];
+  S.staticBlockers = []; S.beams = []; S.skyArt = null;
 
-  for (const b of L.boxes) { S.staticBlockers.push(addBox(b)); S.solids.push(aabb(b)); }
+  applyThemeLighting(L.theme || null);
+  if (L.theme) S.skyArt = addArt(createSkyDome({ theme: L.theme }));
+
+  for (const b of L.boxes) {
+    const art = addBox(b);
+    S.staticBlockers.push(art);
+    const s = aabb(b);
+    s.islandArt = art;
+    S.solids.push(s);
+  }
+
+  for (const lf of L.lifts || []) {
+    const liftGroup = new THREE.Group();
+    liftGroup.position.y = lf.offsetY;
+    S.levelGroup.add(liftGroup);
+    const art = addBox(lf.box, liftGroup);
+    for (const p of lf.props || []) addProp(p, liftGroup);
+    const s = aabb(lf.box);
+    s.min.y += lf.offsetY;
+    s.max.y += lf.offsetY;
+    s.islandArt = art;
+    S.solids.push(s);
+    S.lifts.push({
+      group: liftGroup,
+      solid: s,
+      baseMinY: lf.box[2],
+      baseMaxY: lf.box[3],
+      offsetY: lf.offsetY,
+      curOffset: lf.offsetY,
+      openTime: lf.open,
+      downUntil: -1,
+      lowered: false,
+      carriesExit: !!lf.carriesExit,
+      baseExitY: L.exit[1],
+      exitSign: null,
+    });
+  }
 
   for (const d of L.doors || []) {
     const art = addArt(createDoor(size(d.box))); art.position.copy(bottomCenter(d.box));
@@ -88,11 +147,23 @@ export function buildLevel(L) {
 
   for (const b of L.buttons || []) {
     const [x, y, z] = b.pos;
-    S.buttons.push({ x, y, z, art: makePad(x, y, z, createButton, 'amber'), doors: b.doors.map(k => S.doors[k]), down: false });
+    S.buttons.push({
+      x, y, z,
+      art: makePad(x, y, z, createButton, 'amber'),
+      doors: (b.doors || []).map(k => S.doors[k]),
+      lifts: (b.lifts || []).map(k => S.lifts[k]),
+      down: false,
+    });
   }
   for (const b of L.echoButtons || []) {
     const [x, y, z] = b.pos;
-    S.echoButtons.push({ x, y, z, art: makePad(x, y, z, createEchoPad, 'cyan'), doors: b.doors.map(k => S.doors[k]), down: false });
+    S.echoButtons.push({
+      x, y, z,
+      art: makePad(x, y, z, createEchoPad, 'cyan'),
+      doors: (b.doors || []).map(k => S.doors[k]),
+      lifts: (b.lifts || []).map(k => S.lifts[k]),
+      down: false,
+    });
   }
 
   for (const l of L.lasers || []) {
@@ -124,9 +195,18 @@ export function buildLevel(L) {
   S.exitPos.set(...L.exit);
   S.exitMesh = addArt(createExit()); S.exitMesh.position.copy(S.exitPos);
   const light = new THREE.PointLight(0x00ff88, 12, 10); light.position.copy(S.exitPos).add(new THREE.Vector3(0, 1.3, 0));
-  S.exitLight = light;
   S.levelGroup.add(light);
-  if (L.exitSign !== false) addExitSign(...L.exit);
+  S.exitLight = light;
+  const exitSign = L.exitSign !== false ? addExitSign(...L.exit) : null;
+
+  for (const lf of S.lifts) {
+    if (!lf.carriesExit) continue;
+    lf.exitSign = exitSign;
+    S.exitPos.y = lf.baseExitY + lf.curOffset;
+    S.exitMesh.position.y = S.exitPos.y;
+    S.exitLight.position.y = S.exitPos.y + 1.3;
+    if (exitSign) exitSign.position.y = S.exitPos.y + 3.1;
+  }
 
   for (const p of L.props || []) addProp(p);
 }
