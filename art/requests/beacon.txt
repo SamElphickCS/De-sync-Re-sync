@@ -1,4 +1,4 @@
-STATUS: PENDING
+STATUS: DONE
 ASSET: art/assets/beacon.js
 BOUNDS: [0.3, 10, 0.3]
 PIVOT: bottom_center

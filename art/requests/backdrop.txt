@@ -1,4 +1,4 @@
-STATUS: PENDING
+STATUS: DONE
 ASSET: art/assets/backdrop.js
 BOUNDS: [240, 80, 240]
 PIVOT: center

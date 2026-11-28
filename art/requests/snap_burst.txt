@@ -1,4 +1,4 @@
-STATUS: PENDING
+STATUS: DONE
 ASSET: art/assets/snap_burst.js
 BOUNDS: [2, 2.4, 2]
 PIVOT: bottom_center
