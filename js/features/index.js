@@ -9,8 +9,9 @@ import * as crash from './crash.js';
 import * as cli from './cli.js';
 import * as portal from './portal.js';
 import * as devtools from './devtools.js';
+import * as pause from './pause.js';
 
-const FEATURES = [narrator, taunts, replays, crash, cli, portal, devtools];
+const FEATURES = [narrator, taunts, replays, crash, cli, portal, devtools, pause];
 
 export function tickFeatures(dt, t) {
   for (const f of FEATURES) if (f.tick) f.tick(dt, t);

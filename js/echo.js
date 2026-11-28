@@ -77,6 +77,8 @@ export function doSnap(opts = {}) {
 
   S.glitch = Math.min(1.2, 0.5 + dist / 10); S.shake = 0.25 + Math.min(0.4, dist / 40);
   flashHud(); sfxSnap();
+  S.snaps++;
+  S.runSnaps++;
   emit('snap', { dist, rubberband });
 
   if (corrupt) fail('CORRUPTED');

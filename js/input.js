@@ -2,11 +2,12 @@
 import { S } from './state.js';
 import { $ } from './util.js';
 import { LEVELS } from './levels/index.js';
-import { loadLevel } from './game.js';
+import { loadLevel, startNewRun } from './game.js';
 import { audio } from './audio.js';
 import { hideOverlay } from './hud.js';
 import { emit } from './events.js';
 import { isDevToolsOpen, toggleDevTools } from './features/devtools.js';
+import { settings } from './settings.js';
 
 export function setupInput(canvas) {
   const locked = () => document.pointerLockElement === canvas;
@@ -18,11 +19,12 @@ export function setupInput(canvas) {
       return;
     }
     if (e.target && e.target.closest && e.target.closest('#devtools')) return;
-    if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+    if (e.target && e.target.closest && e.target.closest('#pauseMenu') && e.code !== 'Tab' && e.code !== 'Escape') return;
+    if (['Tab', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
     if (e.repeat) return;
     S.keys.add(e.code);
     emit('key', { code: e.code });
-    if (S.state === 'end' && e.code === 'KeyR') { hideOverlay(); loadLevel(0); return; }
+    if (S.state === 'end' && e.code === 'KeyR') { hideOverlay(); startNewRun(); return; }
     if (S.state !== 'play' && S.state !== 'won') return;
     if (e.code === 'KeyQ' || e.code === 'KeyE') S.wantSnap = true;
     if (e.code === 'Space') S.jumpBuffer = 0.12;
@@ -40,13 +42,15 @@ export function setupInput(canvas) {
   });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('mousemove', e => {
+    if (S.state === 'paused') return;
     if (!locked() && !(e.buttons & 1)) return;
-    S.yaw -= e.movementX * 0.0025;
-    S.pitch = Math.max(-0.25, Math.min(1.2, S.pitch + e.movementY * 0.0025));
+    const sens = (settings.mouseSensitivity ?? 1.0) * 0.0025;
+    S.yaw -= e.movementX * sens;
+    S.pitch = Math.max(-0.25, Math.min(1.2, S.pitch + e.movementY * sens));
   });
 
   $('overlay').addEventListener('click', () => {
     audio(); lock(); hideOverlay();
-    if (S.state === 'menu' || S.state === 'end') loadLevel(0);
+    if (S.state === 'menu' || S.state === 'end') startNewRun();
   });
 }

@@ -31,10 +31,24 @@ export function updateHUD() {
   $('echoWarn').classList.toggle('on', S.state === 'play' && echoCorrupt());
 }
 
-export function showOverlay(title, text, go, st) {
+export function showOverlay(title, text, go, st, statsHtml = '') {
   const overlay = $('overlay');
   overlay.querySelector('h1').textContent = title; overlay.querySelector('h1').dataset.text = title;
   $('ovText').textContent = text; $('ovGo').textContent = go;
+  let statsEl = $('ovStats');
+  if (!statsEl) {
+    statsEl = document.createElement('div');
+    statsEl.id = 'ovStats';
+    const card = overlay.querySelector('.card');
+    if (card) card.insertBefore(statsEl, $('ovGo'));
+  }
+  if (statsHtml) {
+    statsEl.innerHTML = statsHtml;
+    statsEl.style.display = 'grid';
+  } else {
+    statsEl.innerHTML = '';
+    statsEl.style.display = 'none';
+  }
   overlay.style.display = 'flex'; S.state = st;
   if (document.exitPointerLock) document.exitPointerLock();
 }

@@ -80,6 +80,7 @@ export function physStep(dt) {
   moveAxis('y', vel.y * dt);
 
   S.simTime += dt;
+  S.runTime += dt;
   S.history.push(snapshot());
   const delay = effectiveDelay();
   const keep = S.simTime - Math.max(delay, L.delay);

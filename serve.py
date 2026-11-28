@@ -7,9 +7,20 @@ old copies of js/*.js and art/assets/*.js. Usage:  python3 serve.py [port]   (de
 import http.server
 import os
 import sys
+import urllib.parse
 
 
 class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
+    def do_GET(self):
+        parsed = urllib.parse.urlsplit(self.path)
+        if parsed.path == "/":
+            target = "/index-3d.html" + (f"?{parsed.query}" if parsed.query else "")
+            self.send_response(302)
+            self.send_header("Location", target)
+            self.end_headers()
+            return
+        super().do_GET()
+
     def end_headers(self):
         self.send_header("Cache-Control", "no-store, must-revalidate")
         self.send_header("Expires", "0")

@@ -177,6 +177,8 @@ class ServerSecurityTests(unittest.TestCase):
             ("/art/assets/echo.js", "application/javascript"),
             ("/art/materials.js", "application/javascript"),
             ("/css/cli.css", "text/css"),
+            ("/vendor/three/build/three.module.js", "application/javascript"),
+            ("/vendor/three/examples/jsm/postprocessing/EffectComposer.js", "application/javascript"),
         ]:
             conn = self._conn()
             conn.request("GET", path, headers={"Cookie": self.cookie_hdr})
@@ -608,6 +610,7 @@ class ServerSecurityTests(unittest.TestCase):
             "/art/materials.js",
             "/art/requests/echo.txt",
             "/css/style3d.css",
+            "/vendor/three/build/three.module.js",
             "/js/cli/../main.js",
             "/js/cli/%2e%2e/main.js",
             "/server.py",

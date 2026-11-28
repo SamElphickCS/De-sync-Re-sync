@@ -2,8 +2,9 @@
 // the subtitles drift out of sync with the voice (worse as your desync rises, and at high desync
 // they show the PREVIOUS line). N toggles it.
 import { S } from '../state.js';
-import { on } from '../events.js';
+import { on, emit } from '../events.js';
 import { glitchConfig } from '../glitchConfig.js';
+import { settings, updateSettings } from '../settings.js';
 
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
@@ -59,7 +60,23 @@ function pickVoice() {
 }
 if (synth) { pickVoice(); synth.addEventListener?.('voiceschanged', pickVoice); }
 
-let enabled = true, busyUntil = 0, lastLine = '';
+let enabled = settings.narratorEnabled, busyUntil = 0, lastLine = '';
+
+export function isNarratorEnabled() {
+  return enabled;
+}
+
+export function setNarratorEnabled(next, { announce = true } = {}) {
+  enabled = Boolean(next);
+  updateSettings({ narratorEnabled: enabled });
+  if (synth) synth.cancel();
+  if (announce) {
+    showSub(enabled ? 'Narrator on! I missed you!' : 'Narrator muted. I\'ll be here if you need me. Watching.', 1.2);
+  }
+  emit('narratorChange', { enabled });
+  return enabled;
+}
+
 export function say(text, priority = 1) {
   if (!enabled || !text) return;
   const now = performance.now() / 1000;
@@ -81,7 +98,7 @@ export function say(text, priority = 1) {
     if (!synth || !enabled) return;
     const u = new SpeechSynthesisUtterance(text);
     if (voice) u.voice = voice;
-    u.pitch = 1.35; u.rate = 1.08; u.volume = 0.9;
+    u.pitch = 1.35; u.rate = 1.08; u.volume = settings.muted ? 0 : (settings.volume ?? 1.0) * 0.9;
     synth.speak(u);
   };
   const subtitle = () => enabled && showSub(subText, dur);
@@ -110,7 +127,5 @@ on('crash', () => say(pick(LINES.crash), 2));
 on('crashRecovered', () => say(pick(LINES.crashRecovered), 2));
 on('key', ({ code }) => {
   if (code !== 'KeyN') return;
-  enabled = !enabled;
-  if (synth) synth.cancel();
-  showSub(enabled ? 'Narrator on! I missed you!' : 'Narrator muted. I\'ll be here if you need me. Watching.', 1.2);
+  setNarratorEnabled(!enabled);
 });

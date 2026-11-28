@@ -193,7 +193,10 @@ def resolve_static_path(raw_path: str, root: Path = ROOT) -> Path | None:
         return None
 
     in_exact = unquoted in ALLOWED_EXACT
-    in_prefix = len(parts) >= 2 and parts[0] in ALLOWED_PREFIX_PARTS
+    in_prefix = (
+        (len(parts) >= 2 and parts[0] in ALLOWED_PREFIX_PARTS)
+        or (len(parts) >= 3 and parts[0] == "vendor" and parts[1] == "three")
+    )
     if not (in_exact or in_prefix):
         return None
 

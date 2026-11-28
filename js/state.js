@@ -28,9 +28,10 @@ export const S = {
   stutterUntil: 0, stutterFrom: new THREE.Vector3(),
   afterimages: [],
 
-  // flow: 'menu' | 'play' | 'won' | 'end'
+  // flow: 'menu' | 'play' | 'paused' | 'won' | 'end'
   state: 'menu', levelIdx: 0, L: null, winTimer: 0,
   failCount: 0, lastFail: '',
+  snaps: 0, runTime: 0, runSnaps: 0,
 
   // level contents (rebuilt by buildLevel)
   solids: [], doors: [], buttons: [], echoButtons: [], lasers: [], spikes: [], phases: [],
