@@ -24,6 +24,7 @@ import subprocess
 import threading
 import time
 from urllib.parse import parse_qs, unquote
+import webbrowser
 
 ROOT = Path(__file__).resolve().parent
 
@@ -874,6 +875,7 @@ def main() -> None:
     parser.add_argument("--p1-token", default=None, help="Optional P1 host auth token (testing)")
     parser.add_argument("--p2-token", default=None, help="Optional P2 guest auth token (testing)")
     parser.add_argument("--no-tunnel", action="store_true", help="Disable auto-starting cloudflared")
+    parser.add_argument("--no-browser", action="store_true", help="Do not open P1 URL in default browser")
     args = parser.parse_args()
 
     p1_token = args.p1_token if args.p1_token else secrets.token_urlsafe(24)
@@ -897,8 +899,9 @@ def main() -> None:
     tunnel.start()
     tunnel_status, _ = tunnel.snapshot()
 
+    p1_url = f"http://{bound_host}:{bound_port}/index-3d.html?key={p1_token}"
     print(f"Out of Sync relay listening on http://{bound_host}:{bound_port}", flush=True)
-    print(f"  P1 Local URL : http://{bound_host}:{bound_port}/index-3d.html?key={p1_token}", flush=True)
+    print(f"  P1 Local URL : {p1_url}", flush=True)
     print(f"  P2 Local URL : http://{bound_host}:{bound_port}/cli.html?key={p2_token}", flush=True)
     if tunnel_status == "unavailable":
         print("  P2 Tunnel    : cloudflared not found (local-only mode)", flush=True)
@@ -907,6 +910,9 @@ def main() -> None:
     elif tunnel_status == "starting":
         print("  P2 Tunnel    : starting cloudflared...", flush=True)
     print("Press Ctrl+C to stop.", flush=True)
+
+    if not args.no_browser:
+        threading.Thread(target=webbrowser.open, args=(p1_url,), daemon=True).start()
 
     try:
         server.serve_forever()

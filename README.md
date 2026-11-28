@@ -30,9 +30,9 @@ To play P1 in your browser and let P2 control the Desync CLI from a second compu
    python3 server.py
    ```
 
-   (`python3 server.py --no-tunnel` runs local-only without spawning `cloudflared`.)
-   It prints independent one-time tokens/URLs for P1 (host) and P2 (guest).
-3. Open the printed local P1 URL (`http://127.0.0.1:8765/index-3d.html?key=<P1_TOKEN>`) in your browser, then click **COPY P2 LINK** in-game (or copy the printed P2 Tunnel URL) and send it to P2.
+   (`python3 server.py --no-tunnel` runs local-only without spawning `cloudflared`; `--no-browser` skips auto-opening the browser.)
+   It prints independent one-time tokens/URLs for P1 (host) and P2 (guest) and opens the P1 URL in your default browser.
+3. Click **COPY P2 LINK** in-game (or copy the printed P2 Tunnel URL) and send it to P2.
 4. Press `Ctrl+C` in the terminal to stop both the server and `cloudflared`.
 
 ### 3D controls
