@@ -183,20 +183,26 @@ export function buildRunnerSilhouette(mats) {
     return mesh;
   };
 
-  // Legs (hip pivot at y = 0.86)
+  // Articulated legs with knee sub-pivots (hip at y = 0.86)
   const makeLeg = (sideSign) => {
     const leg = new THREE.Group();
     leg.position.set(sideSign * 0.115, 0.86, 0);
     addPart(leg, new THREE.CylinderGeometry(0.075, 0.058, 0.42, 6), mats.suit, 0, -0.21, 0);
-    addPart(leg, new THREE.BoxGeometry(0.095, 0.09, 0.11), mats.armor, 0, -0.43, 0.025, 0, 0, 0, true);
-    addPart(leg, new THREE.CylinderGeometry(0.062, 0.052, 0.36, 6), mats.armor, 0, -0.63, 0, 0, 0, 0, true);
-    addPart(leg, new THREE.BoxGeometry(0.11, 0.095, 0.23), mats.suit, 0, -0.812, 0.035);
-    addPart(leg, new THREE.BoxGeometry(0.08, 0.022, 0.03), mats.accent, 0, -0.81, -0.08, 0, 0, 0, false, false);
+
+    const knee = new THREE.Group();
+    knee.position.set(0, -0.43, 0);
+    leg.add(knee);
+
+    addPart(knee, new THREE.BoxGeometry(0.095, 0.09, 0.11), mats.armor, 0, 0, 0.025, 0, 0, 0, true);
+    addPart(knee, new THREE.CylinderGeometry(0.062, 0.052, 0.36, 6), mats.armor, 0, -0.20, 0, 0, 0, 0, true);
+    addPart(knee, new THREE.BoxGeometry(0.11, 0.095, 0.23), mats.suit, 0, -0.382, 0.035);
+    addPart(knee, new THREE.BoxGeometry(0.08, 0.022, 0.03), mats.accent, 0, -0.38, -0.08, 0, 0, 0, false, false);
+
     bodyRig.add(leg);
-    return leg;
+    return { leg, knee };
   };
-  const legL = makeLeg(-1);
-  const legR = makeLeg(1);
+  const leftLeg = makeLeg(-1);
+  const rightLeg = makeLeg(1);
 
   // Pelvis / Waist
   const pelvisGeo = new THREE.CylinderGeometry(0.145, 0.125, 0.16, 6);
@@ -215,7 +221,7 @@ export function buildRunnerSilhouette(mats) {
   addPart(torso, new THREE.BoxGeometry(0.20, 0.24, 0.07), mats.armor, 0, 0.25, 0.13, -0.1, 0, 0);
   addPart(torso, new THREE.CylinderGeometry(0.125, 0.145, 0.08, 6), mats.suit, 0, 0.46, -0.01);
 
-  // Shoulder pauldrons & top trims (readable from 3rd-person camera)
+  // Shoulder pauldrons & top trims
   addPart(torso, new THREE.BoxGeometry(0.11, 0.09, 0.17), mats.armor, -0.21, 0.40, 0, 0, 0, 0.25, true);
   addPart(torso, new THREE.BoxGeometry(0.11, 0.09, 0.17), mats.armor, 0.21, 0.40, 0, 0, 0, -0.25, true);
   addPart(torso, new THREE.BoxGeometry(0.09, 0.02, 0.14), mats.accent, -0.215, 0.448, 0, 0, 0, 0.25, false, false);
@@ -231,23 +237,29 @@ export function buildRunnerSilhouette(mats) {
     addPart(backpack, new THREE.BoxGeometry(0.095, 0.035, 0.025), mats.accent, 0, 0.34, -0.188, 0, 0, 0, false, false),
   ];
 
-  // Arms (shoulder pivot at y = 1.35)
+  // Articulated arms with elbow sub-pivots (parented to torso at y = 0.39)
   const makeArm = (sideSign) => {
     const arm = new THREE.Group();
-    arm.position.set(sideSign * 0.235, 1.35, 0);
+    arm.position.set(sideSign * 0.235, 0.39, 0);
     addPart(arm, new THREE.CylinderGeometry(0.052, 0.044, 0.26, 6), mats.suit, 0, -0.13, 0);
-    addPart(arm, new THREE.CylinderGeometry(0.046, 0.038, 0.26, 6), mats.armor, 0, -0.35, 0.04, -0.3, 0, 0, true);
-    addPart(arm, new THREE.BoxGeometry(0.06, 0.025, 0.07), mats.accent, 0, -0.42, 0.065, -0.3, 0, 0, false, false);
-    bodyRig.add(arm);
-    return arm;
-  };
-  const armL = makeArm(-1);
-  const armR = makeArm(1);
 
-  // Head & Visor (pivot at y = 1.46)
+    const elbow = new THREE.Group();
+    elbow.position.set(0, -0.26, 0);
+    arm.add(elbow);
+
+    addPart(elbow, new THREE.CylinderGeometry(0.046, 0.038, 0.26, 6), mats.armor, 0, -0.11, 0.025, -0.22, 0, 0, true);
+    addPart(elbow, new THREE.BoxGeometry(0.06, 0.025, 0.07), mats.accent, 0, -0.18, 0.042, -0.22, 0, 0, false, false);
+
+    torso.add(arm);
+    return { arm, elbow };
+  };
+  const leftArm = makeArm(-1);
+  const rightArm = makeArm(1);
+
+  // Head & Visor (parented to torso at y = 0.50)
   const headGroup = new THREE.Group();
-  headGroup.position.set(0, 1.46, 0);
-  bodyRig.add(headGroup);
+  headGroup.position.set(0, 0.50, 0);
+  torso.add(headGroup);
 
   addPart(headGroup, new THREE.CylinderGeometry(0.052, 0.06, 0.08, 6), mats.suit, 0, 0.03, 0);
   const helm = addPart(headGroup, new THREE.CylinderGeometry(0.115, 0.13, 0.26, 6), mats.armor, 0, 0.18, 0, 0, 0, 0, true);
@@ -259,5 +271,230 @@ export function buildRunnerSilhouette(mats) {
   addPart(headGroup, new THREE.BoxGeometry(0.04, 0.058, 0.09), mats.accent, 0.105, 0.19, 0.06, 0, 0.35, 0, false, false);
   addPart(headGroup, new THREE.BoxGeometry(0.11, 0.028, 0.022), mats.accent, 0, 0.20, -0.135, 0, 0, 0, false, false);
 
-  return { root, bodyRig, headGroup, torso, visor, backpack, armL, armR, legL, legR, spinePips };
+  return {
+    root,
+    bodyRig,
+    headGroup,
+    torso,
+    visor,
+    backpack,
+    armL: leftArm.arm,
+    armR: rightArm.arm,
+    elbowL: leftArm.elbow,
+    elbowR: rightArm.elbow,
+    legL: leftLeg.leg,
+    legR: rightLeg.leg,
+    kneeL: leftLeg.knee,
+    kneeR: rightLeg.knee,
+    spinePips,
+  };
+}
+
+export function createRunnerAnimator(rig, options = {}) {
+  const allowDance = !!options.allowDance;
+  const cur = new Float32Array(21);
+  const tgt = new Float32Array(21);
+  cur[1] = 1;
+  cur[2] = 1;
+  let lastTime = -1;
+
+  const update = (time, anim = 'idle', animTime = 0, speed = 0, sinceSnap = Infinity) => {
+    const dt = (lastTime < 0 || time < lastTime || time - lastTime > 0.5)
+      ? 0.016
+      : Math.max(0.001, Math.min(0.05, time - lastTime));
+    lastTime = time;
+
+    // Reset target pose defaults
+    tgt.fill(0);
+    tgt[1] = 1;
+    tgt[2] = 1;
+
+    let mode = anim;
+    if (mode === 'dance' && !allowDance) mode = 'idle';
+
+    if (mode === 'run' || mode === 'sprint') {
+      const isSprint = mode === 'sprint' || speed >= 8;
+      const spd = Math.max(2.5, speed || (isSprint ? 9.0 : 6.0));
+      const freq = isSprint ? spd * 1.38 : spd * 1.45;
+      const ph = animTime * freq;
+      const stride = Math.sin(ph);
+      const liftL = Math.max(0, Math.cos(ph));
+      const liftR = Math.max(0, -Math.cos(ph));
+      const amp = isSprint ? 0.92 : 0.64;
+
+      tgt[0] = (isSprint ? 0.042 : 0.032) * Math.abs(Math.sin(ph)) - (isSprint ? 0.025 : 0.01);
+      tgt[3] = isSprint ? 0.34 : 0.14;
+      tgt[4] = -stride * (isSprint ? 0.22 : 0.13);
+      tgt[5] = stride * 0.04;
+      tgt[6] = isSprint ? -0.26 : -0.09;
+
+      tgt[9] = stride * amp * 0.85;
+      tgt[10] = -0.08;
+      tgt[11] = (isSprint ? -0.95 : -0.65) - Math.max(0, -stride) * 0.35;
+
+      tgt[12] = -stride * amp * 0.85;
+      tgt[13] = 0.08;
+      tgt[14] = (isSprint ? -0.95 : -0.65) - Math.max(0, stride) * 0.35;
+
+      tgt[15] = -stride * amp;
+      tgt[16] = 0.18 + liftL * (isSprint ? 1.15 : 0.82);
+
+      tgt[17] = stride * amp;
+      tgt[18] = 0.18 + liftR * (isSprint ? 1.15 : 0.82);
+    } else if (mode === 'jump') {
+      if (animTime < 0.08) {
+        const u = animTime / 0.08;
+        tgt[0] = -0.14 * u;
+        tgt[1] = 1 - 0.1 * u;
+        tgt[2] = 1 + 0.06 * u;
+        tgt[3] = 0.24 * u;
+        tgt[9] = 0.55 * u;
+        tgt[12] = 0.55 * u;
+        tgt[11] = -0.7 * u;
+        tgt[14] = -0.7 * u;
+        tgt[15] = -0.55 * u;
+        tgt[16] = 1.05 * u;
+        tgt[17] = -0.55 * u;
+        tgt[18] = 1.05 * u;
+      } else {
+        const u = Math.min(1, (animTime - 0.08) / 0.18);
+        tgt[0] = 0.08 * u;
+        tgt[3] = 0.16 * u;
+        tgt[6] = -0.12 * u;
+        tgt[9] = -1.25 * u;
+        tgt[10] = -0.35 * u;
+        tgt[11] = -0.75 * u;
+        tgt[12] = -1.1 * u;
+        tgt[13] = 0.35 * u;
+        tgt[14] = -0.75 * u;
+        tgt[15] = -0.85 * u;
+        tgt[16] = 1.45 * u;
+        tgt[17] = -0.45 * u;
+        tgt[18] = 1.05 * u;
+      }
+    } else if (mode === 'fall') {
+      const flail = Math.sin(animTime * 11.0);
+      const kick = Math.sin(animTime * 8.5);
+      tgt[0] = 0.02 * Math.sin(animTime * 5.0);
+      tgt[3] = -0.1;
+      tgt[6] = 0.22;
+      tgt[9] = -0.65 + 0.32 * flail;
+      tgt[10] = -0.82 - 0.18 * Math.cos(animTime * 11.0);
+      tgt[11] = -0.45;
+      tgt[12] = -0.65 - 0.32 * flail;
+      tgt[13] = 0.82 + 0.18 * Math.cos(animTime * 11.0);
+      tgt[14] = -0.45;
+      tgt[15] = -0.25 + 0.3 * kick;
+      tgt[16] = 0.52 + 0.25 * Math.max(0, kick);
+      tgt[17] = -0.25 - 0.3 * kick;
+      tgt[18] = 0.52 + 0.25 * Math.max(0, -kick);
+    } else if (mode === 'land') {
+      const u = Math.min(1, animTime / 0.15);
+      const sq = Math.sin(u * Math.PI);
+      tgt[0] = -0.19 * sq;
+      tgt[1] = 1 - 0.16 * sq;
+      tgt[2] = 1 + 0.12 * sq;
+      tgt[3] = 0.28 * sq;
+      tgt[6] = -0.16 * sq;
+      tgt[9] = 0.32 * sq;
+      tgt[10] = -0.42 * sq;
+      tgt[11] = -0.65 * sq - 0.22 * (1 - sq);
+      tgt[12] = 0.32 * sq;
+      tgt[13] = 0.42 * sq;
+      tgt[14] = -0.65 * sq - 0.22 * (1 - sq);
+      tgt[15] = -0.58 * sq;
+      tgt[16] = 1.15 * sq;
+      tgt[17] = -0.58 * sq;
+      tgt[18] = 1.15 * sq;
+    } else if (mode === 'snap') {
+      const u = Math.min(1, animTime / 0.3);
+      const inv = 1 - u;
+      tgt[19] = inv * inv;
+      tgt[0] = 0.06 * inv;
+      tgt[4] = Math.sin(animTime * 35.0) * 0.28 * inv;
+      tgt[9] = -0.35 * inv;
+      tgt[10] = -0.35 * inv;
+      tgt[12] = -0.35 * inv;
+      tgt[13] = 0.35 * inv;
+    } else if (mode === 'dance') {
+      const beat = animTime * 6.2;
+      const b1 = Math.sin(beat);
+      const b2 = Math.abs(Math.sin(beat));
+      const pump = Math.sin(beat * 0.5);
+      tgt[0] = -0.055 * b2;
+      tgt[3] = 0.08 * Math.sin(beat * 2.0);
+      tgt[4] = 0.28 * Math.sin(beat * 0.5);
+      tgt[5] = 0.16 * b1;
+      tgt[7] = -0.22 * Math.sin(beat * 0.5);
+      tgt[8] = -0.18 * b1;
+      tgt[9] = -0.95 - 0.75 * pump;
+      tgt[10] = -0.48 - 0.28 * b1;
+      tgt[11] = -0.85 - 0.35 * Math.max(0, pump);
+      tgt[12] = -0.95 + 0.75 * pump;
+      tgt[13] = 0.48 - 0.28 * b1;
+      tgt[14] = -0.85 - 0.35 * Math.max(0, -pump);
+      tgt[15] = -0.25 * Math.max(0, b1);
+      tgt[16] = 0.45 * Math.max(0, b1);
+      tgt[17] = -0.25 * Math.max(0, -b1);
+      tgt[18] = 0.45 * Math.max(0, -b1);
+    } else {
+      // idle (default & fallback)
+      const br = Math.sin(time * 2.8);
+      tgt[0] = 0.014 * br;
+      tgt[3] = 0.02 + 0.015 * br;
+      tgt[7] = 0.08 * Math.sin(time * 0.9);
+      tgt[9] = 0.07 * br;
+      tgt[10] = -0.06;
+      tgt[11] = -0.25;
+      tgt[12] = -0.07 * br;
+      tgt[13] = 0.06;
+      tgt[14] = -0.25;
+    }
+
+    const alpha = 1 - Math.exp(-dt / 0.055);
+    for (let i = 0; i < 21; i++) {
+      cur[i] += (tgt[i] - cur[i]) * alpha;
+    }
+
+    rig.bodyRig.position.set(0, cur[0], cur[20]);
+    rig.bodyRig.scale.set(cur[2], cur[1], cur[2]);
+
+    rig.torso.rotation.set(cur[3], cur[4], cur[5]);
+    rig.headGroup.rotation.set(cur[6], cur[7], cur[8]);
+
+    rig.armL.rotation.set(cur[9], 0, cur[10]);
+    rig.elbowL.rotation.set(cur[11], 0, 0);
+
+    rig.armR.rotation.set(cur[12], 0, cur[13]);
+    rig.elbowR.rotation.set(cur[14], 0, 0);
+
+    rig.legL.rotation.set(cur[15], 0, 0);
+    rig.kneeL.rotation.set(cur[16], 0, 0);
+
+    rig.legR.rotation.set(cur[17], 0, 0);
+    rig.kneeR.rotation.set(cur[18], 0, 0);
+
+    const jitEnv = Math.max(
+      cur[19],
+      sinceSnap < 0.3 ? (1 - sinceSnap / 0.3) * 0.35 : 0
+    );
+    if (jitEnv > 0.002) {
+      const k = jitEnv * 0.075;
+      rig.headGroup.position.set(Math.sin(time * 95.0) * k, 0.50 + Math.cos(time * 83.0) * k * 0.5, 0);
+      rig.torso.position.set(Math.sin(time * 113.0 + 1.4) * k * 0.7, 0.96, Math.cos(time * 107.0) * k * 0.5);
+      rig.armL.position.set(-0.235 - k * 0.6, 0.39, Math.sin(time * 131.0 + 2.1) * k);
+      rig.armR.position.set(0.235 + k * 0.6, 0.39, Math.sin(time * 139.0 + 4.0) * k);
+      rig.legL.position.set(-0.115 - k * 0.3, 0.86, Math.cos(time * 127.0) * k * 0.5);
+      rig.legR.position.set(0.115 + k * 0.3, 0.86, Math.sin(time * 123.0) * k * 0.5);
+    } else {
+      rig.headGroup.position.set(0, 0.50, 0);
+      rig.torso.position.set(0, 0.96, 0);
+      rig.armL.position.set(-0.235, 0.39, 0);
+      rig.armR.position.set(0.235, 0.39, 0);
+      rig.legL.position.set(-0.115, 0.86, 0);
+      rig.legR.position.set(0.115, 0.86, 0);
+    }
+  };
+
+  return { update };
 }

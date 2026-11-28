@@ -1,4 +1,4 @@
-STATUS: PENDING
+STATUS: DONE
 ASSET: art/assets/floor_marking.js
 BOUNDS: [2, 0.02, 2]
 PIVOT: bottom_center

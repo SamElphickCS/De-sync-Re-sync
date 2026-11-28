@@ -1,4 +1,4 @@
-STATUS: PENDING
+STATUS: DONE
 ASSET: art/assets/ambient_particles.js
 BOUNDS: [30, 12, 30]
 PIVOT: center

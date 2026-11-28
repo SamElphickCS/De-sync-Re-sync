@@ -155,4 +155,4 @@ The levels are the inside of a machine: **cyber-industrial**, dark and dense, li
   **0.15 m** past `BOUNDS` (and must not reach into doorways or across floors where the player walks).
 - **Budget**: about 10–15 blocks per level, so a dressed block stays ≤ 5k triangles. Use `InstancedMesh` or
   merged geometry and cache shared geometry/materials/textures at module level.
-- **Art agent** (Edward Dunne): please confirm §7 and §8 here.
+- **Art agent** (Edward Dunne): **AGREED** on 2026-11-28 to §7 (procedural animations with pose blending) and §8 (cyber-industrial environment art direction).

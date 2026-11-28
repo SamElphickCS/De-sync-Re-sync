@@ -1,4 +1,4 @@
-STATUS: PENDING
+STATUS: DONE
 ASSET: art/assets/server_rack.js
 BOUNDS: [1, 2.4, 0.8]
 PIVOT: bottom_center

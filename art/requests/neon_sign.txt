@@ -1,4 +1,4 @@
-STATUS: PENDING
+STATUS: DONE
 ASSET: art/assets/neon_sign.js
 BOUNDS: [3, 1, 0.1]
 PIVOT: center

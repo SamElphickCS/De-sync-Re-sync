@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PALETTE, createHoloShaderMaterial, buildRunnerSilhouette } from '../materials.js';
+import { PALETTE, createHoloShaderMaterial, buildRunnerSilhouette, createRunnerAnimator } from '../materials.js';
 
 const BOUNDS = [0.6, 1.8, 0.6]; // PIVOT: bottom_center
 
@@ -64,13 +64,17 @@ export function createAsset(options = {}) {
   baseRing.receiveShadow = false;
   rig.root.add(baseRing);
 
-  group.userData.state = { opacity: 1 };
+  const animator = createRunnerAnimator(rig, { allowDance: true });
+
+  group.userData.state = { anim: 'idle', animTime: 0, speed: 0, opacity: 1 };
   group.userData.update = (time, desyncState) => {
     if (!desyncState) return;
     const s = group.userData.state || {};
     const op = Math.max(0, Math.min(1, s.opacity ?? 1));
     const corrupt = !!desyncState.corrupt;
     const colHex = corrupt ? PALETTE.serverMagenta : PALETTE.clientCyan;
+
+    animator.update(time, s.anim || 'idle', s.animTime || 0, s.speed || 0, Infinity);
 
     holoMat.uniforms.uColor.value.setHex(colHex);
     suitHoloMat.uniforms.uColor.value.setHex(colHex);
@@ -94,13 +98,9 @@ export function createAsset(options = {}) {
     suitHoloMat.uniforms.uGlitch.value = glitchVal;
 
     if (corrupt) {
-      rig.bodyRig.position.x = Math.sin(time * 83.0) * 0.022;
-      rig.bodyRig.position.z = Math.cos(time * 97.0) * 0.018;
-      rig.headGroup.position.x = Math.sin(time * 121.0) * 0.025;
-    } else {
-      rig.bodyRig.position.x = 0;
-      rig.bodyRig.position.z = 0;
-      rig.headGroup.position.x = 0;
+      rig.bodyRig.position.x += Math.sin(time * 83.0) * 0.022;
+      rig.bodyRig.position.z += Math.cos(time * 97.0) * 0.018;
+      rig.headGroup.position.x += Math.sin(time * 121.0) * 0.025;
     }
   };
 
