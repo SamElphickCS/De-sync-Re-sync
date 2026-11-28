@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { S } from './state.js';
 import { scene, gridTex, sideMat, edgeMat } from './scene.js';
+import { emit } from './events.js';
 
 function track(...xs) { S.disposables.push(...xs); return xs[0]; }
 export const aabb = ([x0, x1, y0, y1, z0, z1]) => ({ min: new THREE.Vector3(x0, y0, z0), max: new THREE.Vector3(x1, y1, z1) });
@@ -35,7 +36,7 @@ function makePad(x, y, z, color, beamOpacity) {
 }
 
 export function buildLevel(L) {
-  if (S.levelGroup) { scene.remove(S.levelGroup); S.disposables.forEach(d => d.dispose()); }
+  if (S.levelGroup) { emit('levelUnload'); scene.remove(S.levelGroup); S.disposables.forEach(d => d.dispose()); }
   S.disposables = []; S.levelGroup = new THREE.Group(); scene.add(S.levelGroup);
   S.solids = []; S.doors = []; S.buttons = []; S.echoButtons = []; S.lasers = []; S.spikes = []; S.phases = [];
   S.staticBlockers = []; S.beams = [];

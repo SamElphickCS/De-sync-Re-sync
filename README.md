@@ -62,7 +62,8 @@ Each area is its own file so several people/agents can work in parallel without 
 | `js/input.js` | keyboard/mouse |
 | `js/debug.js` | `__oos` console hook for scripted playtests |
 | `js/features/` | optional features (narrator, taunts, replays, ...), one file each; they hook in via events |
-| `art/` | art assets |
+| `js/art.js` | `addArt(group)`: registers art assets for `update(time, desyncState)` + disposal on level unload |
+| `art/` | art assets; **read `art/CONTRACT.md` before adding or requesting art** |
 
 ## Mechanics
 
