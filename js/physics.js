@@ -126,6 +126,9 @@ export function physStep(dt) {
   }
   for (const s of S.spikes) if (overlaps(s)) { fail('SPIKED'); return; }
 
+  emit('step');                       // per-physics-step hook for features (e.g. crash triggers)
+  if (S.state !== 'play') return;
+
   if (Math.hypot(pos.x - S.exitPos.x, pos.z - S.exitPos.z) < 1.2 && Math.abs(pos.y - S.exitPos.y) < 2) win();
   else if (pos.y < -14) fail('DESYNCED');
 }

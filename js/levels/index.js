@@ -10,6 +10,7 @@
 //   spikes:      [box]                            kill you
 //   phase:       { box, floorY }                  solid only while your echo is in its shadow
 //   exit:        [x, y, z]
+//   crash:       { trigger: box, fakeExit: [x,y,z], removes: [box indices] }   fake crash (js/features/crash.js)
 import l01 from './01-echo.js';
 import l02 from './02-fall-forward.js';
 import l03 from './03-upstairs.js';
@@ -18,5 +19,6 @@ import l05 from './05-alibi.js';
 import l06 from './06-crossfire.js';
 import l07 from './07-shadow-bridge.js';
 import l08 from './08-slingshot.js';
+import l09 from './09-sync-fault.js';
 
-export const LEVELS = [l01, l02, l03, l04, l05, l06, l07, l08];
+export const LEVELS = [l01, l02, l03, l04, l05, l06, l07, l08, l09];
