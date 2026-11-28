@@ -49,7 +49,9 @@ export function doSnap() {
 
   S.stutterFrom.copy(pos); S.stutterUntil = performance.now() / 1000 + 0.14;
   pos.set(target.x, target.y, target.z);          // velocity is KEPT: snapping preserves momentum
-  S.history = [{ ...target, t: S.simTime }];      // echo re-anchors here; you can't chain snaps further back
+  // echo re-anchors here (you can't chain snaps further back); it stands still there, so zero its velocity
+  // (otherwise a mid-jump snap would leave the echo's animation stuck in 'fall')
+  S.history = [{ ...target, t: S.simTime, vx: 0, vy: 0, vz: 0 }];
   S.echo = S.history[0];
   S.lastSnap = S.simTime;
   S.desync += SNAP_COST;

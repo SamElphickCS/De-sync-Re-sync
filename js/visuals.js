@@ -5,7 +5,7 @@ import { lerp, lerpAngle } from './util.js';
 import { sample, echoCorrupt } from './echo.js';
 import { scene, camera, glitchPass, player, ghost, ghostRingMat,
   tetherGeo, tetherMat, TETHER_N, CYAN, RED } from './scene.js';
-import { echoArt } from './characters.js';
+import { echoArt, particlesArt } from './characters.js';
 import { removeArt } from './art.js';
 
 const camRay = new THREE.Ray();
@@ -23,6 +23,7 @@ export function updateVisuals(dt, t) {
   else player.position.copy(pos);
   if (Math.hypot(vel.x, vel.z) > 0.5) player.rotation.y = lerpAngle(player.rotation.y, Math.atan2(vel.x, vel.z), 1 - Math.exp(-15 * dt));
   player.visible = !(t < S.stutterUntil && Math.random() < 0.25);
+  particlesArt.position.copy(pos);
 
   // echo (turns red and glitches harder when corrupted)
   const corrupt = echoCorrupt();

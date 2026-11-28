@@ -11,6 +11,12 @@
 //   phase:       { box, floorY }                  solid only while your echo is in its shadow
 //   exit:        [x, y, z]
 //   crash:       { trigger: box, fakeExit: [x,y,z], removes: [box indices] }   fake crash (js/features/crash.js)
+//   boxes may have a 7th element, the surface: 'grate' | 'hazard' | 'circuit' | 'firewall' (default if omitted)
+//   props:       [{ asset, pos: [x,y,z], rotY: degrees, options: {...}, solid: bool }]   decoration
+//                assets: floor_marking {kind: 'arrow'|'wait_here'|'caution', width, depth},
+//                neon_sign {text, color: 'cyan'|'mint', width, height} (readable from +Z),
+//                pipe_run {depth = length} (runs along Z), server_rack (front +Z; solid: true for collision)
+//   exitSign:    false to hide the automatic EXIT sign above the exit
 import l01 from './01-echo.js';
 import l02 from './02-fall-forward.js';
 import l03 from './03-upstairs.js';

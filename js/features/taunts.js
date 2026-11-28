@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { S } from '../state.js';
 import { camera, ghostBody } from '../scene.js';
 import { echoArt } from '../characters.js';
+import { overrideEchoAnim } from '../anim.js';
 
 const EMOTES = ['👋', 'zzz', 'lol', 'you good?', '( •_•)>⌐■-■', '*yawn*', '💅', 'any day now', '🕺', 'tick tock'];
 const IDLE_BEFORE = 2.5;
@@ -37,6 +38,7 @@ export function tick(dt) {
   const sq = 0.1 * Math.sin(k * 12);
   ghostBody.scale.set(1 + sq, 1 - sq, 1 + sq);
   echoArt.userData.state.opacity = 1;       // fully visible while it shows off
+  overrideEchoAnim('dance');                // art/requests/echo.txt: dance (loop)
 
   if ((emoteT -= dt) <= 0) { emoteT = 3; el.textContent = EMOTES[Math.floor(Math.random() * EMOTES.length)]; }
   ghostBody.updateWorldMatrix(true, false);

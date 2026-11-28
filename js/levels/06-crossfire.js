@@ -21,5 +21,11 @@ export default {
   ],
   doors: [{ box: [-1, 1, 0, 3, 10, 10.5], open: 1.5 }],
   buttons: [{ pos: [0, 0, -11], doors: [0] }],
+  props: [
+    { asset: 'floor_marking', pos: [0, 0, 9.1], options: { kind: 'wait_here', width: 1.6, depth: 1.6 } },
+    { asset: 'neon_sign', pos: [0, 2.6, -13.9], options: { text: 'SECTOR 06', width: 3, height: 0.8 } },
+    { asset: 'pipe_run', pos: [0, 3.6, 4], rotY: 90, options: { depth: 12 } },
+    { asset: 'pipe_run', pos: [0, 3.6, -7], rotY: 90, options: { depth: 12 } },
+  ],
   exit: [0, 0, 20],
 };

@@ -10,5 +10,11 @@ export default {
     [-6.5, -6, -1, 5, -8.5, 20.5], [6, 6.5, -1, 5, -8.5, 20.5],
     [-6, 6, -1, 5, -8.5, -8], [-6, 6, -1, 5, 20, 20.5],
   ],
+  props: [
+    { asset: 'floor_marking', pos: [0, 0, 4], options: { kind: 'arrow', width: 1.2, depth: 2 } },
+    { asset: 'neon_sign', pos: [0, 1, 5.95], rotY: 180, options: { text: 'SLINGSHOT', width: 3, height: 0.6 } },
+    { asset: 'server_rack', pos: [-5.55, 2, 12], rotY: 90, solid: true },
+    { asset: 'server_rack', pos: [5.55, 2, 12], rotY: -90, solid: true },
+  ],
   exit: [0, 2, 15],
 };

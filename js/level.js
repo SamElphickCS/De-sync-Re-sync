@@ -15,6 +15,19 @@ import { createAsset as createLaser } from '../art/assets/laser.js';
 import { createAsset as createSpikes } from '../art/assets/spike_field.js';
 import { createAsset as createPhase } from '../art/assets/phase_platform.js';
 import { createAsset as createExit } from '../art/assets/exit.js';
+import { createAsset as createMarking } from '../art/assets/floor_marking.js';
+import { createAsset as createSign } from '../art/assets/neon_sign.js';
+import { createAsset as createPipes } from '../art/assets/pipe_run.js';
+import { createAsset as createRack } from '../art/assets/server_rack.js';
+
+// Decorative props a level can place via its `props` list (see js/levels/index.js). Visual only unless the
+// prop has a `size` here and the level sets `solid: true`.
+const PROPS = {
+  floor_marking: { create: createMarking },
+  neon_sign: { create: createSign },
+  pipe_run: { create: createPipes },
+  server_rack: { create: createRack, size: [1, 2.4, 0.8] },   // bottom_center pivot
+};
 
 function track(...xs) { S.disposables.push(...xs); return xs[0]; }
 export const aabb = ([x0, x1, y0, y1, z0, z1]) => ({ min: new THREE.Vector3(x0, y0, z0), max: new THREE.Vector3(x1, y1, z1) });
@@ -22,10 +35,32 @@ const size = ([x0, x1, y0, y1, z0, z1]) => ({ width: x1 - x0, height: y1 - y0, d
 const bottomCenter = ([x0, x1, y0, , z0, z1]) => new THREE.Vector3((x0 + x1) / 2, y0, (z0 + z1) / 2);
 const center = ([x0, x1, y0, y1, z0, z1]) => new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
 
-// walls/floors/ledges: art/assets/level_block.js sized to the collision box
+// walls/floors/ledges: art/assets/level_block.js sized to the collision box; optional 7th element = surface
 function addBox(b) {
-  const art = addArt(createBlock(size(b))); art.position.copy(bottomCenter(b));
+  const art = addArt(createBlock({ ...size(b), surface: b[6] })); art.position.copy(bottomCenter(b));
   return art;
+}
+
+export function addProp(p) {
+  const def = PROPS[p.asset];
+  if (!def) { console.warn(`[level] unknown prop "${p.asset}"`); return null; }
+  const art = addArt(def.create(p.options || {}));
+  art.position.set(...p.pos);
+  art.rotation.y = (p.rotY || 0) * Math.PI / 180;
+  if (p.solid && def.size) {
+    // collision from the prop's BOUNDS; quarter turns only
+    const [w, h, d] = def.size, turned = Math.abs(Math.round((p.rotY || 0) / 90)) % 2 === 1;
+    const hx = (turned ? d : w) / 2, hz = (turned ? w : d) / 2, [x, y, z] = p.pos;
+    S.solids.push(aabb([x - hx, x + hx, y, y + h, z - hz, z + hz]));
+  }
+  return art;
+}
+
+// neon EXIT sign hanging above an exit, readable from the -Z side (exits are approached moving +Z)
+export function addExitSign(x, y, z) {
+  const sign = addArt(createSign({ text: 'EXIT', color: 'mint', width: 1.6, height: 0.5 }));
+  sign.position.set(x, y + 3.1, z); sign.rotation.y = Math.PI;
+  return sign;
 }
 
 // pad art + a beacon (light column) above it so players can find it
@@ -90,4 +125,7 @@ export function buildLevel(L) {
   S.exitMesh = addArt(createExit()); S.exitMesh.position.copy(S.exitPos);
   const light = new THREE.PointLight(0x00ff88, 12, 10); light.position.copy(S.exitPos).add(new THREE.Vector3(0, 1.3, 0));
   S.levelGroup.add(light);
+  if (L.exitSign !== false) addExitSign(...L.exit);
+
+  for (const p of L.props || []) addProp(p);
 }

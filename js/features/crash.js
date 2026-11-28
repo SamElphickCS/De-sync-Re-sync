@@ -5,7 +5,7 @@ import { S } from '../state.js';
 import { on, emit } from '../events.js';
 import { flashHud } from '../hud.js';
 import { overlapsAt } from '../physics.js';
-import { aabb } from '../level.js';
+import { aabb, addExitSign } from '../level.js';
 import { addArt, removeArt } from '../art.js';
 import { createAsset as createExit } from '../../art/assets/exit.js';
 
@@ -42,14 +42,15 @@ Press any key to restart.
 <span class="hint" id="crashHint">...or press Q to go back to before this happened.</span>`;
 }
 
-let active = false, crashed = false, trigger = null, ring = null, hintTimer = 0, restarting = false;
+let active = false, crashed = false, trigger = null, ring = null, sign = null, hintTimer = 0, restarting = false;
 
 on('levelStart', ({ level }) => {
-  hide(); crashed = false; ring = null;
+  hide(); crashed = false; ring = null; sign = null;
   trigger = level.crash ? aabb(level.crash.trigger) : null;
   if (level.crash && level.crash.fakeExit) {
     ring = addArt(createExit());                     // looks exactly like the real exit
     ring.position.set(...level.crash.fakeExit);
+    sign = addExitSign(...level.crash.fakeExit);     // ...with the same EXIT sign
   }
 });
 
@@ -87,6 +88,7 @@ function recover() {
   S.staticBlockers = S.staticBlockers.filter(m => !meshes.includes(m));
   S.solids = S.solids.filter(s => !solids.includes(s));
   if (ring) { removeArt(ring); ring = null; }
+  if (sign) { removeArt(sign); sign = null; }
   S.glitch = 1.3; flashHud();
   S.state = 'play'; S.wantSnap = true;            // snap back to before the crash
   emit('crashRecovered');
