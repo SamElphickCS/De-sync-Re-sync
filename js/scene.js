@@ -102,6 +102,6 @@ export const TETHER_N = 48;
 export const tetherGeo = new THREE.BufferGeometry();
 tetherGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TETHER_N * 3), 3));
 export const tetherMat = new THREE.LineBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.55 });
-const tether = new THREE.Line(tetherGeo, tetherMat);
+export const tether = new THREE.Line(tetherGeo, tetherMat);
 tether.frustumCulled = false;
 scene.add(tether);

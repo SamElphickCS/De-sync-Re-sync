@@ -4,10 +4,10 @@ import { S } from './state.js';
 import { lerp, lerpAngle } from './util.js';
 import { sample, echoCorrupt } from './echo.js';
 import { scene, camera, glitchPass, player, ghost, ghostRingMat,
-  tetherGeo, tetherMat, TETHER_N, RED } from './scene.js';
+  tether, tetherGeo, tetherMat, TETHER_N, RED } from './scene.js';
 import { echoArt, particlesArt, backdropArt } from './characters.js';
 import { removeArt } from './art.js';
-import { getDesyncColor, effectiveDelay, isSpatialActive } from './desync.js';
+import { getDesyncColor, effectiveDelay, isSpatialActive, hasActiveGhost } from './desync.js';
 import { glitchConfig } from './glitchConfig.js';
 import { isThinWall } from './physics.js';
 
@@ -48,13 +48,16 @@ export function updateVisuals(dt, t) {
     particlesArt.visible = true;
   }
 
-  // echo (smooth full-frame client ghost during underclock; turns red and glitches when corrupted)
+  // echo (hidden in main levels until a desync ghost is set; smooth full-frame client ghost during underclock)
   const corrupt = echoCorrupt();
+  const showGhost = hasActiveGhost();
+  ghost.visible = showGhost;
+  tether.visible = showGhost;
   if (underclock) {
     ghost.position.copy(pos);
     if (S.grounded) ghost.position.y += S.groundBumpY;
     if (Math.hypot(vel.x, vel.z) > 0.5) ghost.rotation.y = lerpAngle(ghost.rotation.y, Math.atan2(vel.x, vel.z), 1 - Math.exp(-15 * dt));
-  } else {
+  } else if (showGhost) {
     ghost.position.set(echo.x, echo.y + S.echoBumpY, echo.z);
     if (Math.random() < (corrupt ? 0.4 : 0.05)) ghost.position.x += (Math.random() - 0.5) * (corrupt ? 0.6 : 0.25);
     if (Math.hypot(echo.vx, echo.vz) > 0.5) ghost.rotation.y = Math.atan2(echo.vx, echo.vz);
@@ -65,23 +68,25 @@ export function updateVisuals(dt, t) {
   echoArt.userData.state.opacity = underclock ? 0.85 : (near ? 0.25 : 1);
 
   // tether
-  const arr = tetherGeo.attributes.position.array;
-  const directTether = underclock || S.ds.frozen || isSpatialActive() || S.ds.gridSize > 0;
-  const t0 = Math.max(S.history[0].t, S.simTime - effectiveDelay());
-  for (let i = 0; i < TETHER_N; i++) {
-    const k = i / (TETHER_N - 1);
-    if (underclock) {
-      arr[i * 3] = lerp(S.underclockSnapPos.x, pos.x, k);
-      arr[i * 3 + 1] = lerp(S.underclockSnapPos.y, pos.y, k) + 0.9;
-      arr[i * 3 + 2] = lerp(S.underclockSnapPos.z, pos.z, k);
-    } else if (directTether) {
-      arr[i * 3] = lerp(echo.x, pos.x, k); arr[i * 3 + 1] = lerp(echo.y, pos.y, k) + 0.9; arr[i * 3 + 2] = lerp(echo.z, pos.z, k);
-    } else {
-      const s = sample(lerp(t0, S.simTime, k));
-      arr[i * 3] = s.x; arr[i * 3 + 1] = s.y + 0.9; arr[i * 3 + 2] = s.z;
+  if (showGhost) {
+    const arr = tetherGeo.attributes.position.array;
+    const directTether = underclock || S.ds.frozen || isSpatialActive() || S.ds.gridSize > 0;
+    const t0 = Math.max(S.history[0].t, S.simTime - effectiveDelay());
+    for (let i = 0; i < TETHER_N; i++) {
+      const k = i / (TETHER_N - 1);
+      if (underclock) {
+        arr[i * 3] = lerp(S.underclockSnapPos.x, pos.x, k);
+        arr[i * 3 + 1] = lerp(S.underclockSnapPos.y, pos.y, k) + 0.9;
+        arr[i * 3 + 2] = lerp(S.underclockSnapPos.z, pos.z, k);
+      } else if (directTether) {
+        arr[i * 3] = lerp(echo.x, pos.x, k); arr[i * 3 + 1] = lerp(echo.y, pos.y, k) + 0.9; arr[i * 3 + 2] = lerp(echo.z, pos.z, k);
+      } else {
+        const s = sample(lerp(t0, S.simTime, k));
+        arr[i * 3] = s.x; arr[i * 3 + 1] = s.y + 0.9; arr[i * 3 + 2] = s.z;
+      }
     }
+    tetherGeo.attributes.position.needsUpdate = true;
   }
-  tetherGeo.attributes.position.needsUpdate = true;
 
   // per-instance state for art assets (art/CONTRACT.md §6); the assets animate themselves in update()
   for (const d of S.doors) {

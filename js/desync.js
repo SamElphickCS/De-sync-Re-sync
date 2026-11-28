@@ -25,11 +25,16 @@ export const getDesyncColor = () => DESYNC_COLORS[S.ds.mode] ?? DESYNC_COLORS.te
 export const effectiveDelay = () => Math.max(0, S.ds.delay != null ? S.ds.delay : (S.L ? S.L.delay : 0));
 export const isInvincible = () => S.simTime < S.ds.invincibleUntil;
 export const isSpatialActive = () => S.ds.mode === 'spatial' || S.ds.spatialStage > 0 || S.ds.spatialOffset.some(v => v !== 0);
+export const hasActiveGhost = () => S.levelPack !== 'main'
+  || S.ds.frozen
+  || S.ds.spatialStage > 0
+  || S.ds.underclockThinWall
+  || isSpatialActive();
 export const snapToGrid = v => S.ds.gridSize > 0 ? Math.round(v / S.ds.gridSize) * S.ds.gridSize : v;
 
 export function computeEcho(baseSample) {
   if (S.ds.mode === 'invincible' && !isInvincible()) {
-    S.ds.mode = S.ds.frozen ? 'freeze' : (S.ds.underclockThinWall ? 'underclock' : (isSpatialActive() ? 'spatial' : 'temporal'));
+    S.ds.mode = S.ds.frozen ? 'temporal' : (S.ds.underclockThinWall ? 'underclock' : (isSpatialActive() ? 'spatial' : 'temporal'));
     emit('desyncChange', getDesyncState());
   }
   if (S.ds.spatialStage === 1) {
@@ -56,6 +61,9 @@ export function computeEcho(baseSample) {
     return { t: S.simTime, x: S.pos.x, y: S.pos.y, z: S.pos.z, vx: S.vel.x, vy: S.vel.y, vz: S.vel.z };
   }
   if (S.ds.frozen) return S.echo;
+  if (S.levelPack === 'main' && !isSpatialActive()) {
+    return { t: S.simTime, x: S.pos.x, y: S.pos.y, z: S.pos.z, vx: 0, vy: 0, vz: 0 };
+  }
   let e;
   if (isSpatialActive()) {
     const [ox, oy, oz] = S.ds.spatialOffset;
@@ -174,7 +182,7 @@ export function toggleTemporalAnchor() {
   if (!S.ds.frozen) {
     S.echo = { t: S.simTime, x: S.pos.x, y: S.pos.y, z: S.pos.z, vx: 0, vy: 0, vz: 0 };
     S.ds.frozen = true;
-    S.ds.mode = 'freeze';
+    S.ds.mode = 'temporal';
     emit('desyncChange', getDesyncState());
     return 'TEMPORAL ANCHOR SET';
   }

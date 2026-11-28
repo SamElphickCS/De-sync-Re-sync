@@ -31,6 +31,7 @@ export const echoCorrupt = () => S.simTime < S.corruptUntil;
 
 export function doSnap(opts = {}) {
   if (S.state !== 'play' || S.simTime - S.lastSnap < SNAP_COOLDOWN) return;
+  if (S.levelPack === 'main' && !(S.ds.frozen || S.ds.spatialStage > 0 || isSpatialActive())) return;
   const e = S.echo;
   const target = S.ds.gridSize > 0
     ? { ...e, x: snapToGrid(e.x), y: snapToGrid(e.y), z: snapToGrid(e.z) }

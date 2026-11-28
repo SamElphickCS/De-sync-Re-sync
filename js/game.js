@@ -47,7 +47,7 @@ export function loadLevel(i, pack, useCheckpoint = false) {
   resetTransientDesync();
 
   $('lvlname').textContent = L.name; $('lvlname').dataset.text = L.name;
-  $('delay').textContent = `ECHO DELAY  ${L.delay.toFixed(1)}s`;
+  $('delay').textContent = S.levelPack === 'main' ? 'DESYNC READY · [1] [2] [3]' : `ECHO DELAY  ${L.delay.toFixed(1)}s`;
   $('hint').innerHTML = (useCheckpoint && S.checkpoint && S.checkpoint.hint) ? S.checkpoint.hint : L.hint;
   S.glitch = 0.9; flashHud();
   S.state = 'play';
