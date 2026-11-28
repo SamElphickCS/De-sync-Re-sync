@@ -16,9 +16,10 @@ export function overlapsAt(px, py, pz, s) {
 }
 const overlaps = s => overlapsAt(S.pos.x, S.pos.y, S.pos.z, s);
 const isSolid = s => !(s.door && s.door.open) && !(s.phase && !s.phase.solid);
-const isThinWallSkipped = (s, k) => Boolean(
-  S.ds.underclockThinWall && k !== 'y' && !s.door &&
-  (s.max[k] - s.min[k]) <= 0.55 && (s.max.y - s.min.y) >= 1.5
+export const isThinWall = s => Boolean(
+  !s.door && !s.phase &&
+  (s.max.y - s.min.y) >= 1.5 &&
+  ((s.max.x - s.min.x) <= 0.55 || (s.max.z - s.min.z) <= 0.55)
 );
 
 function moveAxis(k, d) {
@@ -26,7 +27,7 @@ function moveAxis(k, d) {
   const { pos, vel } = S;
   pos[k] += d;
   for (const s of S.solids) {
-    if (!isSolid(s) || isThinWallSkipped(s, k) || !overlaps(s)) continue;
+    if (!isSolid(s) || (S.ds.underclockThinWall && isThinWall(s)) || !overlaps(s)) continue;
     if (k === 'y') {
       if (d < 0) { pos.y = s.max.y; S.grounded = true; } else pos.y = s.min.y - HEIGHT;
       vel.y = 0;
@@ -41,9 +42,7 @@ function moveAxis(k, d) {
 function depenetrate() {
   const { pos } = S;
   for (const s of S.solids) {
-    if (!isSolid(s) || !overlaps(s)) continue;
-    if (S.ds.underclockThinWall && !s.door && (s.max.y - s.min.y) >= 1.5 &&
-        ((s.max.x - s.min.x) <= 0.55 || (s.max.z - s.min.z) <= 0.55)) continue;
+    if (!isSolid(s) || (S.ds.underclockThinWall && isThinWall(s)) || !overlaps(s)) continue;
     const opts = [
       [s.max.x - (pos.x - HALF_W), 'x', 1], [(pos.x + HALF_W) - s.min.x, 'x', -1],
       [s.max.y - pos.y, 'y', 1], [(pos.y + HEIGHT) - s.min.y, 'y', -1],

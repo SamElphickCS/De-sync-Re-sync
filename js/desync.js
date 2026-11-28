@@ -52,6 +52,9 @@ export function computeEcho(baseSample) {
       return { t: S.simTime, x: ax, y: ay, z: az, vx: 0, vy: 0, vz: 0 };
     }
   }
+  if (S.ds.underclockThinWall) {
+    return { t: S.simTime, x: S.pos.x, y: S.pos.y, z: S.pos.z, vx: S.vel.x, vy: S.vel.y, vz: S.vel.z };
+  }
   if (S.ds.frozen) return S.echo;
   let e;
   if (isSpatialActive()) {
@@ -138,6 +141,7 @@ export function resetDesync() {
     extraJumps: 0, airJumpsLeft: 0, tickScale: 1, gridSize: 0,
   });
   S.launchUntil = -1;
+  S.underclockNextTick = 0;
   syncEcho();
   const state = getDesyncState();
   emit('desyncChange', state);
@@ -156,6 +160,7 @@ export function resetTransientDesync() {
   S.ds.invincibleCooldownUntil = -1;
   S.ds.airJumpsLeft = S.ds.extraJumps;
   S.launchUntil = -1;
+  S.underclockNextTick = 0;
   if (S.ds.mode !== 'overload' && S.ds.mode !== 'grid') S.ds.mode = 'temporal';
   syncEcho();
   emit('desyncChange', getDesyncState());
@@ -197,16 +202,20 @@ export function stepSpatialDesync() {
 export function toggleUnderclock() {
   S.ds.frozen = false;
   S.ds.spatialStage = 0;
+  S.ds.spatialExpiresAt = -1;
   S.ds.spatialOffset = [0, 0, 0];
   if (!S.ds.underclockThinWall) {
     S.ds.underclockThinWall = true;
     S.ds.mode = 'underclock';
+    S.underclockSnapPos.copy(S.pos);
+    S.underclockNextTick = 0;
     S.glitch = Math.max(S.glitch, 0.45);
     syncEcho();
     emit('desyncChange', getDesyncState());
-    return 'UNDERCLOCK 12Hz · PHASE THIN WALLS';
+    return 'UNDERCLOCK · GHOST SMOOTH / PHASE THIN WALLS';
   }
   S.ds.underclockThinWall = false;
+  S.underclockNextTick = 0;
   S.ds.mode = 'temporal';
   syncEcho();
   emit('desyncChange', getDesyncState());
@@ -214,6 +223,8 @@ export function toggleUnderclock() {
 }
 
 export function toggleInvincible() {
+  S.ds.underclockThinWall = false;
+  S.underclockNextTick = 0;
   if (isInvincible()) {
     S.ds.invincibleUntil = -1;
     S.ds.mode = 'temporal';

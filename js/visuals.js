@@ -9,6 +9,7 @@ import { echoArt, particlesArt } from './characters.js';
 import { removeArt } from './art.js';
 import { getDesyncColor, effectiveDelay, isSpatialActive } from './desync.js';
 import { glitchConfig } from './glitchConfig.js';
+import { isThinWall } from './physics.js';
 
 const camRay = new THREE.Ray();
 const tmpV = new THREE.Vector3(), back = new THREE.Vector3(), hitV = new THREE.Vector3(), modeCol = new THREE.Color();
@@ -19,31 +20,50 @@ export const cameraOverride = { fn: null };
 export function updateVisuals(dt, t) {
   const L = S.L; if (!L) return;
   const { pos, vel, echo } = S;
+  const underclock = Boolean(S.ds.underclockThinWall);
 
-  // player (stutters between old/new position right after a snap)
-  if (t < S.stutterUntil && Math.random() < 0.5) player.position.copy(S.stutterFrom);
-  else player.position.copy(pos);
+  // player (when underclocked, updates at low ~4.5Hz ticks while the smooth ghost & camera lead)
+  if (underclock) {
+    if (t >= S.underclockNextTick) {
+      S.underclockSnapPos.copy(pos);
+      S.underclockNextTick = t + 0.22;
+    }
+    player.position.copy(S.underclockSnapPos);
+    player.visible = true;
+  } else {
+    if (t < S.stutterUntil && Math.random() < 0.5) player.position.copy(S.stutterFrom);
+    else player.position.copy(pos);
+    player.visible = !(t < S.stutterUntil && Math.random() < 0.25);
+  }
   if (Math.hypot(vel.x, vel.z) > 0.5) player.rotation.y = lerpAngle(player.rotation.y, Math.atan2(vel.x, vel.z), 1 - Math.exp(-15 * dt));
-  player.visible = !(t < S.stutterUntil && Math.random() < 0.25);
   particlesArt.position.copy(pos);
 
-  // echo (turns red and glitches harder when corrupted)
+  // echo (smooth full-frame client ghost during underclock; turns red and glitches when corrupted)
   const corrupt = echoCorrupt();
-  ghost.position.set(echo.x, echo.y, echo.z);
-  if (Math.random() < (corrupt ? 0.4 : 0.05)) ghost.position.x += (Math.random() - 0.5) * (corrupt ? 0.6 : 0.25);
-  if (Math.hypot(echo.vx, echo.vz) > 0.5) ghost.rotation.y = Math.atan2(echo.vx, echo.vz);
+  if (underclock) {
+    ghost.position.copy(pos);
+    if (Math.hypot(vel.x, vel.z) > 0.5) ghost.rotation.y = lerpAngle(ghost.rotation.y, Math.atan2(vel.x, vel.z), 1 - Math.exp(-15 * dt));
+  } else {
+    ghost.position.set(echo.x, echo.y, echo.z);
+    if (Math.random() < (corrupt ? 0.4 : 0.05)) ghost.position.x += (Math.random() - 0.5) * (corrupt ? 0.6 : 0.25);
+    if (Math.hypot(echo.vx, echo.vz) > 0.5) ghost.rotation.y = Math.atan2(echo.vx, echo.vz);
+  }
   const near = Math.hypot(echo.x - pos.x, echo.y - pos.y, echo.z - pos.z) < 0.4;
   const col = corrupt ? RED : modeCol.setHex(getDesyncColor());
   ghostRingMat.color.copy(col); tetherMat.color.copy(col);
-  echoArt.userData.state.opacity = near ? 0.25 : 1;     // art turns magenta/desync-colored via desyncState
+  echoArt.userData.state.opacity = underclock ? 0.85 : (near ? 0.25 : 1);
 
   // tether
   const arr = tetherGeo.attributes.position.array;
-  const directTether = S.ds.frozen || isSpatialActive() || S.ds.gridSize > 0;
+  const directTether = underclock || S.ds.frozen || isSpatialActive() || S.ds.gridSize > 0;
   const t0 = Math.max(S.history[0].t, S.simTime - effectiveDelay());
   for (let i = 0; i < TETHER_N; i++) {
     const k = i / (TETHER_N - 1);
-    if (directTether) {
+    if (underclock) {
+      arr[i * 3] = lerp(S.underclockSnapPos.x, pos.x, k);
+      arr[i * 3 + 1] = lerp(S.underclockSnapPos.y, pos.y, k) + 0.9;
+      arr[i * 3 + 2] = lerp(S.underclockSnapPos.z, pos.z, k);
+    } else if (directTether) {
       arr[i * 3] = lerp(echo.x, pos.x, k); arr[i * 3 + 1] = lerp(echo.y, pos.y, k) + 0.9; arr[i * 3 + 2] = lerp(echo.z, pos.z, k);
     } else {
       const s = sample(lerp(t0, S.simTime, k));
@@ -115,7 +135,7 @@ function updateCamera() {
   let dist = 6.5;
   camRay.set(target, back);
   for (const s of S.solids) {
-    if ((s.door && s.door.open) || (s.phase && !s.phase.solid)) continue;
+    if ((s.door && s.door.open) || (s.phase && !s.phase.solid) || (S.ds.underclockThinWall && isThinWall(s))) continue;
     if (camRay.intersectBox(s, hitV)) dist = Math.min(dist, Math.max(0.8, hitV.distanceTo(target) - 0.3));
   }
   camera.position.copy(target).addScaledVector(back, dist);

@@ -19,9 +19,11 @@ export default {
 
     // STAGE 3: Tick Underclock thin-wall islands (y = 2)
     [-6, 6, 1, 2, 70, 112],
-    [-6, 6, 2, 6.2, 87, 87.3, 'firewall'],          // 0.3m thin wall: pass through with [3]
-    [-1.6, 1.6, 2, 6.2, 93, 94.6, 'circuit'],        // 1.6m thick pillar: stays solid!
-    [-6, 6, 2, 6.2, 101, 101.3, 'firewall'],        // 0.3m thin wall: pass through, then [3] revert
+    [-6, 6, 2, 6.2, 84, 84.3, 'firewall'],          // 0.3m thin wall: pass through with [3]
+    [-2.0, 2.0, 2, 6.2, 91, 93.5, 'circuit'],        // 2.5m thick bunker: stays solid!
+    [-6, -2.0, 2, 6.2, 92, 92.3, 'firewall'],        // 0.3m thin left wing
+    [2.0, 6, 2, 6.2, 92, 92.3, 'firewall'],          // 0.3m thin right wing
+    [-6, 6, 2, 6.2, 102, 102.3, 'firewall'],         // 0.3m thin wall: pass through, then [3] revert
     [-2.2, 2.2, 1.6, 2, 112, 120, 'grate'],
 
     // STAGE 4: Open-sky Boss Arena ("Sync Core", y = 2)
@@ -44,7 +46,7 @@ export default {
       pos: [0, 2, 73],
       face: [0, 1],
       banner: 'STAGE 3 // UNDERCLOCK',
-      hint: '<b>STAGE 3 — UNDERCLOCK:</b> Press <b>3</b> to drop tickrate (12Hz) and walk straight through thin barriers. Press <b>3</b> again to restore normal sync.',
+      hint: '<b>STAGE 3 — UNDERCLOCK:</b> Press <b>3</b> to underclock your body—follow your smooth ghost straight through thin barriers (weave around the thick block), then press <b>3</b> to resync!',
     },
     {
       z: 120,
@@ -77,8 +79,11 @@ export default {
     { asset: 'floor_marking', pos: [0, 2, 71.0], options: { kind: 'caution', width: 11.6, depth: 1.4 } },
 
     // Stage 3
-    { asset: 'neon_sign', pos: [0, 6.8, 87.15], rotY: 180, options: { text: '3: UNDERCLOCK', width: 3.8, height: 0.7, color: 'mint' } },
-    { asset: 'floor_marking', pos: [0, 2, 83], options: { kind: 'arrow', width: 1.4, depth: 2.4 } },
+    { asset: 'neon_sign', pos: [0, 6.8, 84.15], rotY: 180, options: { text: '3: UNDERCLOCK', width: 3.8, height: 0.7, color: 'mint' } },
+    { asset: 'floor_marking', pos: [0, 2, 80.5], options: { kind: 'arrow', width: 1.4, depth: 2.4 } },
+    { asset: 'floor_marking', pos: [-4.0, 2, 89.0], options: { kind: 'arrow', width: 1.2, depth: 2.2 } },
+    { asset: 'floor_marking', pos: [4.0, 2, 89.0], options: { kind: 'arrow', width: 1.2, depth: 2.2 } },
+    { asset: 'neon_sign', pos: [0, 3.2, 106.5], rotY: 180, options: { text: 'RESYNC [3]', width: 3.0, height: 0.65 } },
     { asset: 'floor_marking', pos: [0, 2, 116], options: { kind: 'arrow', width: 1.4, depth: 2.6 } },
 
     // Stage 4 Boss framing

@@ -27,6 +27,7 @@ export const S = {
   yaw: 0, pitch: 0.35,
   glitch: 0, spike: 0, shake: 0,
   stutterUntil: 0, stutterFrom: new THREE.Vector3(),
+  underclockSnapPos: new THREE.Vector3(), underclockNextTick: 0,
   afterimages: [],
 
   // flow: 'menu' | 'play' | 'won' | 'end'
