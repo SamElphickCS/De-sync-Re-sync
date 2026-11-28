@@ -5,10 +5,12 @@ The world doesn't rewind. **You** do.
 
 ## Play
 
-No build step. The game uses ES modules, so it must be **served** (not opened as `file://`):
+No build step. The game uses ES modules, so it must be **served** (not opened as `file://`).
+Use the included no-cache server: plain `python3 -m http.server` lets the browser keep running **stale
+modules** after a `git pull`.
 
 ```bash
-python3 -m http.server 8765
+python3 serve.py
 ```
 
 - http://localhost:8765/index-3d.html: **main version** (Three.js, third person). Needs WebGL and internet

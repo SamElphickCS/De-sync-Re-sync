@@ -1,9 +1,10 @@
 // The echo: your position history, sampling it, and snapping back to it.
-import * as THREE from 'three';
 import { S } from './state.js';
 import { lerp } from './util.js';
 import { SNAP_COOLDOWN, SNAP_COST } from './config.js';
-import { scene, bodyGeo, afterMatBase } from './scene.js';
+import { addArt } from './art.js';
+import { createAsset as createAfterimage } from '../art/assets/afterimage.js';
+import { createAsset as createBurst } from '../art/assets/snap_burst.js';
 import { flashHud } from './hud.js';
 import { sfxSnap } from './audio.js';
 import { fail } from './game.js';
@@ -38,10 +39,13 @@ export function doSnap() {
   const n = 8;
   for (let i = 1; i <= n; i++) {
     const s = sample(lerp(target.t, S.simTime, i / (n + 1)));
-    const m = new THREE.Mesh(bodyGeo, afterMatBase.clone());
-    m.position.set(s.x, s.y, s.z); m.userData.life = 0.25 + 0.5 * (i / n);
-    scene.add(m); S.afterimages.push(m);
+    const art = addArt(createAfterimage()); art.position.set(s.x, s.y, s.z);
+    const max = 0.25 + 0.5 * (i / n);
+    S.afterimages.push({ art, life: max, max, kind: 'afterimage' });
   }
+  // burst where you re-appear (art/assets/snap_burst.js, 0.6 s)
+  const burst = addArt(createBurst()); burst.position.set(target.x, target.y, target.z);
+  S.afterimages.push({ art: burst, life: 0.6, max: 0.6, kind: 'burst' });
 
   S.stutterFrom.copy(pos); S.stutterUntil = performance.now() / 1000 + 0.14;
   pos.set(target.x, target.y, target.z);          // velocity is KEPT: snapping preserves momentum

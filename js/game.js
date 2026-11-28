@@ -3,7 +3,6 @@ import { S } from './state.js';
 import { LEVELS } from './levels/index.js';
 import { buildLevel } from './level.js';
 import { snapshot } from './echo.js';
-import { scene } from './scene.js';
 import { $ } from './util.js';
 import { banner, flashHud, showOverlay } from './hud.js';
 import { sfxWin, sfxFail } from './audio.js';
@@ -14,7 +13,7 @@ export function loadLevel(i) {
   S.levelIdx = i; const L = S.L = LEVELS[i];
   buildLevel(L);
 
-  S.afterimages.forEach(a => { scene.remove(a); a.material.dispose(); }); S.afterimages = [];
+  S.afterimages = [];   // their art was level-scoped, so js/art.js already disposed it on levelUnload
   S.pos.set(...L.spawn); S.vel.set(0, 0, 0);
   S.yaw = Math.atan2(-L.face[0], -L.face[1]); S.pitch = 0.35;
   S.simTime = 0; S.acc = 0; S.grounded = false; S.lastSnap = -9; S.wantSnap = false; S.jumpBuffer = 0; S.coyote = 0;

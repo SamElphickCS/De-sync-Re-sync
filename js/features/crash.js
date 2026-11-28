@@ -83,7 +83,7 @@ function recover() {
   // the crash "deleted" the wall(s)
   const idx = S.L.crash.removes || [];
   const meshes = idx.map(i => S.staticBlockers[i]), solids = idx.map(i => S.solids[i]);
-  meshes.forEach(m => S.levelGroup.remove(m));
+  meshes.forEach(m => removeArt(m));
   S.staticBlockers = S.staticBlockers.filter(m => !meshes.includes(m));
   S.solids = S.solids.filter(s => !solids.includes(s));
   if (ring) { removeArt(ring); ring = null; }

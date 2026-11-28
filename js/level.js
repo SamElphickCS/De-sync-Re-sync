@@ -3,9 +3,11 @@
 // level's boxes, never the art.
 import * as THREE from 'three';
 import { S } from './state.js';
-import { scene, gridTex, sideMat, edgeMat } from './scene.js';
+import { scene } from './scene.js';
 import { emit } from './events.js';
 import { addArt } from './art.js';
+import { createAsset as createBlock } from '../art/assets/level_block.js';
+import { createAsset as createBeacon } from '../art/assets/beacon.js';
 import { createAsset as createDoor } from '../art/assets/door.js';
 import { createAsset as createButton } from '../art/assets/button.js';
 import { createAsset as createEchoPad } from '../art/assets/echo_pad.js';
@@ -20,29 +22,17 @@ const size = ([x0, x1, y0, y1, z0, z1]) => ({ width: x1 - x0, height: y1 - y0, d
 const bottomCenter = ([x0, x1, y0, , z0, z1]) => new THREE.Vector3((x0 + x1) / 2, y0, (z0 + z1) / 2);
 const center = ([x0, x1, y0, y1, z0, z1]) => new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
 
+// walls/floors/ledges: art/assets/level_block.js sized to the collision box
 function addBox(b) {
-  const [x0, x1, y0, y1, z0, z1] = b, w = x1 - x0, h = y1 - y0, d = z1 - z0;
-  const geo = new THREE.BoxGeometry(w, h, d);
-  const tex = gridTex.clone(); tex.repeat.set(w / 2, d / 2); tex.needsUpdate = true;
-  const top = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 });
-  const mesh = new THREE.Mesh(geo, [sideMat, sideMat, top, sideMat, sideMat, sideMat]);
-  mesh.position.set(x0 + w / 2, y0 + h / 2, z0 + d / 2);
-  mesh.castShadow = mesh.receiveShadow = true;
-  const eg = new THREE.EdgesGeometry(geo);
-  mesh.add(new THREE.LineSegments(eg, edgeMat));
-  track(geo, tex, top, eg);
-  S.levelGroup.add(mesh);
-  return mesh;
+  const art = addArt(createBlock(size(b))); art.position.copy(bottomCenter(b));
+  return art;
 }
 
-// pad art + the game's own tall guide beam (gameplay UI, not art)
-function makePad(x, y, z, create, color, beamOpacity) {
+// pad art + a beacon (light column) above it so players can find it
+function makePad(x, y, z, create, beaconColor) {
   const art = addArt(create()); art.position.set(x, y, z);
-  const bgeo = track(new THREE.CylinderGeometry(0.06, 0.06, 10, 8));
-  const bmat = track(new THREE.MeshBasicMaterial({ color, transparent: true, opacity: beamOpacity,
-    blending: THREE.AdditiveBlending, depthWrite: false }));
-  const beam = new THREE.Mesh(bgeo, bmat); beam.position.set(x, y + 5, z);
-  S.levelGroup.add(beam); S.beams.push(beam);
+  const beacon = addArt(createBeacon({ color: beaconColor })); beacon.position.set(x, y, z);
+  S.beams.push(beacon);
   return art;
 }
 
@@ -56,23 +46,18 @@ export function buildLevel(L) {
 
   for (const d of L.doors || []) {
     const art = addArt(createDoor(size(d.box))); art.position.copy(bottomCenter(d.box));
-    // invisible stand-in so the camera raycast still treats a closed door as a wall
-    const { width, height, depth } = size(d.box);
-    const mesh = new THREE.Mesh(track(new THREE.BoxGeometry(width, height, depth)), track(new THREE.MeshBasicMaterial()));
-    mesh.position.copy(center(d.box)); mesh.visible = false;
-    S.levelGroup.add(mesh);
-    const door = { art, mesh, openTime: d.open, openUntil: -1, open: false, amount: 0 };
+    const door = { art, openTime: d.open, openUntil: -1, open: false, amount: 0 };
     S.doors.push(door);
     const s = aabb(d.box); s.door = door; S.solids.push(s);
   }
 
   for (const b of L.buttons || []) {
     const [x, y, z] = b.pos;
-    S.buttons.push({ x, y, z, art: makePad(x, y, z, createButton, 0xffb800, 0.35), doors: b.doors.map(k => S.doors[k]), down: false });
+    S.buttons.push({ x, y, z, art: makePad(x, y, z, createButton, 'amber'), doors: b.doors.map(k => S.doors[k]), down: false });
   }
   for (const b of L.echoButtons || []) {
     const [x, y, z] = b.pos;
-    S.echoButtons.push({ x, y, z, art: makePad(x, y, z, createEchoPad, 0x00f0ff, 0.5), doors: b.doors.map(k => S.doors[k]), down: false });
+    S.echoButtons.push({ x, y, z, art: makePad(x, y, z, createEchoPad, 'cyan'), doors: b.doors.map(k => S.doors[k]), down: false });
   }
 
   for (const l of L.lasers || []) {

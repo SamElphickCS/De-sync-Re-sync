@@ -1,11 +1,11 @@
-// Renderer, scene, camera, lights, post-processing, shared materials, and the player/echo meshes.
+// Renderer, scene, camera, lights, post-processing, and the game-owned player/echo transform groups.
+// All visible objects except gameplay indicators (echo ring, tether) are art assets: see js/art.js.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GlitchShader } from './glitchShader.js';
-import { HALF_W, HEIGHT } from './config.js';
 
 // If WebGL is unavailable the game logic still runs (so __oos playtests work); only drawing is skipped.
 export let renderer = null;
@@ -51,27 +51,7 @@ addEventListener('resize', () => {
   if (renderer) { renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); }
 });
 
-// ---- shared level materials ----
-const gc = document.createElement('canvas'); gc.width = gc.height = 128;
-{
-  const g = gc.getContext('2d');
-  g.fillStyle = '#161c2b'; g.fillRect(0, 0, 128, 128);
-  g.strokeStyle = '#2a3b5c'; g.lineWidth = 3; g.strokeRect(0, 0, 128, 128);
-  g.strokeStyle = '#1e2940'; g.lineWidth = 1;
-  g.beginPath(); g.moveTo(64, 0); g.lineTo(64, 128); g.moveTo(0, 64); g.lineTo(128, 64); g.stroke();
-}
-export const gridTex = new THREE.CanvasTexture(gc);
-gridTex.wrapS = gridTex.wrapT = THREE.RepeatWrapping;
-gridTex.colorSpace = THREE.SRGBColorSpace;
-gridTex.anisotropy = 8;
-export const sideMat = new THREE.MeshStandardMaterial({ color: 0x10141f, roughness: 0.95 });
-export const edgeMat = new THREE.LineBasicMaterial({ color: 0x2d8fb3, transparent: true, opacity: 0.55 });
-
 // ---- player ----
-// capsule used for snap afterimages (a game effect, not requested art)
-export const bodyGeo = new THREE.CapsuleGeometry(HALF_W, HEIGHT - 2 * HALF_W, 4, 14);
-bodyGeo.translate(0, HEIGHT / 2, 0);
-
 // game-owned transform; the player art (art/assets/player.js) is attached in js/characters.js
 export const player = new THREE.Group();
 scene.add(player);
@@ -96,6 +76,3 @@ export const tetherMat = new THREE.LineBasicMaterial({ color: 0x00f0ff, transpar
 const tether = new THREE.Line(tetherGeo, tetherMat);
 tether.frustumCulled = false;
 scene.add(tether);
-
-export const afterMatBase = new THREE.MeshBasicMaterial({ color: 0xff0055, transparent: true, opacity: 0.5,
-  depthWrite: false, blending: THREE.AdditiveBlending });

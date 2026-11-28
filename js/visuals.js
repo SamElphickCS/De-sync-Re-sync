@@ -6,9 +6,10 @@ import { sample, echoCorrupt } from './echo.js';
 import { scene, camera, glitchPass, player, ghost, ghostRingMat,
   tetherGeo, tetherMat, TETHER_N, CYAN, RED } from './scene.js';
 import { echoArt } from './characters.js';
+import { removeArt } from './art.js';
 
-const ray = new THREE.Raycaster();
-const tmpV = new THREE.Vector3(), back = new THREE.Vector3();
+const camRay = new THREE.Ray();
+const tmpV = new THREE.Vector3(), back = new THREE.Vector3(), hitV = new THREE.Vector3();
 
 // Other modules can take over the camera (e.g. death replays) by setting this to a function(camera).
 export const cameraOverride = { fn: null };
@@ -57,10 +58,11 @@ export function updateVisuals(dt, t) {
   }
 
   // afterimages
-  S.afterimages = S.afterimages.filter(m => {
-    m.userData.life -= dt; m.material.opacity = Math.max(0, m.userData.life) * 0.8;
-    m.position.x += (Math.random() - 0.5) * 0.05;
-    if (m.userData.life <= 0) { scene.remove(m); m.material.dispose(); return false; }
+  S.afterimages = S.afterimages.filter(a => {
+    a.life -= dt;
+    if (a.life <= 0) { removeArt(a.art); return false; }
+    if (a.kind === 'burst') a.art.userData.state.age = a.max - a.life;
+    else { a.art.userData.state.life = a.life / a.max; a.art.position.x += (Math.random() - 0.5) * 0.05; }
     return true;
   });
 
@@ -81,11 +83,13 @@ function updateCamera() {
   const target = tmpV.set(pos.x, pos.y + 1.6, pos.z);
   const cp = Math.cos(S.pitch);
   back.set(Math.sin(S.yaw) * cp, Math.sin(S.pitch), Math.cos(S.yaw) * cp);
+  // pull the camera in front of walls: test against the collision boxes (art may be any shape)
   let dist = 6.5;
-  ray.set(target, back); ray.far = dist;
-  const blockers = S.staticBlockers.concat(S.doors.filter(d => !d.open).map(d => d.mesh));
-  const hit = ray.intersectObjects(blockers, false)[0];
-  if (hit) dist = Math.max(0.8, hit.distance - 0.3);
+  camRay.set(target, back);
+  for (const s of S.solids) {
+    if ((s.door && s.door.open) || (s.phase && !s.phase.solid)) continue;
+    if (camRay.intersectBox(s, hitV)) dist = Math.min(dist, Math.max(0.8, hitV.distanceTo(target) - 0.3));
+  }
   camera.position.copy(target).addScaledVector(back, dist);
   if (S.shake > 0.001) camera.position.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(S.shake));
   camera.lookAt(target);
