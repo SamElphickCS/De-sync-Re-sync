@@ -1,0 +1,700 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Out of Sync</title>
+<style>
+  :root { --fg:#e8fbff; --cyan:#3ef2ff; --pink:#ff3e6c; --gold:#ffd23e; --green:#3eff9b; --bg:#070910; }
+  html, body { margin:0; height:100%; background:var(--bg); overflow:hidden;
+    font-family: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace; color:var(--fg); }
+  canvas { display:block; }
+  #hud { position:fixed; inset:0; pointer-events:none; }
+  #title { position:absolute; top:16px; left:16px; max-width:480px; }
+  #title h1 { margin:0; font-size:22px; letter-spacing:.18em; }
+  #delay { color:var(--cyan); font-size:13px; margin-top:4px; letter-spacing:.15em; }
+  #hint { margin:8px 0 0; font-size:13px; line-height:1.5; opacity:.85; }
+  #hint b { color:var(--cyan); }
+  #doors { position:absolute; top:16px; right:16px; text-align:right; font-size:13px; line-height:1.7; letter-spacing:.1em; }
+  #doors .open { color:var(--green); } #doors .locked { color:var(--pink); }
+  #buffer { position:absolute; bottom:22px; left:50%; transform:translateX(-50%); width:360px; max-width:calc(100% - 32px);
+    text-align:center; font-size:12px; letter-spacing:.2em; }
+  #bar { height:8px; border:1px solid var(--cyan); margin:6px 0; }
+  #barfill { height:100%; background:var(--cyan); width:0; box-shadow:0 0 12px var(--cyan); }
+  #keys { opacity:.6; font-size:11px; }
+  #banner { position:absolute; top:38%; left:0; right:0; text-align:center; font-size:56px; font-weight:700;
+    letter-spacing:.3em; opacity:0; transition:opacity .2s; text-shadow:3px 0 var(--pink), -3px 0 var(--cyan); }
+  body.glitching #hud { animation: hudshake .25s steps(2) 1; }
+  @keyframes hudshake { 0%{transform:translate(6px,-2px)} 25%{transform:translate(-8px,3px)} 50%{transform:translate(4px,1px) skewX(4deg)} 75%{transform:translate(-3px,-2px)} 100%{transform:none} }
+
+  .glitch { position:relative; }
+  .glitch::before, .glitch::after { content:attr(data-text); position:absolute; left:0; top:0; width:100%; mix-blend-mode:screen; }
+  .glitch::before { color:var(--pink); clip-path:inset(0 0 55% 0); animation:g1 2.7s infinite steps(1); }
+  .glitch::after  { color:var(--cyan); clip-path:inset(50% 0 0 0); animation:g2 3.3s infinite steps(1); }
+  @keyframes g1 { 0%,90%{transform:none} 91%{transform:translate(-4px,1px)} 94%{transform:translate(3px,-1px)} 97%{transform:translate(-2px,0)} }
+  @keyframes g2 { 0%,86%{transform:none} 87%{transform:translate(4px,0)} 91%{transform:translate(-3px,1px)} 95%{transform:translate(2px,-1px)} }
+
+  #overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    background:rgba(7,9,16,.82); cursor:pointer; text-align:center; padding:16px; }
+  #overlay .card { max-width:580px; }
+  #overlay h1 { font-size:54px; letter-spacing:.25em; margin:0 0 12px; }
+  #overlay p { line-height:1.6; opacity:.9; }
+  #overlay .controls { font-size:12px; opacity:.7; margin-top:18px; line-height:1.9; }
+  #overlay .go { margin-top:22px; color:var(--cyan); letter-spacing:.3em; animation:blink 1.2s infinite steps(2); }
+  @keyframes blink { 50% { opacity:.2 } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="title">
+    <h1 id="lvlname" class="glitch" data-text=""></h1>
+    <div id="delay"></div>
+    <p id="hint"></p>
+  </div>
+  <div id="doors"></div>
+  <div id="buffer">
+    <div id="bufLabel">ECHO</div>
+    <div id="bar"><div id="barfill"></div></div>
+    <div id="keys">[Q] / CLICK SNAP &nbsp;·&nbsp; [R] RESTART &nbsp;·&nbsp; [1-4] LEVEL</div>
+  </div>
+  <div id="banner"></div>
+</div>
+
+<div id="overlay">
+  <div class="card">
+    <h1 class="glitch" data-text="OUT OF SYNC">OUT OF SYNC</h1>
+    <p id="ovText">Your echo follows a few seconds behind you.<br>
+      Press <b>Q</b> to snap back to it.<br>The world doesn't rewind. <b>You</b> do.</p>
+    <div class="controls">A / D or ← / → move · SHIFT sprint · SPACE / W jump<br>
+      Q or CLICK snap to echo · R restart level · 1-4 jump to level</div>
+    <div class="go" id="ovGo">[ CLICK OR PRESS SPACE ]</div>
+  </div>
+</div>
+
+<script>
+'use strict';
+// ============================================================
+//  TUNING  (units are tiles and seconds)
+// ============================================================
+const WALK = 6, SPRINT = 10, JUMP_V = 14, GRAVITY = 40, MAX_FALL = 25;  // full jump ≈ 2.45 tiles
+const HW = 0.3, PH = 1.4;                                              // player half-width, height
+const STEP = 1 / 120, SNAP_COOLDOWN = 0.2;
+
+// ============================================================
+//  LEVELS
+//   #  wall        S  spawn         E  exit (sits on the floor)
+//   A-D door       a-d button that opens the matching door
+//   ^  spikes      .  empty
+//   delay: seconds the echo trails behind you
+//   doors: { A: seconds door A stays open after its button is pressed }
+// ============================================================
+const LEVELS = [
+  {
+    name: '01 // ECHO', delay: 3, doors: { A: 1.2 },
+    hint: 'The door stays open for <b>1.2s</b>. The button is too far to make it back.<br>' +
+          'Stand by the door → <b>SHIFT</b>-sprint to the button → <b>Q</b> to snap back.',
+    map: [
+      '########################################',
+      '#..........................#...........#',
+      '#..........................#...........#',
+      '#..........................#...........#',
+      '#..........................#...........#',
+      '#..........................#...........#',
+      '#..........................#...........#',
+      '#..........................A...........#',
+      '#..........................A...........#',
+      '#.a..........S.............A......E....#',
+      '########################################',
+    ],
+  },
+  {
+    name: '02 // FALL FORWARD', delay: 2.5, doors: { A: 2 },
+    hint: 'Gravity only goes one way. <b>You</b> don\'t.<br>' +
+          'Wait by the door, drop into the pit, hit the button, snap back up.',
+    map: [
+      '##############################',
+      '#..............#.............#',
+      '#..............#.............#',
+      '#..............#.............#',
+      '#..............#.............#',
+      '#..............#.............#',
+      '#..............A.............#',
+      '#..............A.............#',
+      '#.......S......A..........E..#',
+      '#......#######################',
+      '#......#######################',
+      '#......#######################',
+      '#......#######################',
+      '#.a....#######################',
+      '##############################',
+    ],
+  },
+  {
+    name: '03 // UPSTAIRS', delay: 5, doors: { A: 1 },
+    hint: 'The button is at the top of the stairs. The door gives you <b>1s</b>.<br>' +
+          'Skip the walk back down.',
+    map: [
+      '########################################',
+      '#......................#...............#',
+      '#.a....................#...............#',
+      '#####..................#...............#',
+      '#......................#...............#',
+      '#.....###..............#...............#',
+      '#......................#...............#',
+      '#.........###..........#...............#',
+      '#......................A...............#',
+      '#.............###......A...............#',
+      '#...................S..A...........E...#',
+      '########################################',
+    ],
+  },
+  {
+    name: '04 // LEAP OF FAITH', delay: 2, doors: { A: 1 },
+    hint: 'The button is a one-way trip over spikes. Sprint or jump to reach it.<br>' +
+          'Good thing <b>you</b> aren\'t one-way.',
+    map: [
+      '##################################',
+      '#.............#..................#',
+      '#.............#..................#',
+      '#.............#..................#',
+      '#.............#..................#',
+      '#.............A..................#',
+      '#.............A..................#',
+      '#.........S...A..............E...#',
+      '#.......##########################',
+      '#.......##########################',
+      '#..a....##########################',
+      '#.###...##########################',
+      '#^^^^^^^##########################',
+      '##################################',
+    ],
+  },
+];
+
+// ============================================================
+//  STATE
+// ============================================================
+const pos = { x: 0, y: 0 }, vel = { x: 0, y: 0 };    // pos = feet centre, y grows downward
+let facing = 1, grounded = false, coyote = 0, jumpBuf = 0, simTime = 0, acc = 0;
+let history = [], lastSnap = -9, wantSnap = false;
+let glitch = 0, spike = 0, shake = 0, invertFrames = 0, stutterUntil = 0, stutterFrom = { x: 0, y: 0 };
+let afterimages = [];
+let state = 'menu', levelIdx = 0, L = null, winTimer = 0;
+let grid = [], cols = 0, rows = 0, doors = {}, doorList = [], buttons = [], spikes = [], exitRect = null, spawn = { x: 1, y: 1 };
+let T = 40, camX = 0, camY = 0;
+
+const keys = new Set(), key = c => keys.has(c);
+const $ = id => document.getElementById(id);
+const lerp = (a, b, k) => a + (b - a) * k;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ============================================================
+//  LEVEL PARSING
+// ============================================================
+function parse(lv) {
+  rows = lv.map.length; cols = Math.max(...lv.map.map(r => r.length));
+  grid = []; doors = {}; buttons = []; spikes = []; exitRect = null;
+  for (let y = 0; y < rows; y++) {
+    const row = [];
+    for (let x = 0; x < cols; x++) {
+      let c = lv.map[y][x] || '#';
+      if (c === 'S') { spawn = { x: x + 0.5, y: y + 1 }; c = '.'; }
+      else if (c === 'E') { exitRect = { x0: x, y0: y - 1, x1: x + 1, y1: y + 1 }; c = '.'; }
+      else if (c >= 'a' && c <= 'd') { buttons.push({ x, y, id: c.toUpperCase(), down: false }); c = '.'; }
+      else if (c >= 'A' && c <= 'D') {
+        const d = doors[c] || (doors[c] = { id: c, tiles: [], openTime: (lv.doors && lv.doors[c]) || 1.5,
+          openUntil: -1, open: false, amount: 0, x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9 });
+        d.tiles.push([x, y]);
+        d.x0 = Math.min(d.x0, x); d.x1 = Math.max(d.x1, x + 1); d.y0 = Math.min(d.y0, y); d.y1 = Math.max(d.y1, y + 1);
+      }
+      else if (c === '^') spikes.push({ x, y });
+      row.push(c);
+    }
+    grid.push(row);
+  }
+  doorList = Object.values(doors).sort((a, b) => a.id.localeCompare(b.id));
+}
+
+function solidAt(x, y) {
+  if (x < 0 || y < 0 || x >= cols || y >= rows) return true;
+  const c = grid[y][x];
+  if (c === '#') return true;
+  if (c >= 'A' && c <= 'D') return !doors[c].open;
+  return false;
+}
+
+function loadLevel(i) {
+  clearTimeout(winTimer);
+  levelIdx = i; L = LEVELS[i]; parse(L); computeScale();
+  pos.x = spawn.x; pos.y = spawn.y; vel.x = vel.y = 0; facing = 1;
+  simTime = 0; acc = 0; grounded = false; coyote = 0; jumpBuf = 0; lastSnap = -9; wantSnap = false;
+  history = [snapshot()]; afterimages = [];
+  const ct = camTarget(); camX = ct.x; camY = ct.y;
+  $('lvlname').textContent = L.name; $('lvlname').dataset.text = L.name;
+  $('delay').textContent = `ECHO DELAY  ${L.delay.toFixed(1)}s`;
+  $('hint').innerHTML = L.hint;
+  glitch = 0.9; invertFrames = 1; flashHud();
+  state = 'play';
+}
+
+// ============================================================
+//  THE ECHO  (position history)
+// ============================================================
+function snapshot() {
+  return { t: simTime, x: pos.x, y: pos.y, vx: vel.x, vy: vel.y, f: facing };
+}
+function sample(t) {
+  const h = history;
+  if (t <= h[0].t) return h[0];
+  if (t >= h[h.length - 1].t) return h[h.length - 1];
+  let lo = 0, hi = h.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (h[m].t <= t) lo = m; else hi = m; }
+  const a = h[lo], b = h[hi], k = (t - a.t) / (b.t - a.t);
+  return { t, x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), vx: lerp(a.vx, b.vx, k), vy: lerp(a.vy, b.vy, k), f: a.f };
+}
+
+function doSnap() {
+  if (simTime - lastSnap < SNAP_COOLDOWN) return;
+  const tg = sample(simTime - L.delay);
+  const dist = Math.hypot(tg.x - pos.x, tg.y - pos.y);
+
+  // afterimages along the path being undone
+  for (let i = 1; i <= 10; i++) {
+    const s = sample(lerp(tg.t, simTime, i / 11));
+    afterimages.push({ x: s.x, y: s.y, life: 0.2 + 0.5 * i / 10, max: 0.7 });
+  }
+  stutterFrom = { x: pos.x, y: pos.y }; stutterUntil = performance.now() / 1000 + 0.14;
+
+  pos.x = tg.x; pos.y = tg.y; vel.x = tg.vx; vel.y = tg.vy; facing = tg.f;
+  history = [{ ...tg, t: simTime }];   // echo re-anchors here, so snaps can't be chained further back
+  lastSnap = simTime;
+
+  glitch = Math.min(1.2, 0.5 + dist / 12); shake = 6 + Math.min(14, dist); invertFrames = 1;
+  flashHud(); sfxSnap();
+}
+
+// ============================================================
+//  PHYSICS
+// ============================================================
+function firstHit() {
+  const l = pos.x - HW, r = pos.x + HW, t = pos.y - PH, b = pos.y;
+  for (let ty = Math.floor(t); ty <= Math.floor(b - 1e-6); ty++)
+    for (let tx = Math.floor(l); tx <= Math.floor(r - 1e-6); tx++)
+      if (solidAt(tx, ty)) return [tx, ty];
+  return null;
+}
+function moveX(d) {
+  if (!d) return;
+  pos.x += d;
+  let h, n = 0;
+  while ((h = firstHit()) && n++ < 4) { pos.x = d > 0 ? h[0] - HW - 1e-4 : h[0] + 1 + HW + 1e-4; vel.x = 0; }
+}
+function moveY(d) {
+  if (!d) return;
+  pos.y += d;
+  let h, n = 0;
+  while ((h = firstHit()) && n++ < 4) {
+    if (d > 0) { pos.y = h[1]; grounded = true; } else pos.y = h[1] + 1 + PH;
+    vel.y = 0;
+  }
+}
+// a door closed on you (or you snapped into a closed door): push out sideways
+function depenetrate() {
+  let h, n = 0;
+  while ((h = firstHit()) && n++ < 3) pos.x = pos.x < h[0] + 0.5 ? h[0] - HW - 1e-3 : h[0] + 1 + HW + 1e-3;
+}
+const overlapsRect = (x0, y0, x1, y1) => pos.x - HW < x1 && pos.x + HW > x0 && pos.y - PH < y1 && pos.y > y0;
+const approach = (v, t, m) => v < t ? Math.min(t, v + m) : Math.max(t, v - m);
+
+function step(dt) {
+  if (wantSnap) { wantSnap = false; doSnap(); }
+
+  const ix = ((key('KeyD') || key('ArrowRight')) ? 1 : 0) - ((key('KeyA') || key('ArrowLeft')) ? 1 : 0);
+  const speed = (key('ShiftLeft') || key('ShiftRight')) ? SPRINT : WALK;
+  vel.x = approach(vel.x, ix * speed, (grounded ? 90 : 45) * dt);
+  if (ix) facing = ix;
+
+  coyote = grounded ? 0.1 : coyote - dt;
+  jumpBuf -= dt;
+  if (jumpBuf > 0 && coyote > 0) { vel.y = -JUMP_V; jumpBuf = 0; coyote = 0; sfxJump(); }
+  const held = key('Space') || key('KeyW') || key('ArrowUp');
+  vel.y = Math.min(MAX_FALL, vel.y + GRAVITY * (vel.y < 0 && !held ? 2.2 : 1) * dt);  // short hop on release
+
+  depenetrate();
+  grounded = false;
+  moveX(vel.x * dt);
+  moveY(vel.y * dt);
+
+  simTime += dt;
+  history.push(snapshot());
+  const cutoff = simTime - L.delay;
+  while (history.length > 2 && history[1].t <= cutoff) history.shift();
+
+  for (const b of buttons) {
+    const inside = overlapsRect(b.x + 0.1, b.y + 0.7, b.x + 0.9, b.y + 1);
+    if (inside) {
+      if (!b.down) sfxButton();
+      const d = doors[b.id]; if (d) d.openUntil = simTime + d.openTime;
+    }
+    b.down = inside;
+  }
+  for (const d of doorList) {
+    const open = simTime < d.openUntil;
+    if (open !== d.open) { d.open = open; open ? sfxDoorOpen() : sfxDoorClose(); }
+  }
+
+  for (const s of spikes) if (overlapsRect(s.x + 0.1, s.y + 0.45, s.x + 0.9, s.y + 1)) { fail(); return; }
+  if (exitRect && overlapsRect(exitRect.x0 + 0.2, exitRect.y0, exitRect.x1 - 0.2, exitRect.y1)) { win(); return; }
+  if (pos.y > rows + 3) fail();
+}
+
+function win() {
+  state = 'won'; banner('SYNCED', 1300); sfxWin(); glitch = 0.6;
+  winTimer = setTimeout(() => {
+    if (levelIdx + 1 < LEVELS.length) loadLevel(levelIdx + 1);
+    else showOverlay('BACK IN SYNC', 'You cleared every level in the MVP.', '[ CLICK OR PRESS R TO PLAY AGAIN ]', 'end');
+  }, 1300);
+}
+function fail() {
+  banner('DESYNCED', 900); sfxFail(); loadLevel(levelIdx); glitch = 1.2; shake = 16; invertFrames = 3;
+}
+
+// ============================================================
+//  INPUT
+// ============================================================
+addEventListener('keydown', e => {
+  if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+  if (e.repeat) return;
+  keys.add(e.code);
+  if (state === 'menu' || state === 'end') {
+    if (e.code === 'Space' || e.code === 'Enter' || (state === 'end' && e.code === 'KeyR')) start();
+    return;
+  }
+  if (e.code === 'KeyQ' || e.code === 'KeyE') wantSnap = true;
+  if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') jumpBuf = 0.12;
+  if (e.code === 'KeyR') loadLevel(levelIdx);
+  const n = parseInt(e.key, 10);
+  if (n >= 1 && n <= LEVELS.length) loadLevel(n - 1);
+});
+addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+
+const cv = $('c'), ctx = cv.getContext('2d');
+cv.addEventListener('mousedown', () => { audio(); if (state === 'play') wantSnap = true; });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+const overlay = $('overlay');
+overlay.addEventListener('click', start);
+function start() { audio(); hideOverlay(); loadLevel(0); }
+function showOverlay(title, text, go, st) {
+  const h = overlay.querySelector('h1'); h.textContent = title; h.dataset.text = title;
+  $('ovText').textContent = text; $('ovGo').textContent = go;
+  overlay.style.display = 'flex'; state = st;
+}
+function hideOverlay() { overlay.style.display = 'none'; }
+
+// ============================================================
+//  HUD
+// ============================================================
+let bannerTimer = 0;
+function banner(text, ms) {
+  const b = $('banner'); b.textContent = text; b.style.opacity = 1;
+  clearTimeout(bannerTimer); bannerTimer = setTimeout(() => b.style.opacity = 0, ms);
+}
+function flashHud() {
+  document.body.classList.remove('glitching'); void document.body.offsetWidth; document.body.classList.add('glitching');
+}
+function updateHUD() {
+  if (!L) return;
+  const buf = Math.min(L.delay, simTime - history[0].t);
+  $('barfill').style.width = (buf / L.delay * 100) + '%';
+  $('bufLabel').textContent = buf >= L.delay - 1e-3
+    ? `ECHO −${L.delay.toFixed(1)}s · READY`
+    : `ECHO ANCHORED · ${buf.toFixed(1)} / ${L.delay.toFixed(1)}s`;
+  $('doors').innerHTML = doorList.map(d => d.open
+    ? `<span class="open">DOOR ${d.id} OPEN ${Math.max(0, d.openUntil - simTime).toFixed(2)}s</span>`
+    : `<span class="locked">DOOR ${d.id} LOCKED</span>`).join('<br>');
+}
+
+// ============================================================
+//  AUDIO  (all synthesised)
+// ============================================================
+let actx = null, noiseBuf = null;
+function audio() {
+  if (!actx) {
+    try {
+      actx = new (window.AudioContext || window.webkitAudioContext)();
+      noiseBuf = actx.createBuffer(1, actx.sampleRate * 0.5, actx.sampleRate);
+      const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    } catch (e) { actx = null; }
+  }
+  if (actx && actx.state === 'suspended') actx.resume();
+}
+function tone(f0, f1, dur, type = 'square', vol = 0.1, delay = 0) {
+  if (!actx) return;
+  const t = actx.currentTime + delay, o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+function sfxSnap() {
+  if (!actx) return;
+  const t = actx.currentTime, src = actx.createBufferSource(); src.buffer = noiseBuf;
+  const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2;
+  bp.frequency.setValueAtTime(5000, t); bp.frequency.exponentialRampToValueAtTime(120, t + 0.35);
+  const g = actx.createGain();
+  for (let i = 0; i < 8; i++) g.gain.setValueAtTime(i % 2 ? 0.05 : 0.6, t + i * 0.03);   // stutter gate
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+  src.connect(bp).connect(g).connect(actx.destination); src.start(t); src.stop(t + 0.45);
+  tone(1400, 60, 0.28, 'square', 0.07);
+  tone(700, 2200, 0.12, 'sawtooth', 0.04, 0.05);
+}
+const sfxJump = () => tone(300, 520, 0.08, 'square', 0.025);
+const sfxButton = () => { tone(660, 990, 0.1, 'square', 0.06); tone(990, 1320, 0.1, 'square', 0.05, 0.08); };
+const sfxDoorOpen = () => tone(220, 440, 0.15, 'triangle', 0.12);
+const sfxDoorClose = () => tone(300, 80, 0.22, 'sawtooth', 0.08);
+const sfxWin = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f * 1.01, 0.18, 'square', 0.06, i * 0.08));
+const sfxFail = () => tone(420, 40, 0.5, 'sawtooth', 0.1);
+
+// ============================================================
+//  RENDERING
+// ============================================================
+let W = 0, H = 0, dpr = 1, scanPattern = null;
+const tmp = [0, 1, 2].map(() => document.createElement('canvas')), tctx = tmp.map(c => c.getContext('2d'));
+
+function resize() {
+  dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+  for (const c of [cv, ...tmp]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  const sc = document.createElement('canvas'); sc.width = 1; sc.height = 3;
+  const sx = sc.getContext('2d'); sx.fillStyle = '#000'; sx.fillRect(0, 0, 1, 1);
+  scanPattern = ctx.createPattern(sc, 'repeat');
+  computeScale();
+}
+function computeScale() {
+  if (!rows) return;
+  T = clamp(Math.floor(Math.min((H - 60) / rows, W / Math.min(cols, 32))), 20, 52);
+}
+function camTarget() {
+  const lw = cols * T, lh = rows * T;
+  let x = pos.x * T - W / 2, y = (pos.y - PH / 2) * T - H / 2;
+  x = lw <= W ? (lw - W) / 2 : clamp(x, 0, lw - W);
+  y = lh <= H ? (lh - H) / 2 : clamp(y, 0, lh - H);
+  return { x, y };
+}
+addEventListener('resize', resize);
+
+function drawBody(c, x, y, f, fill, stroke, visor) {
+  const bx = (x - HW) * T, by = (y - PH) * T, bw = 2 * HW * T, bh = PH * T;
+  if (fill) { c.fillStyle = fill; c.fillRect(bx, by, bw, bh); }
+  if (stroke) { c.strokeStyle = stroke; c.lineWidth = 2; c.strokeRect(bx + 1, by + 1, bw - 2, bh - 2); }
+  if (visor) { c.fillStyle = visor; c.fillRect(f > 0 ? bx + bw * 0.45 : bx + bw * 0.05, by + bh * 0.16, bw * 0.5, bh * 0.1); }
+}
+
+function draw(t) {
+  const c = ctx;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+  c.fillStyle = '#070910'; c.fillRect(0, 0, W, H);
+
+  // parallax dots
+  c.fillStyle = 'rgba(62,242,255,0.07)';
+  const gs = 48, ox = -((camX * 0.3) % gs), oy = -((camY * 0.3) % gs);
+  for (let x = ox - gs; x < W + gs; x += gs) for (let y = oy - gs; y < H + gs; y += gs) c.fillRect(x, y, 2, 2);
+  if (!L) return;
+
+  const sx = (Math.random() - 0.5) * 2 * shake, sy = (Math.random() - 0.5) * 2 * shake;
+  c.save();
+  c.translate(Math.round(-camX + sx), Math.round(-camY + sy));
+
+  // tiles
+  const x0 = Math.max(0, Math.floor(camX / T) - 1), x1 = Math.min(cols - 1, Math.ceil((camX + W) / T) + 1);
+  const y0 = Math.max(0, Math.floor(camY / T) - 1), y1 = Math.min(rows - 1, Math.ceil((camY + H) / T) + 1);
+  const wall = (x, y) => x < 0 || y < 0 || x >= cols || y >= rows || grid[y][x] === '#';
+  c.fillStyle = '#121827';
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (grid[y][x] === '#') c.fillRect(x * T, y * T, T + 0.5, T + 0.5);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (grid[y][x] !== '#') continue;
+    const px = x * T, py = y * T;
+    if (!wall(x, y - 1)) { c.fillStyle = 'rgba(62,242,255,0.85)'; c.fillRect(px, py, T, 2); }
+    c.fillStyle = 'rgba(45,143,179,0.55)';
+    if (!wall(x, y + 1)) c.fillRect(px, py + T - 1, T, 1);
+    if (!wall(x - 1, y)) c.fillRect(px, py, 1, T);
+    if (!wall(x + 1, y)) c.fillRect(px + T - 1, py, 1, T);
+  }
+
+  // spikes
+  c.fillStyle = '#ff3e6c';
+  for (const s of spikes) {
+    for (let k = 0; k < 3; k++) {
+      const bx = (s.x + k / 3) * T, by = (s.y + 1) * T, w = T / 3;
+      c.beginPath(); c.moveTo(bx, by); c.lineTo(bx + w / 2, by - T * 0.5); c.lineTo(bx + w, by); c.fill();
+    }
+  }
+
+  // buttons
+  for (const b of buttons) {
+    const px = b.x * T, py = (b.y + 1) * T;
+    c.fillStyle = 'rgba(255,210,62,0.07)'; c.fillRect(px + T * 0.4, py - T * 6, T * 0.2, T * 6);
+    c.save(); c.shadowColor = '#ffd23e'; c.shadowBlur = b.down ? 26 : 10 + 6 * Math.sin(t * 4);
+    const bh = b.down ? T * 0.08 : T * 0.2;
+    c.fillStyle = '#ffd23e'; c.fillRect(px + T * 0.1, py - bh, T * 0.8, bh);
+    c.restore();
+  }
+
+  // doors (retract upward)
+  for (const d of doorList) {
+    const px = d.x0 * T, py = d.y0 * T, w = (d.x1 - d.x0) * T, h = (d.y1 - d.y0) * T;
+    c.strokeStyle = 'rgba(255,62,108,0.3)'; c.lineWidth = 1; c.strokeRect(px + 2.5, py + 0.5, w - 5, h - 1);
+    const remaining = d.openUntil - simTime;
+    const col = d.open ? (remaining < 0.5 && Math.floor(t * 16) % 2 ? '#ff3e6c' : '#3eff9b') : '#ff3e6c';
+    c.save(); c.shadowColor = col; c.shadowBlur = 18; c.fillStyle = col; c.globalAlpha = 0.9;
+    c.fillRect(px + w * 0.22, py, w * 0.56, Math.max(2, h * (1 - d.amount)));
+    c.restore();
+    if (d.open) {
+      c.fillStyle = '#3eff9b'; c.font = `${Math.round(T * 0.4)}px ui-monospace, monospace`; c.textAlign = 'center';
+      c.fillText(Math.max(0, remaining).toFixed(1) + 's', px + w / 2, py - T * 0.25);
+    }
+  }
+
+  // exit portal
+  if (exitRect) {
+    const ex = exitRect.x0 * T, ey = exitRect.y0 * T, ew = T, eh = 2 * T;
+    c.save(); c.shadowColor = '#3eff9b'; c.shadowBlur = 20; c.strokeStyle = '#3eff9b'; c.lineWidth = 3;
+    c.strokeRect(ex + 4, ey + 2, ew - 8, eh - 2);
+    c.lineWidth = 1.5;
+    for (let i = 0; i < 4; i++) {
+      const k = (t * 0.8 + i / 4) % 1;
+      c.globalAlpha = 1 - k;
+      c.strokeRect(ex + 4 + k * (ew / 2 - 4), ey + 2 + k * (eh / 2 - 1), (ew - 8) * (1 - k), (eh - 2) * (1 - k));
+    }
+    c.restore();
+  }
+
+  // tether: the path a snap would undo
+  const t0 = Math.max(history[0].t, simTime - L.delay);
+  c.beginPath();
+  for (let i = 0; i < 40; i++) {
+    const s = sample(lerp(t0, simTime, i / 39));
+    const X = s.x * T, Y = (s.y - PH / 2) * T;
+    i ? c.lineTo(X, Y) : c.moveTo(X, Y);
+  }
+  c.strokeStyle = 'rgba(62,242,255,0.5)'; c.lineWidth = 2; c.setLineDash([4, 6]); c.lineDashOffset = t * 40;
+  c.stroke(); c.setLineDash([]);
+
+  // afterimages
+  for (const a of afterimages) {
+    c.globalAlpha = Math.max(0, a.life / a.max) * 0.8;
+    drawBody(c, a.x, a.y, 1, null, '#ff3ea8', null);
+  }
+  c.globalAlpha = 1;
+
+  // ghost
+  const g = sample(simTime - L.delay);
+  let gx = g.x; if (Math.random() < 0.06) gx += (Math.random() - 0.5) * 0.3;
+  const near = Math.hypot(g.x - pos.x, g.y - pos.y) < 0.3;
+  c.globalAlpha = (near ? 0.15 : 0.45) + Math.random() * 0.15;
+  drawBody(c, gx, g.y, g.f, 'rgba(62,242,255,0.22)', '#3ef2ff', '#3ef2ff');
+  c.globalAlpha = near ? 0.2 : 0.75;
+  c.fillStyle = '#3ef2ff'; c.font = `${Math.round(T * 0.32)}px ui-monospace, monospace`; c.textAlign = 'center';
+  c.fillText(`−${L.delay}s`, gx * T, (g.y - PH) * T - 6);
+  c.globalAlpha = 1;
+
+  // player (stutters between old/new position right after a snap)
+  let px = pos.x, py = pos.y;
+  if (performance.now() / 1000 < stutterUntil && Math.random() < 0.5) { px = stutterFrom.x; py = stutterFrom.y; }
+  const gg = glitch + spike;
+  if (gg > 0.1) {
+    const o = gg * 0.25;
+    c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.6;
+    drawBody(c, px - o, py, facing, '#ff3ea8', null, null);
+    drawBody(c, px + o, py, facing, '#3ef2ff', null, null);
+    c.restore();
+  }
+  drawBody(c, px, py, facing, '#f2f5ff', null, '#1bb8c9');
+
+  c.restore();
+}
+
+// screen-space glitch: RGB split, slice tearing, noise blocks, inversion, scanlines
+function post() {
+  const c = ctx, w = cv.width, h = cv.height, g = Math.min(1.3, glitch + spike);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  if (g > 0.06) {
+    const off = Math.round((2 + 12 * g) * dpr), chans = ['#f00', '#0f0', '#00f'];
+    for (let i = 0; i < 3; i++) {
+      const tc = tctx[i];
+      tc.globalCompositeOperation = 'copy'; tc.drawImage(cv, 0, 0);
+      tc.globalCompositeOperation = 'multiply'; tc.fillStyle = chans[i]; tc.fillRect(0, 0, w, h);
+    }
+    c.globalCompositeOperation = 'source-over'; c.fillStyle = '#000'; c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'lighter';
+    c.drawImage(tmp[0], -off, 0); c.drawImage(tmp[1], 0, 0); c.drawImage(tmp[2], off, 0);
+    c.globalCompositeOperation = 'source-over';
+    const n = Math.floor(g * 12);
+    for (let i = 0; i < n; i++) {
+      const y = Math.random() * h, sh = (4 + Math.random() * 50 * g) * dpr, dx = (Math.random() - 0.5) * 120 * g * dpr;
+      c.drawImage(cv, 0, y, w, sh, dx, y, w, sh);
+    }
+    for (let i = 0; i < g * 25; i++) {
+      c.fillStyle = Math.random() < 0.5 ? 'rgba(62,242,255,.5)' : 'rgba(255,62,168,.5)';
+      c.fillRect(Math.random() * w, Math.random() * h, (5 + Math.random() * 60) * dpr, (1 + Math.random() * 6) * dpr);
+    }
+  }
+  if (invertFrames > 0) {
+    invertFrames--;
+    c.globalCompositeOperation = 'difference'; c.fillStyle = '#fff'; c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'source-over';
+  }
+  c.globalAlpha = 0.12; c.fillStyle = scanPattern; c.fillRect(0, 0, w, h); c.globalAlpha = 1;
+}
+
+// ============================================================
+//  LOOP
+// ============================================================
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (state === 'play') {
+    acc += dt;
+    while (acc >= STEP && state === 'play') { step(STEP); acc -= STEP; }
+  }
+  for (const d of doorList) d.amount += ((d.open ? 1 : 0) - d.amount) * (1 - Math.exp(-20 * dt));
+  for (const a of afterimages) { a.life -= dt; a.x += (Math.random() - 0.5) * 0.04; }
+  afterimages = afterimages.filter(a => a.life > 0);
+  glitch = Math.max(0, glitch - dt * 2.2);
+  if (state === 'play' && Math.random() < 0.004) spike = 0.25 + Math.random() * 0.35;
+  spike *= Math.exp(-12 * dt);
+  shake *= Math.exp(-10 * dt);
+  if (L) { const ct = camTarget(), k = 1 - Math.exp(-10 * dt); camX = lerp(camX, ct.x, k); camY = lerp(camY, ct.y, k); }
+
+  draw(now / 1000);
+  post();
+  updateHUD();
+}
+
+resize();
+loadLevel(0); state = 'menu';
+requestAnimationFrame(frame);
+
+// ---- playtest hook (console): __oos.load(0); __oos.sim(1, ['KeyD','ShiftLeft']); __oos.snap(); ----
+window.__oos = {
+  get pos() { return { x: +pos.x.toFixed(2), y: +pos.y.toFixed(2) }; },
+  get state() { return state; },
+  get doors() { return doorList.map(d => ({ id: d.id, open: d.open })); },
+  load(i) { hideOverlay(); loadLevel(i); },
+  sim(sec, held = []) {
+    held.forEach(k => keys.add(k));
+    const n = Math.round(sec / STEP);
+    for (let i = 0; i < n && state === 'play'; i++) step(STEP);
+    held.forEach(k => keys.delete(k));
+    return { ...this.pos, state, doors: this.doors, t: +simTime.toFixed(2) };
+  },
+  jump() { jumpBuf = 0.12; },
+  snap() { wantSnap = true; },
+};
+</script>
+</body>
+</html>
