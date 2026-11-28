@@ -34,7 +34,12 @@ export function updateHUD() {
 export function showOverlay(title, text, go, st) {
   const overlay = $('overlay');
   overlay.querySelector('h1').textContent = title; overlay.querySelector('h1').dataset.text = title;
-  $('ovText').textContent = text; $('ovGo').textContent = go;
+  $('ovText').innerHTML = text;
+  const ovMenu = $('ovMenu');
+  if (ovMenu) ovMenu.style.display = (st === 'menu' || st === 'end') ? 'flex' : 'none';
+  const ovGo = $('ovGo');
+  ovGo.textContent = go;
+  ovGo.style.display = go ? 'block' : 'none';
   overlay.style.display = 'flex'; S.state = st;
   if (document.exitPointerLock) document.exitPointerLock();
 }

@@ -29,7 +29,7 @@ export const S = {
   afterimages: [],
 
   // flow: 'menu' | 'play' | 'won' | 'end'
-  state: 'menu', levelIdx: 0, L: null, winTimer: 0,
+  state: 'menu', levelPack: 'main', levelIdx: 0, L: null, winTimer: 0,
   failCount: 0, lastFail: '',
 
   // level contents (rebuilt by buildLevel)

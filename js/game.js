@@ -1,6 +1,6 @@
 // Game flow: loading levels, winning, dying.
 import { S } from './state.js';
-import { LEVELS } from './levels/index.js';
+import { LEVEL_PACKS, TEST_LEVELS } from './levels/index.js';
 import { buildLevel } from './level.js';
 import { snapshot } from './echo.js';
 import { $ } from './util.js';
@@ -9,9 +9,27 @@ import { sfxWin, sfxFail } from './audio.js';
 import { emit } from './events.js';
 import { resetTransientDesync } from './desync.js';
 
-export function loadLevel(i) {
+export const getLevels = () => LEVEL_PACKS[S.levelPack] || TEST_LEVELS;
+export function setLevelPack(pack) {
+  S.levelPack = LEVEL_PACKS[pack] ? pack : 'test';
+}
+
+export function openMenu() {
   clearTimeout(S.winTimer);
-  S.levelIdx = i; const L = S.L = LEVELS[i];
+  showOverlay(
+    'OUT OF SYNC',
+    'Your echo follows a few seconds behind you.<br>Choose <b>MAIN LEVELS</b> for the floating-island campaign or <b>TEST LEVELS</b> for the 9 sandbox puzzles.',
+    '',
+    'menu'
+  );
+}
+
+export function loadLevel(i, pack) {
+  clearTimeout(S.winTimer);
+  if (pack) setLevelPack(pack);
+  const levels = getLevels();
+  const idx = Math.max(0, Math.min(i, levels.length - 1));
+  S.levelIdx = idx; const L = S.L = levels[idx];
   buildLevel(L);
 
   S.afterimages = [];   // their art was level-scoped, so js/art.js already disposed it on levelUnload
@@ -27,14 +45,14 @@ export function loadLevel(i) {
   $('hint').innerHTML = L.hint;
   S.glitch = 0.9; flashHud();
   S.state = 'play';
-  emit('levelStart', { index: i, level: L });
+  emit('levelStart', { index: idx, level: L });
 }
 
 export function win() {
   S.state = 'won'; banner('SYNCED', 1300); sfxWin(); S.glitch = 0.6;
   emit('win', { index: S.levelIdx });
   S.winTimer = setTimeout(() => {
-    if (S.levelIdx + 1 < LEVELS.length) loadLevel(S.levelIdx + 1);
+    if (S.levelIdx + 1 < getLevels().length) loadLevel(S.levelIdx + 1);
     else showOverlay('BACK IN SYNC', 'You cleared every level.', '[ CLICK OR PRESS R TO PLAY AGAIN ]', 'end');
   }, 1300);
 }

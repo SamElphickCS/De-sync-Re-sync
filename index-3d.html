@@ -26,7 +26,7 @@
     <div class="bar"><div id="barfill"></div></div>
     <div id="desyncLabel">DESYNC 0%</div>
     <div class="bar" id="dbar"><div id="dbarfill"></div></div>
-    <div id="keys">[Q] / CLICK SNAP &nbsp;·&nbsp; [R] RESTART &nbsp;·&nbsp; [1-8] LEVEL</div>
+    <div id="keys">[Q] / CLICK SNAP &nbsp;·&nbsp; [R] RESTART &nbsp;·&nbsp; [1-9] TEST LVL &nbsp;·&nbsp; [M] MENU</div>
   </div>
   <button id="openP2" type="button" title="Open Player 2 Desync Console in a separate window" style="position:fixed;left:16px;bottom:16px;z-index:40;pointer-events:auto;background:rgba(7,9,16,.75);color:var(--cyan);border:1px solid rgba(62,242,255,.45);font:11px/1 ui-monospace,monospace;letter-spacing:.14em;padding:6px 10px;cursor:pointer;">P2 CONSOLE ↗</button>
   <div id="banner"></div>
@@ -38,10 +38,14 @@
     <p id="ovText">Your echo follows a few seconds behind you.<br>
       Press <b>Q</b> to snap back to it, keeping your momentum.<br>The world doesn't rewind. <b>You</b> do.</p>
     <div class="controls">WASD move · SHIFT sprint · SPACE jump · MOUSE look (drag if not locked)<br>
-      Q or CLICK snap to echo · R restart level · 1-8 jump to level<br>
+      Q or CLICK snap to echo · R restart level · M menu · 1-9 jump in test levels<br>
       Every snap adds DESYNC. Max it out and you glitch apart.<br>
       N narrator on/off · P death replays on/off</div>
-    <div class="go" id="ovGo">[ CLICK TO START ]</div>
+    <div class="menu-actions" id="ovMenu">
+      <button type="button" class="menu-btn primary" id="btnMain">[ MAIN LEVELS ]</button>
+      <button type="button" class="menu-btn" id="btnTest">[ TEST LEVELS (01–09) ]</button>
+    </div>
+    <div class="go" id="ovGo" style="display:none">[ CLICK TO START ]</div>
   </div>
 </div>
 
