@@ -7,7 +7,7 @@ import { physStep } from './physics.js';
 import { loadLevel } from './game.js';
 import { hideOverlay } from './hud.js';
 import { echoCorrupt } from './echo.js';
-import { glitchConfig } from './glitchConfig.js';
+import { glitchConfig, exportGlitchConfig } from './glitchConfig.js';
 import { toggleDevTools } from './features/devtools.js';
 
 const DIRS = { N: [0, 1], S: [0, -1], E: [1, 0], W: [-1, 0] };
@@ -16,6 +16,7 @@ export function installDebugHook() {
   window.__oos = {
     S,
     glitch: glitchConfig,
+    exportGlitch: exportGlitchConfig,
     toggleDevTools,
     get pos() { return { x: +S.pos.x.toFixed(2), y: +S.pos.y.toFixed(2), z: +S.pos.z.toFixed(2) }; },
     get state() { return S.state; },

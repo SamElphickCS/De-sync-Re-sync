@@ -104,6 +104,7 @@ const {
   glitchConfig,
   applyGlitchPreset,
   resetGlitchConfig,
+  exportGlitchConfig,
   onGlitchConfigChange,
 } = await import('../js/glitchConfig.js');
 const { GlitchShader } = await import('../js/glitchShader.js');
@@ -140,6 +141,7 @@ assert.equal(glitchConfig.text.enabled, true);
 resetGlitchConfig();
 assert.deepEqual(glitchConfig, DEFAULT_GLITCH_CONFIG);
 assert.equal(notifications, 3);
+assert.deepEqual(JSON.parse(exportGlitchConfig()), DEFAULT_GLITCH_CONFIG);
 unsub();
 
 // 3. GlitchShader uniforms & parameterization

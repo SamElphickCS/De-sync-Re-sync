@@ -8,6 +8,7 @@ import {
   GLITCH_PRESETS,
   applyGlitchPreset,
   resetGlitchConfig,
+  exportGlitchConfig,
   syncTextGlitchCSS,
   saveGlitchConfig,
   loadGlitchConfig,
@@ -170,6 +171,16 @@ function mountDevTools() {
       display: flex; flex-wrap: wrap; gap: 5px; padding: 8px 12px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     }
+    #devtools-export {
+      display: none; flex-direction: column; gap: 6px; padding: 8px 12px;
+      border-bottom: 1px solid rgba(0, 240, 255, 0.25); background: rgba(0, 240, 255, 0.04);
+    }
+    #devtools-export textarea {
+      width: 100%; height: 130px; resize: vertical; background: rgba(4, 7, 12, 0.9);
+      color: #bfefff; border: 1px solid rgba(0, 240, 255, 0.3); padding: 6px;
+      font: 11px/1.35 inherit; outline: none;
+    }
+    #devtools-export-actions { display: flex; gap: 6px; align-items: center; }
     #devtools-body { overflow-y: auto; padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 12px; }
     .dt-sec { border: 1px solid rgba(255, 255, 255, 0.08); padding: 8px 10px; background: rgba(255, 255, 255, 0.02); }
     .dt-sec-title { font-size: 10px; letter-spacing: .16em; color: #00f0ff; margin-bottom: 7px; font-weight: 700; }
@@ -214,13 +225,18 @@ function mountDevTools() {
   resetBtn.textContent = 'RESET';
   resetBtn.onclick = () => resetGlitchConfig();
 
+  const exportBtn = document.createElement('button');
+  exportBtn.type = 'button';
+  exportBtn.className = 'dt-btn';
+  exportBtn.textContent = 'EXPORT';
+
   const closeBtn = document.createElement('button');
   closeBtn.type = 'button';
   closeBtn.className = 'dt-btn';
   closeBtn.textContent = '×';
   closeBtn.onclick = () => toggleDevTools(false);
 
-  actions.append(testBtn, resetBtn, closeBtn);
+  actions.append(testBtn, exportBtn, resetBtn, closeBtn);
   head.append(title, actions);
   panel.appendChild(head);
 
@@ -242,6 +258,65 @@ function mountDevTools() {
     presetsBar.appendChild(b);
   }
   panel.appendChild(presetsBar);
+
+  const exportBox = document.createElement('div');
+  exportBox.id = 'devtools-export';
+  const exportArea = document.createElement('textarea');
+  exportArea.readOnly = true;
+  const exportActions = document.createElement('div');
+  exportActions.id = 'devtools-export-actions';
+
+  const copyExportBtn = document.createElement('button');
+  copyExportBtn.type = 'button';
+  copyExportBtn.className = 'dt-btn';
+  copyExportBtn.textContent = 'COPY JSON';
+  const copyText = async () => {
+    const txt = exportGlitchConfig();
+    exportArea.value = txt;
+    exportArea.select();
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(txt);
+      copyExportBtn.textContent = 'COPIED!';
+      setTimeout(() => { copyExportBtn.textContent = 'COPY JSON'; }, 1200);
+    } catch (e) {
+      copyExportBtn.textContent = 'SELECTED';
+      setTimeout(() => { copyExportBtn.textContent = 'COPY JSON'; }, 1200);
+    }
+  };
+  copyExportBtn.onclick = copyText;
+
+  const dlBtn = document.createElement('button');
+  dlBtn.type = 'button';
+  dlBtn.className = 'dt-btn';
+  dlBtn.textContent = 'DOWNLOAD .JSON';
+  dlBtn.onclick = () => {
+    const blob = new Blob([exportGlitchConfig()], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'glitch-config.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const hideExportBtn = document.createElement('button');
+  hideExportBtn.type = 'button';
+  hideExportBtn.className = 'dt-btn';
+  hideExportBtn.textContent = 'HIDE';
+  hideExportBtn.onclick = () => { exportBox.style.display = 'none'; };
+
+  exportActions.append(copyExportBtn, dlBtn, hideExportBtn);
+  exportBox.append(exportArea, exportActions);
+  panel.appendChild(exportBox);
+
+  exportBtn.onclick = () => {
+    const show = exportBox.style.display !== 'flex';
+    exportBox.style.display = show ? 'flex' : 'none';
+    if (show) copyText();
+  };
+  syncBindings.push(() => {
+    if (exportBox.style.display === 'flex') exportArea.value = exportGlitchConfig();
+  });
 
   const body = document.createElement('div');
   body.id = 'devtools-body';

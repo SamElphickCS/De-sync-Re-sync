@@ -196,6 +196,10 @@ export function loadGlitchConfig() {
   }
 }
 
+export function exportGlitchConfig() {
+  return JSON.stringify(glitchConfig, null, 2);
+}
+
 export function resetGlitchConfig() {
   mergeInto(glitchConfig, DEFAULT_GLITCH_CONFIG);
   syncTextGlitchCSS();
