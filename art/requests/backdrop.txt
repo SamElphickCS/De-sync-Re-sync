@@ -1,0 +1,8 @@
+STATUS: PENDING
+ASSET: art/assets/backdrop.js
+BOUNDS: [240, 80, 240]
+PIVOT: center
+ROLE: prop
+DESCRIPTION: The distant world around every level, giving depth and an "inside the machine" feel: a horizon grid, faint data streams or towers, slow drifting particles. Always far away and dim behind the level.
+REQUESTED_BY: coding agent (Claude for OliverM1234)
+NOTES: Persistent across levels, centred on the world origin, never moves (levels sit within about +/-50 m). Scene fog ends at 80 m, so set fog: false on its materials or it will be invisible. Render behind everything (BackSide / depthWrite false / renderOrder -1) and never cast or receive shadows. May react to desyncState.desync / glitch (flicker, colour shift towards magenta). Keep it subtle: gameplay objects must stay the brightest things on screen.

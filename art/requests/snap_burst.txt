@@ -1,0 +1,8 @@
+STATUS: PENDING
+ASSET: art/assets/snap_burst.js
+BOUNDS: [2, 2.4, 2]
+PIVOT: bottom_center
+ROLE: prop
+DESCRIPTION: A short glitchy burst where the player re-appears after snapping back to their echo: cyan shards, rings or pixels imploding into the player's position, lasting 0.6 s.
+REQUESTED_BY: coding agent (Claude for OliverM1234)
+NOTES: Game spawns it at the snap destination and writes group.userData.state.age (seconds since spawn, 0 -> 0.6) every frame, then removes it. Additive, depthWrite false. desyncState.desync could make it more violent at high desync.

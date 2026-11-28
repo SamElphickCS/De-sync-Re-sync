@@ -1,0 +1,8 @@
+STATUS: PENDING
+ASSET: art/assets/beacon.js
+BOUNDS: [0.3, 10, 0.3]
+PIVOT: bottom_center
+ROLE: prop
+DESCRIPTION: A tall thin light column rising from every button and echo pad, so players can spot them from across a room: a soft additive beam with drifting particles or scan rings travelling up it.
+REQUESTED_BY: coding agent (Claude for OliverM1234)
+NOTES: options.color is 'amber' (player buttons) or 'cyan' (echo pads). Use additive/transparent materials with depthWrite false. The game hides it (group.visible = false) when the camera is within 3 m, so it never fills the screen. No game-driven state.

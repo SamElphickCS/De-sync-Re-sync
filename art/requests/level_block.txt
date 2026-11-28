@@ -1,0 +1,8 @@
+STATUS: PENDING
+ASSET: art/assets/level_block.js
+BOUNDS: [2, 2, 2]
+PIVOT: bottom_center
+ROLE: platform
+DESCRIPTION: The building block for every wall, floor, ledge and stair in every level: a solid cyber-architecture slab (dark panels, subtle circuitry, glowing seams). Its top face is walkable and needs a grid-like surface pattern so players can judge distance and speed.
+REQUESTED_BY: coding agent (Claude for OliverM1234)
+NOTES: Size always comes from options.width/height/depth and varies hugely (0.5 m steps up to 12 x 1 x 44 m floors and 0.5 m-thick walls). Scale patterns in WORLD units (e.g. 2 m grid tiles via texture repeat = size / 2), never stretch them. About 10-15 blocks per level, so keep it cheap: cache shared textures at module level (the game may dispose them on level unload; three.js re-uploads automatically). No game-driven state. Camera often sits close to walls, so avoid very bright faces.

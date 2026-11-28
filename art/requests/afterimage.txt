@@ -1,0 +1,8 @@
+STATUS: PENDING
+ASSET: art/assets/afterimage.js
+BOUNDS: [0.6, 1.8, 0.6]
+PIVOT: bottom_center
+ROLE: prop
+DESCRIPTION: A brief magenta smear/ghost of the player's silhouette. Eight are spawned along the path a snap just undid, then they fade out over under a second: think motion-smear or corrupted video frame.
+REQUESTED_BY: coding agent (Claude for OliverM1234)
+NOTES: Game writes group.userData.state.life (1 -> 0) every frame and removes the asset at 0: fade/dissolve with it. Up to ~16 exist at once, so keep it very cheap (a few hundred triangles). Additive, depthWrite false. The game jitters the group's position itself.
