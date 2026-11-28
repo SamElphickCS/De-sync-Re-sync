@@ -6,7 +6,7 @@ import { camera, ghostBody } from '../scene.js';
 import { echoArt } from '../characters.js';
 import { overrideEchoAnim } from '../anim.js';
 
-const EMOTES = ['👋', 'zzz', 'lol', 'you good?', '( •_•)>⌐■-■', '*yawn*', '💅', 'any day now', '🕺', 'tick tock'];
+const EMOTES = ['👋', 'zzz', 'lol', 'you good?', '*yawn*', 'any day now', 'tick tock'];
 const IDLE_BEFORE = 2.5;
 
 const style = document.createElement('style');
