@@ -474,9 +474,9 @@ function transitionToBossArena() {
   ];
   foldDirs.forEach(([ex, ez], idx) => {
     spawnFoldingCube({
-      px: ex * 5.0, pz: ez * 5.0, tx: ex * 8.6, tz: ez * 8.6,
+      px: ex * (innerR - 0.5), pz: ez * (innerR - 0.5), tx: ex * (ringInnerR + 1.1), tz: ez * (ringInnerR + 1.1),
       yTop: ringY, width: cubeSize, height: 1.8, depth: cubeSize,
-      stepDist: 3.6, delay: 0.1 + idx * 0.06, dur: 0.5, parent: arenaGroup,
+      stepDist: ringInnerR + 1.6 - innerR, delay: 0.1 + idx * 0.06, dur: 0.5, parent: arenaGroup,
     });
   });
 
@@ -488,7 +488,8 @@ function transitionToBossArena() {
   S.solids.push(ringSolid);
 
   // 4 jump pads on the lower central octagon
-  const padCoords = [[0, 0, -4.2], [4.2, 0, 0], [0, 0, 4.2], [-4.2, 0, 0]];
+  const padR = innerR - 2.0;
+  const padCoords = [[0, 0, -padR], [padR, 0, 0], [0, 0, padR], [-padR, 0, 0]];
   for (const [x, y, z] of padCoords) {
     const art = addArt(createJumpPad(), arenaGroup);
     art.position.set(x, y, z);
@@ -496,11 +497,12 @@ function transitionToBossArena() {
   }
 
   // 4 pairs of simultaneous temporal buttons on the 4 cardinal sides of the upper octagon ring
+  const midR = (ringInnerR + ringOuterR) / 2, tang = midR * 0.39;
   const pairDefs = [
-    { name: 'NORTH', pts: [[-4.0, 0, -9.8], [4.0, 0, -9.8]] },
-    { name: 'EAST', pts: [[9.8, 0, -4.0], [9.8, 0, 4.0]] },
-    { name: 'SOUTH', pts: [[4.0, 0, 9.8], [-4.0, 0, 9.8]] },
-    { name: 'WEST', pts: [[-9.8, 0, 4.0], [-9.8, 0, -4.0]] },
+    { name: 'NORTH', pts: [[-tang, 0, -midR], [tang, 0, -midR]] },
+    { name: 'EAST', pts: [[midR, 0, -tang], [midR, 0, tang]] },
+    { name: 'SOUTH', pts: [[tang, 0, midR], [-tang, 0, midR]] },
+    { name: 'WEST', pts: [[-midR, 0, tang], [-midR, 0, -tang]] },
   ];
   for (const pd of pairDefs) {
     const pair = { name: pd.name, locked: false, buttons: [] };
@@ -637,7 +639,8 @@ function startNextAttack() {
     for (const off of [-0.45, 0.45]) {
       if (bots.length >= 2) break;
       const a = baseAngle + off;
-      spawnBot(Math.cos(a) * 9.8, ringY, Math.sin(a) * 9.8, 1, cfg.ringInnerR + 0.4, cfg.ringOuterR - 0.5);
+      const midR = (cfg.ringInnerR + cfg.ringOuterR) / 2;
+      spawnBot(Math.cos(a) * midR, ringY, Math.sin(a) * midR, 1, cfg.ringInnerR + 0.4, cfg.ringOuterR - 0.5);
     }
   }
   activeAttack = { kind: 'summon', t: 0 };
@@ -940,10 +943,12 @@ on('step', () => {
         const a = (side / 8) * Math.PI * 2;
         const ex = Math.cos(a), ez = Math.sin(a);
         const tx = -ez, tz = ex;
-        for (const tOff of [-1.1, 1.1]) {
+        const sideLen = 2 * cfg.innerR * Math.tan(Math.PI / 8), n = Math.max(2, Math.floor(sideLen / 2.2));
+        for (let k = 0; k < n; k++) {
+          const tOff = (k - (n - 1) / 2) * 2.2;
           spawnFoldingCube({
-            px: ex * 4.5 + tx * tOff, pz: ez * 4.5 + tz * tOff,
-            tx: ex * 6.5 + tx * tOff, tz: ez * 6.5 + tz * tOff,
+            px: ex * (cfg.innerR - 1) + tx * tOff, pz: ez * (cfg.innerR - 1) + tz * tOff,
+            tx: ex * (cfg.innerR + 1) + tx * tOff, tz: ez * (cfg.innerR + 1) + tz * tOff,
             yTop: 0, width: 2.0, height: 1.8, depth: 2.0,
             stepDist: 2.0, delay: side * 0.04, dur: 0.45,
           });

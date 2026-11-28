@@ -15,9 +15,9 @@ export default {
     kind: 'cyber_cube_arena',
     cubeSize: 2.0,
     cubeHeight: 2.0,
-    innerR: 5.5,
-    ringInnerR: 7.5,
-    ringOuterR: 12.5,
+    innerR: 8.5,          // lower deck (was 5.5)
+    ringInnerR: 10.5,     // keep the moat 2 m wide so the finale bridge spans it
+    ringOuterR: 18,       // upper ring (was 12.5)
     ringY: 5.5,
   },
 };
