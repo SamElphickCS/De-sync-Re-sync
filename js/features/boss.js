@@ -50,6 +50,8 @@ let swordArt = null;
 let swingTimer = 0;
 let swingCooldown = 0;
 let swingHitApplied = false;
+// sword animation state for art/requests/cyber_sword.txt (pickup/equip/idle/swing/hit/finisher)
+let swordAnim = 'idle', swordAnimTime = 0, swordEquipT = 99, swordHitT = 0, swordFinT = 0;
 
 // Enemies & boss
 let bossArt = null;
@@ -132,6 +134,7 @@ function cleanup() {
   swingTimer = 0;
   swingCooldown = 0;
   swingHitApplied = false;
+  swordAnim = 'idle'; swordAnimTime = 0; swordEquipT = 99; swordHitT = 0; swordFinT = 0;
   bossAnim = 'idle';
   bossAnimTime = 0;
   bossCharge = 0;
@@ -362,6 +365,7 @@ function resolveSwordStrike() {
     const dist = Math.hypot(pos.x, pos.z);
     if (dist < 4.8 && pos.y < 1.5) {
       stage = 'victory';
+      swordFinT = 0.6;
       setBossAnim('defeated');
       if (bossArt) bossArt.userData.state.hpRatio = 0;
       spliceSolid(bossSolid); bossSolid = null;
@@ -389,6 +393,7 @@ function resolveSwordStrike() {
     const dot = dist > 0.1 ? (dx * fx + dz * fz) / dist : 1;
     if (dot < -0.15) continue;
     b.hp--;
+    swordHitT = 0.2;
     b.hitTimer = 0.24;
     b.attackTimer = 0;
     const kb = dist > 0.05 ? 6.5 / dist : 0;
@@ -859,7 +864,8 @@ on('step', () => {
       removeArt(swordBeacon); swordBeacon = null;
       swordArt = addArt(createCyberSword(), player);
       swordArt.position.set(0.42, 0.92, 0.25);
-      swordArt.userData.state = { mode: 'held', swing: 0 };
+      swordArt.userData.state = { mode: 'held', swing: 0, anim: 'equip', animTime: 0 };
+      swordEquipT = 0;
       transitionTo5x5();
     }
     return;
@@ -977,6 +983,16 @@ export function tick(dt, t) {
     swordArt.rotation.y = sw * 0.6;
     swordArt.userData.state.mode = 'held';
     swordArt.userData.state.swing = sw;
+    swordEquipT += dt; swordHitT = Math.max(0, swordHitT - dt); swordFinT = Math.max(0, swordFinT - dt);
+    const want = swordFinT > 0 ? 'finisher' : swordHitT > 0 ? 'hit' : swingTimer > 0 ? 'swing' : swordEquipT < 0.5 ? 'equip' : 'idle';
+    if (want !== swordAnim) { swordAnim = want; swordAnimTime = 0; } else swordAnimTime += dt;
+    swordArt.userData.state.anim = swordAnim;
+    swordArt.userData.state.animTime = swordAnimTime;
+  }
+  if (swordPickup) {
+    const ps = swordPickup.userData.state;
+    ps.animTime = ps.anim === 'pickup' ? (ps.animTime || 0) + dt : 0;
+    ps.anim = 'pickup';
   }
   if (bossArt) {
     const aim = Math.atan2(S.pos.x, S.pos.z);
