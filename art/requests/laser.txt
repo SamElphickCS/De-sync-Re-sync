@@ -1,4 +1,4 @@
-STATUS: PENDING
+STATUS: DONE
 ASSET: art/assets/laser.js
 BOUNDS: [12, 4, 0.2]
 PIVOT: center

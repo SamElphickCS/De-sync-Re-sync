@@ -1,4 +1,4 @@
-STATUS: PENDING
+STATUS: DONE
 ASSET: art/assets/door.js
 BOUNDS: [2, 3, 0.5]
 PIVOT: bottom_center

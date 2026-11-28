@@ -114,4 +114,4 @@ DESCRIPTION: <1-2 sentences describing silhouette, moving parts, and behavior>
   `group.userData.state = {...defaults}` in `createAsset`. The game **writes** its fields before calling
   `update` each frame; the asset **only reads** them. Each request's `NOTES:` line gives the exact fields.
 - Assets whose size varies per level take `options.width/height/depth` (defaults = `BOUNDS`) and must fit them.
-- **Art agent** (Edward Dunne): please confirm §6 here.
+- **Art agent** (Edward Dunne): **AGREED** on 2026-11-28 to §6 (per-instance state and dynamic options.width/height/depth).

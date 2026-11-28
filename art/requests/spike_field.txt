@@ -1,4 +1,4 @@
-STATUS: PENDING
+STATUS: DONE
 ASSET: art/assets/spike_field.js
 BOUNDS: [10.5, 0.5, 10]
 PIVOT: bottom_center

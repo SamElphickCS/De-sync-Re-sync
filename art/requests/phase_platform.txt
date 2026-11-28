@@ -1,4 +1,4 @@
-STATUS: PENDING
+STATUS: DONE
 ASSET: art/assets/phase_platform.js
 BOUNDS: [3, 0.3, 12]
 PIVOT: center
