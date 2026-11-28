@@ -1,0 +1,22 @@
+// Level list. To add a level: copy an existing file in this folder, edit it, and add it below.
+//
+// Level format (box = [x0, x1, y0, y1, z0, z1], y is up, floors have their top at y1):
+//   name, hint (HTML), delay (seconds the echo trails you), spawn [x,y,z], face [dx,dz]
+//   boxes:       static geometry
+//   doors:       { box, open }              open = seconds it stays open after its button releases
+//   buttons:     { pos: [x, floorY, z], doors: [door indices] }   pressed by YOU (yellow)
+//   echoButtons: { pos, doors }                                    pressed only by your ECHO (cyan)
+//   lasers:      { box, period, onTime, phase }   kill you, corrupt your echo. period must NOT divide delay
+//   spikes:      [box]                            kill you
+//   phase:       { box, floorY }                  solid only while your echo is in its shadow
+//   exit:        [x, y, z]
+import l01 from './01-echo.js';
+import l02 from './02-fall-forward.js';
+import l03 from './03-upstairs.js';
+import l04 from './04-leap-of-faith.js';
+import l05 from './05-alibi.js';
+import l06 from './06-crossfire.js';
+import l07 from './07-shadow-bridge.js';
+import l08 from './08-slingshot.js';
+
+export const LEVELS = [l01, l02, l03, l04, l05, l06, l07, l08];

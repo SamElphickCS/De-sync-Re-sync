@@ -1,0 +1,131 @@
+// Fixed-step simulation: movement, collision, buttons, doors, hazards, exit.
+import { S } from './state.js';
+import { approach } from './util.js';
+import { WALK, SPRINT, JUMP_V, GRAVITY, HALF_W, HEIGHT, DESYNC_DECAY, CORRUPT_LINGER } from './config.js';
+import { doSnap, sample, snapshot, echoCorrupt } from './echo.js';
+import { win, fail } from './game.js';
+import { sfxJump, sfxButton, sfxEchoButton, sfxCorrupt, sfxDoorOpen, sfxDoorClose } from './audio.js';
+import { emit } from './events.js';
+
+export function overlapsAt(px, py, pz, s) {
+  return px - HALF_W < s.max.x && px + HALF_W > s.min.x &&
+         py < s.max.y && py + HEIGHT > s.min.y &&
+         pz - HALF_W < s.max.z && pz + HALF_W > s.min.z;
+}
+const overlaps = s => overlapsAt(S.pos.x, S.pos.y, S.pos.z, s);
+const isSolid = s => !(s.door && s.door.open) && !(s.phase && !s.phase.solid);
+
+function moveAxis(k, d) {
+  if (d === 0) return;
+  const { pos, vel } = S;
+  pos[k] += d;
+  for (const s of S.solids) {
+    if (!isSolid(s) || !overlaps(s)) continue;
+    if (k === 'y') {
+      if (d < 0) { pos.y = s.max.y; S.grounded = true; } else pos.y = s.min.y - HEIGHT;
+      vel.y = 0;
+    } else {
+      pos[k] = d > 0 ? s.min[k] - HALF_W - 1e-4 : s.max[k] + HALF_W + 1e-4;
+      vel[k] = 0;
+    }
+  }
+}
+
+// push out of anything we ended up inside (doors closing, phase platforms appearing)
+function depenetrate() {
+  const { pos } = S;
+  for (const s of S.solids) {
+    if (!isSolid(s) || !overlaps(s)) continue;
+    const opts = [
+      [s.max.x - (pos.x - HALF_W), 'x', 1], [(pos.x + HALF_W) - s.min.x, 'x', -1],
+      [s.max.y - pos.y, 'y', 1], [(pos.y + HEIGHT) - s.min.y, 'y', -1],
+      [s.max.z - (pos.z - HALF_W), 'z', 1], [(pos.z + HALF_W) - s.min.z, 'z', -1],
+    ].sort((a, b) => a[0] - b[0]);
+    const [amt, k, sign] = opts[0];
+    pos[k] += sign * (amt + 1e-3);
+  }
+}
+
+const padHit = (b, x, y, z) => Math.abs(x - b.x) < 0.9 && Math.abs(z - b.z) < 0.9 && y > b.y - 0.2 && y < b.y + 0.6;
+let idleTime = 0;
+
+export function physStep(dt) {
+  if (S.wantSnap) { S.wantSnap = false; doSnap(); if (S.state !== 'play') return; }
+  const { pos, vel, keys, L } = S;
+
+  const fx = -Math.sin(S.yaw), fz = -Math.cos(S.yaw), rx = Math.cos(S.yaw), rz = -Math.sin(S.yaw);
+  let ix = 0, iz = 0;
+  if (keys.has('KeyW')) { ix += fx; iz += fz; }
+  if (keys.has('KeyS')) { ix -= fx; iz -= fz; }
+  if (keys.has('KeyD')) { ix += rx; iz += rz; }
+  if (keys.has('KeyA')) { ix -= rx; iz -= rz; }
+  const len = Math.hypot(ix, iz); if (len > 0) { ix /= len; iz /= len; }
+  const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? SPRINT : WALK;
+  const a = (S.grounded ? 90 : 30) * dt;
+  vel.x = approach(vel.x, ix * speed, a);
+  vel.z = approach(vel.z, iz * speed, a);
+
+  S.coyote = S.grounded ? 0.1 : S.coyote - dt;
+  S.jumpBuffer -= dt;
+  if (S.jumpBuffer > 0 && S.coyote > 0) { vel.y = JUMP_V; S.jumpBuffer = 0; S.coyote = 0; sfxJump(); }
+  vel.y = Math.max(vel.y - GRAVITY * dt, -30);
+
+  depenetrate();
+  S.grounded = false;
+  moveAxis('x', vel.x * dt);
+  moveAxis('z', vel.z * dt);
+  moveAxis('y', vel.y * dt);
+
+  S.simTime += dt;
+  S.history.push(snapshot());
+  const cutoff = S.simTime - L.delay;
+  while (S.history.length > 2 && S.history[1].t <= cutoff) S.history.shift();
+  const echo = S.echo = sample(cutoff);
+  S.desync = Math.max(0, S.desync - DESYNC_DECAY * dt);
+
+  // standing still (for echo taunts etc.)
+  const moving = Math.hypot(vel.x, vel.z) > 0.3 || !S.grounded;
+  idleTime = moving ? 0 : idleTime + dt;
+  if (!moving && Math.floor(idleTime / dt) % 60 === 0 && idleTime > 0) emit('idle', { seconds: idleTime });
+
+  // phase platforms: solid while the echo stands in their shadow
+  for (const p of S.phases)
+    p.solid = echo.x + HALF_W > p.x0 && echo.x - HALF_W < p.x1 && echo.z + HALF_W > p.z0 && echo.z - HALF_W < p.z1;
+
+  for (const b of S.buttons) {
+    const inside = padHit(b, pos.x, pos.y, pos.z);
+    if (inside) {
+      if (!b.down) { sfxButton(); emit('button', { echo: false }); }
+      for (const d of b.doors) d.openUntil = S.simTime + d.openTime;
+    }
+    b.down = inside;
+  }
+  for (const b of S.echoButtons) {
+    const inside = padHit(b, echo.x, echo.y, echo.z);
+    if (inside) {
+      if (!b.down) { sfxEchoButton(); emit('button', { echo: true }); }
+      for (const d of b.doors) d.openUntil = S.simTime + d.openTime;
+    }
+    b.down = inside;
+  }
+  for (const d of S.doors) {
+    const open = S.simTime < d.openUntil;
+    if (open !== d.open) { d.open = open; if (open) { sfxDoorOpen(); emit('doorOpen'); } else { sfxDoorClose(); emit('doorClose'); } }
+  }
+
+  for (const l of S.lasers) {
+    const ph = ((S.simTime + l.phase) % l.period + l.period) % l.period;
+    l.active = ph < l.onTime;
+    l.warn = !l.active && l.period - ph < 0.3;
+    if (!l.active) continue;
+    if (overlaps(l)) { fail('LASERED'); return; }
+    if (overlapsAt(echo.x, echo.y, echo.z, l)) {
+      if (!echoCorrupt()) { sfxCorrupt(); emit('corrupt'); }
+      S.corruptUntil = S.simTime + CORRUPT_LINGER;
+    }
+  }
+  for (const s of S.spikes) if (overlaps(s)) { fail('SPIKED'); return; }
+
+  if (Math.hypot(pos.x - S.exitPos.x, pos.z - S.exitPos.z) < 1.2 && Math.abs(pos.y - S.exitPos.y) < 2) win();
+  else if (pos.y < -14) fail('DESYNCED');
+}

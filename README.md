@@ -5,13 +5,15 @@ The world doesn't rewind. **You** do.
 
 ## Play
 
-No build step. Open a file in a browser:
+No build step. The game uses ES modules, so it must be **served** (not opened as `file://`):
 
-- `index-3d.html`: **main version** (Three.js, third person, 8 levels). Needs WebGL and an internet
-  connection for the Three.js CDN.
-- `index.html`: 2D canvas prototype (4 levels, ASCII-map levels, no dependencies).
+```bash
+python3 -m http.server 8765
+```
 
-Or serve the folder: `python3 -m http.server 8765` → http://localhost:8765/index-3d.html
+- http://localhost:8765/index-3d.html: **main version** (Three.js, third person). Needs WebGL and internet
+  for the Three.js CDN.
+- http://localhost:8765/index.html: 2D canvas prototype (frozen).
 
 ### 3D controls
 
@@ -23,39 +25,50 @@ Or serve the folder: `python3 -m http.server 8765` → http://localhost:8765/ind
 | Mouse | look (click to lock the pointer, or drag) |
 | Q / click | snap to your echo (keeps your momentum) |
 | R | restart level |
-| 1-8 | jump to level |
+| 1-9 | jump to level |
 
-## Mechanics (3D)
+## Code layout (3D): where to work
+
+Each area is its own file so several people/agents can work in parallel without conflicts.
+
+| Path | What's in it |
+| --- | --- |
+| `index-3d.html` | HTML shell: HUD + overlay markup, import map |
+| `css/style3d.css` | all styling |
+| `js/main.js` | entry point + main loop |
+| `js/config.js` | tuning constants (speeds, jump, snap cost, ...) |
+| `js/state.js` | the single shared mutable state object `S` |
+| `js/events.js` | event bus: `on('fail', fn)`, `emit(...)`; the list of events is in the file |
+| `js/levels/NN-name.js` | **one file per level**; `js/levels/index.js` lists them + documents the format |
+| `js/level.js` | builds meshes/colliders from a level definition |
+| `js/physics.js` | fixed-step movement, collision, buttons, doors, lasers, spikes, exit |
+| `js/echo.js` | position history, `sample()`, `doSnap()` |
+| `js/game.js` | `loadLevel`, `win`, `fail` |
+| `js/visuals.js` | per-frame mesh/camera updates (`cameraOverride` lets features take the camera) |
+| `js/scene.js` | renderer, scene, lights, post-processing, player/echo meshes |
+| `js/glitchShader.js` | the screen glitch shader |
+| `js/hud.js` | DOM HUD, banners, overlay |
+| `js/audio.js` | synthesised sound effects |
+| `js/input.js` | keyboard/mouse |
+| `js/debug.js` | `__oos` console hook for scripted playtests |
+| `js/features/` | optional features (narrator, taunts, replays, ...), one file each; they hook in via events |
+| `art/` | art assets |
+
+## Mechanics
 
 - **Echo / snap**: the echo replays your position `delay` seconds ago. Snapping teleports you there and keeps
   your current velocity. After a snap, the echo re-anchors, so you can't chain snaps further back.
 - **Desync meter**: each snap adds 30%, and it drains 8%/s. Going over 100% = OVERLOAD (restart).
 - **Yellow buttons**: pressed by you. **Cyan pads**: pressed only by your echo.
-- **Lasers**: cycle on/off. They kill you and *corrupt* your echo; snapping into a corrupted echo is fatal.
+- **Lasers**: cycle on/off. They kill you and *corrupt* your echo (it turns red); snapping into a corrupted
+  echo is fatal.
 - **Spikes**: kill you.
 - **Phase platforms**: only solid while your echo is in their shadow (directly above/below them).
 
-## Adding a 3D level
+## Adding a level
 
-Levels live in the `LEVELS` array near the top of `index-3d.html`. Boxes are
-`[x0, x1, y0, y1, z0, z1]` with y up. Floors have their top at `y1`.
-
-```js
-{
-  name: '09 // MY LEVEL', delay: 3, hint: 'shown top-left',
-  spawn: [x, y, z], face: [dx, dz],
-  boxes:   [[...], ...],                                   // static geometry
-  doors:   [{ box, open: 1.5 }],                           // open = seconds after release
-  buttons: [{ pos: [x, floorY, z], doors: [0] }],          // you
-  echoButtons: [{ pos, doors: [0] }],                      // your echo
-  lasers:  [{ box, period: 2.5, onTime: 1.2, phase: 0 }],  // period must NOT divide delay
-  spikes:  [box],
-  phase:   [{ box, floorY }],
-  exit: [x, y, z],
-}
-```
-
-Test a level from the browser console without playing it:
+Copy a file in `js/levels/`, edit it, and add it to `js/levels/index.js` (the format is documented there).
+Test it from the browser console without playing it:
 
 ```js
 __oos.load(0);                                   // level index
