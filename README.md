@@ -26,6 +26,16 @@ python3 -m http.server 8765
 | Q / click | snap to your echo (keeps your momentum) |
 | R | restart level |
 | 1-9 | jump to level |
+| N | narrator (SYNCY™) on/off |
+| P | death replays on/off (off by default) |
+
+### Features (`js/features/`)
+
+- `narrator.js`: SYNCY™, a cheerful corporate narrator using browser text-to-speech. Its subtitles drift
+  out of sync with the voice as your desync rises.
+- `taunts.js`: stand still and your echo steps out of you, dances, and shows emotes.
+- `replays.js`: death replays from an orbiting camera (P toggles, any key skips).
+- `crash.js`: level 9's fake SYNC FAULT crash. Press Q to snap back to before it happened.
 
 ## Code layout (3D): where to work
 
