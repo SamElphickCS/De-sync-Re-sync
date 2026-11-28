@@ -1,5 +1,8 @@
 // P2 Console CLI host feature: listens on BroadcastChannel('oos-p2-cli') for cli.html,
 // executes commands against js/desync.js, and broadcasts desync state back.
+if (typeof history !== 'undefined' && typeof location !== 'undefined' && location.search) {
+  history.replaceState(null, '', location.pathname);
+}
 import { on } from '../events.js';
 import { DESYNC_COLORS, getDesyncState, setDesync, triggerSnap, resetDesync } from '../desync.js';
 import { createBus, isRelayMode } from '../cli/bus.js';

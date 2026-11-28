@@ -1,3 +1,7 @@
+if (typeof history !== 'undefined' && typeof location !== 'undefined' && location.search) {
+  history.replaceState(null, '', location.pathname);
+}
+
 import { createBus } from './bus.js';
 import { createRunner } from './runner.js';
 import { createTerminal } from './terminal.js';

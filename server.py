@@ -573,6 +573,7 @@ class RelayHandler(BaseHTTPRequestHandler):
 
         keys = qs["key"]
         matched_token: str | None = None
+        matched_role = "p1"
         if len(keys) == 1:
             candidate = keys[0]
             match_p1 = hmac.compare_digest(candidate, self.server.p1_token)
@@ -580,31 +581,32 @@ class RelayHandler(BaseHTTPRequestHandler):
             if raw_path == "/index-3d.html":
                 if match_p1:
                     matched_token = self.server.p1_token
+                    matched_role = "p1"
             elif raw_path == "/cli.html":
                 if match_p1:
                     matched_token = self.server.p1_token
+                    matched_role = "p1"
                 elif match_p2:
                     matched_token = self.server.p2_token
+                    matched_role = "p2"
 
         if matched_token is not None:
             if is_local:
                 self.server.auth_limiter.clear(src)
             is_https = self.headers.get("X-Forwarded-Proto", "").strip().lower() == "https"
             secure_attr = "; Secure" if is_https else ""
-            self.send_response(302)
-            self._send_security_headers()
-            self.send_header(
-                "Set-Cookie",
-                f"oos_session={matched_token}; HttpOnly; SameSite=Strict; Path=/{secure_attr}",
+            # Serve 200 directly (not 302) so cross-site link clicks commit origin & SameSite=Strict cookies immediately.
+            self._handle_static(
+                raw_path,
+                matched_role,
+                extra_headers=[
+                    (
+                        "Set-Cookie",
+                        f"oos_session={matched_token}; HttpOnly; SameSite=Strict; Path=/{secure_attr}",
+                    ),
+                    ("Set-Cookie", f"oos_relay=1; SameSite=Strict; Path=/{secure_attr}"),
+                ],
             )
-            self.send_header(
-                "Set-Cookie",
-                f"oos_relay=1; SameSite=Strict; Path=/{secure_attr}",
-            )
-            self.send_header("Location", raw_path)
-            self.send_header("Content-Type", "text/plain; charset=utf-8")
-            self.send_header("Content-Length", "0")
-            self.end_headers()
             return True
 
         retry = self.server.auth_limiter.hit(src)
@@ -617,6 +619,13 @@ class RelayHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         raw_path, _, raw_query = self.path.partition("?")
         raw_path = raw_path.split("#", 1)[0]
+
+        if raw_path == "/favicon.ico":
+            self.send_response(204)
+            self._send_security_headers()
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
 
         if self._handle_entry_key(raw_path, raw_query):
             return
@@ -679,7 +688,12 @@ class RelayHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _handle_static(self, raw_path: str, role: str) -> None:
+    def _handle_static(
+        self,
+        raw_path: str,
+        role: str,
+        extra_headers: list[tuple[str, str]] | None = None,
+    ) -> None:
         if role == "p2" and not is_p2_allowed_path(raw_path):
             self._send_text(403, "Forbidden")
             return
@@ -704,6 +718,9 @@ class RelayHandler(BaseHTTPRequestHandler):
         self._send_security_headers(csp)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
+        if extra_headers:
+            for k, v in extra_headers:
+                self.send_header(k, v)
         self.end_headers()
         self.wfile.write(data)
 

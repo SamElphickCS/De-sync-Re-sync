@@ -126,15 +126,16 @@ class ServerSecurityTests(unittest.TestCase):
         self.assertIsNone(resp.getheader("Set-Cookie"))
         conn.close()
 
-        # Valid key on HTTP (no Secure flag)
+        # Valid key on HTTP (no Secure flag): serves 200 HTML directly with Referrer-Policy + SameSite=Strict cookies
         for entry in ("/index-3d.html", "/cli.html"):
             conn = self._conn()
             conn.request("GET", f"{entry}?key={TOKEN}")
             resp = conn.getresponse()
-            resp.read()
-            self.assertEqual(resp.status, 302)
-            self.assertEqual(resp.getheader("Location"), entry)
-            self._assert_security_headers(resp)
+            body = resp.read()
+            self.assertEqual(resp.status, 200)
+            self.assertIsNone(resp.getheader("Location"))
+            self._assert_security_headers(resp, allow_inline_3d=(entry == "/index-3d.html"))
+            self.assertGreater(len(body), 0)
             cookies = resp.headers.get_all("Set-Cookie") or []
             self.assertEqual(len(cookies), 2)
             self.assertTrue(any(f"oos_session={TOKEN}; HttpOnly; SameSite=Strict; Path=/" == c for c in cookies))
@@ -146,11 +147,24 @@ class ServerSecurityTests(unittest.TestCase):
         conn.request("GET", f"/cli.html?key={TOKEN}", headers={"X-Forwarded-Proto": "https"})
         resp = conn.getresponse()
         resp.read()
-        self.assertEqual(resp.status, 302)
+        self.assertEqual(resp.status, 200)
+        self.assertIsNone(resp.getheader("Location"))
+        self._assert_security_headers(resp, allow_inline_3d=False)
         cookies = resp.headers.get_all("Set-Cookie") or []
         self.assertTrue(any(c.endswith("; Secure") and "HttpOnly" in c for c in cookies))
         self.assertTrue(all("; Secure" in c for c in cookies))
         conn.close()
+
+        # /favicon.ico returns 204 with security headers and does not burn auth_limiter
+        for _ in range(srv.AUTH_RATE_LIMIT + 5):
+            conn = self._conn()
+            conn.request("GET", "/favicon.ico", headers={"CF-Connecting-IP": "198.51.100.77"})
+            resp = conn.getresponse()
+            resp.read()
+            self.assertEqual(resp.status, 204)
+            self._assert_security_headers(resp, allow_inline_3d=False)
+            conn.close()
+        self.assertEqual(self.httpd.auth_limiter.retry_after("198.51.100.77"), 0)
 
     def test_authenticated_static_allowlist_and_hardening(self) -> None:
         # Allowed files (including merged origin/main 3D art/anim modules)
@@ -494,7 +508,7 @@ class ServerSecurityTests(unittest.TestCase):
         c.request("GET", f"/index-3d.html?key={TOKEN}")
         r = c.getresponse()
         r.read()
-        self.assertEqual(r.status, 302)
+        self.assertEqual(r.status, 200)
         fresh_cookie = [ck.split(";", 1)[0] for ck in (r.headers.get_all("Set-Cookie") or [])]
         c.close()
 
@@ -510,7 +524,7 @@ class ServerSecurityTests(unittest.TestCase):
         c.request("GET", f"/cli.html?key={P2_TOKEN}", headers={"CF-Connecting-IP": "203.0.113.20"})
         r = c.getresponse()
         r.read()
-        self.assertEqual(r.status, 302)
+        self.assertEqual(r.status, 200)
         c.close()
 
         # Msg rate limit (40 per 1s -> 41st is 429)
@@ -564,12 +578,12 @@ class ServerSecurityTests(unittest.TestCase):
         self.assertIsNone(r.getheader("Set-Cookie"))
         c.close()
 
-        # P2 token accepted on cli.html and sets P2 session cookie
+        # P2 token accepted on cli.html (200 direct) and sets P2 session cookie
         c = self._conn()
         c.request("GET", f"/cli.html?key={P2_TOKEN}")
         r = c.getresponse()
         r.read()
-        self.assertEqual(r.status, 302)
+        self.assertEqual(r.status, 200)
         cookies = r.headers.get_all("Set-Cookie") or []
         self.assertTrue(any(f"oos_session={P2_TOKEN}; HttpOnly; SameSite=Strict; Path=/" == ck for ck in cookies))
         c.close()
