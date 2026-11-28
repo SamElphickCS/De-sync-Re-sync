@@ -12,7 +12,7 @@ import { on } from '../events.js';
 import { STEP, HALF_W } from '../config.js';
 import { addArt, removeArt } from '../art.js';
 import { player } from '../scene.js';
-import { fail } from '../game.js';
+import { damage } from '../health.js';
 import { banner } from '../hud.js';
 import { isInvincible } from '../desync.js';
 import { sfxSnap, sfxButton, sfxJump, sfxCorrupt } from '../audio.js';
@@ -298,10 +298,7 @@ function tickBots(dt) {
         b.attackTimer += dt;
         b.art.userData.state.anim = 'attack';
         if (prev < 0.35 && b.attackTimer >= 0.35) {
-          if (sameDeck && dist < 1.75 && !isInvincible()) {
-            fail('TERMINATED');
-            return;
-          }
+          if (sameDeck && dist < 1.75 && damage(20, 'TERMINATED')) return;
         }
         if (b.attackTimer >= 0.65) {
           b.attackTimer = 0;
@@ -661,10 +658,7 @@ function tickAttacks(dt) {
       const inside = Math.abs(pos.x - activeAttack.cx) < activeAttack.r - 0.15 &&
         Math.abs(pos.z - activeAttack.cz) < activeAttack.r - 0.15 &&
         pos.y >= activeAttack.floorY - 0.5 && pos.y <= activeAttack.floorY + 5.0;
-      if (inside && !isInvincible()) {
-        fail('LASERED IN CAGE');
-        return;
-      }
+      if (inside && damage(35, 'LASERED IN CAGE')) return;
     } else {
       clearActiveAttack();
       setBossAnim('idle');
@@ -681,10 +675,7 @@ function tickAttacks(dt) {
     } else if (t < 3.25) {
       activeAttack.blastMat.opacity = 0.65;
       const inQuad = pos.x * activeAttack.sx >= -0.05 && pos.z * activeAttack.sz >= -0.05;
-      if (inQuad && !isInvincible()) {
-        fail('OBLITERATED');
-        return;
-      }
+      if (inQuad && damage(40, 'OBLITERATED')) return;
     } else {
       clearActiveAttack();
       setBossAnim('idle');
@@ -709,10 +700,7 @@ function tickAttacks(dt) {
         const perp = Math.abs(pos.x * bz - pos.z * bx);
         const yLowerHit = Math.abs((pos.y + 0.7) - 0.72) < 0.65;
         const yUpperHit = Math.abs((pos.y + 0.7) - (ringGroup.position.y + 0.72)) < 0.65;
-        if (perp < 0.42 && (yLowerHit || yUpperHit) && !isInvincible()) {
-          fail('LASERED');
-          return;
-        }
+        if (perp < 0.42 && (yLowerHit || yUpperHit) && damage(25, 'LASERED')) return;
       }
     } else {
       clearActiveAttack();
