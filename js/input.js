@@ -26,10 +26,13 @@ export function setupInput(canvas) {
     if (e.code === 'KeyM' && S.state === 'play') { openMenu(); return; }
     if (S.state !== 'play' && S.state !== 'won') return;
     if (e.code === 'KeyQ' || e.code === 'KeyE') S.wantSnap = true;
+    if (e.code === 'KeyF' && S.hasSword) emit('swordSwing');
     if (e.code === 'Space') S.jumpBuffer = 0.12;
     if (e.code === 'KeyR') loadLevel(S.levelIdx, undefined, !e.shiftKey && Boolean(S.checkpoint));
     const n = parseInt(e.key, 10);
     const levels = getLevels();
+    if (e.code === 'BracketRight') { loadLevel((S.levelIdx + 1) % levels.length); return; }
+    if (e.code === 'BracketLeft') { loadLevel((S.levelIdx - 1 + levels.length) % levels.length); return; }
     if (!S.keys.has('KeyL') && !S.keys.has('KeyT')) {
       if (S.levelPack === 'main') {
         let msg = '';
@@ -49,7 +52,10 @@ export function setupInput(canvas) {
   canvas.addEventListener('mousedown', e => {
     audio();
     if (S.state !== 'play') return;
-    if (locked()) S.wantSnap = true; else if (e.button === 0) lock();
+    if (locked()) {
+      if (S.hasSword && e.button === 0) emit('swordSwing');
+      else S.wantSnap = true;
+    } else if (e.button === 0) lock();
   });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('mousemove', e => {

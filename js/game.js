@@ -30,6 +30,8 @@ export function loadLevel(i, pack, useCheckpoint = false) {
   if (pack) setLevelPack(pack);
   if (!useCheckpoint) S.checkpoint = null;
   S.exitLocked = false;
+  S.hasSword = false;
+  S.bossStatus = '';
   const levels = getLevels();
   const idx = Math.max(0, Math.min(i, levels.length - 1));
   S.levelIdx = idx; const L = S.L = levels[idx];
