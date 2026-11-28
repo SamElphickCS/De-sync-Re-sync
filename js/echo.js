@@ -9,7 +9,7 @@ import { flashHud } from './hud.js';
 import { sfxSnap } from './audio.js';
 import { fail } from './game.js';
 import { emit } from './events.js';
-import { isSpatialActive, snapToGrid, syncEcho } from './desync.js';
+import { isSpatialActive, snapToGrid, syncEcho, getDesyncState } from './desync.js';
 
 export function snapshot() {
   const { pos, vel } = S;
@@ -39,7 +39,8 @@ export function doSnap(opts = {}) {
   const dx = target.x - pos.x, dy = target.y - pos.y, dz = target.z - pos.z;
   const dist = Math.hypot(dx, dy, dz);
   const corrupt = echoCorrupt();
-  const rubberband = S.ds.mode === 'rubberband' || Boolean(opts && opts.rubberband);
+  const spatialSlingshot = Boolean(opts && opts.slingshot) || S.ds.spatialStage > 0;
+  const rubberband = S.ds.mode === 'rubberband' || Boolean(opts && opts.rubberband) || spatialSlingshot;
   const direct = rubberband || S.ds.frozen || isSpatialActive() || S.ds.gridSize > 0;
 
   // afterimages along the path being undone (or straight line for spatial/frozen/rubberband)
@@ -59,7 +60,22 @@ export function doSnap(opts = {}) {
   S.afterimages.push({ art: burst, life: 0.6, max: 0.6, kind: 'burst' });
 
   if (rubberband) {
-    if (dist > 0.05) {
+    if (spatialSlingshot) {
+      const p = 18;
+      const safeDist = Math.max(dist, 0.1);
+      const horiz = Math.hypot(dx, dz);
+      const vx = horiz > 0.05 ? (dx / safeDist) * p : 0;
+      const vz = horiz > 0.05 ? (dz / safeDist) * p : 0;
+      const vy = Math.max((dy / safeDist) * p + 4.5, 12.2);
+      vel.set(vx, vy, vz);
+      S.grounded = false;
+      S.ds.spatialStage = 0;
+      S.ds.spatialOffset = [0, 0, 0];
+      S.ds.mode = 'temporal';
+      S.history = [{ ...snapshot(), vx: 0, vy: 0, vz: 0 }];
+      syncEcho();
+      emit('desyncChange', getDesyncState());
+    } else if (dist > 0.05) {
       const p = S.ds.rubberbandPower;
       vel.set((dx / dist) * p, Math.max((dy / dist) * p, p * 0.3), (dz / dist) * p);
       S.grounded = false;
@@ -70,10 +86,14 @@ export function doSnap(opts = {}) {
     // echo re-anchors here (you can't chain snaps further back); it stands still there, so zero its velocity
     // (otherwise a mid-jump snap would leave the echo's animation stuck in 'fall')
     S.history = [{ ...target, t: S.simTime, vx: 0, vy: 0, vz: 0 }];
+    if (S.ds.frozen) {
+      S.ds.frozen = false;
+      if (S.ds.mode === 'freeze') S.ds.mode = 'temporal';
+    }
     syncEcho();
   }
   S.lastSnap = S.simTime;
-  S.desync += SNAP_COST;
+  S.desync += S.levelPack === 'main' ? 0.18 : SNAP_COST;
 
   S.glitch = Math.min(1.2, 0.5 + dist / 10); S.shake = 0.25 + Math.min(0.4, dist / 40);
   flashHud(); sfxSnap();

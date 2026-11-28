@@ -21,13 +21,17 @@ const num = v => (typeof v !== 'boolean' && v !== '' && v != null && Number.isFi
 export const getDesyncColor = () => DESYNC_COLORS[S.ds.mode] ?? DESYNC_COLORS.temporal;
 export const effectiveDelay = () => Math.max(0, S.ds.delay != null ? S.ds.delay : (S.L ? S.L.delay : 0));
 export const isInvincible = () => S.simTime < S.ds.invincibleUntil;
-export const isSpatialActive = () => S.ds.mode === 'spatial' || S.ds.spatialOffset.some(v => v !== 0);
+export const isSpatialActive = () => S.ds.mode === 'spatial' || S.ds.spatialStage > 0 || S.ds.spatialOffset.some(v => v !== 0);
 export const snapToGrid = v => S.ds.gridSize > 0 ? Math.round(v / S.ds.gridSize) * S.ds.gridSize : v;
 
 export function computeEcho(baseSample) {
   if (S.ds.mode === 'invincible' && !isInvincible()) {
-    S.ds.mode = S.ds.frozen ? 'freeze' : (S.ds.spatialOffset.some(v => v !== 0) ? 'spatial' : 'temporal');
+    S.ds.mode = S.ds.frozen ? 'freeze' : (S.ds.underclockThinWall ? 'underclock' : (isSpatialActive() ? 'spatial' : 'temporal'));
     emit('desyncChange', getDesyncState());
+  }
+  if (S.ds.spatialStage === 1) {
+    const [ax, ay, az] = S.ds.spatialAnchor;
+    return { t: S.simTime, x: ax, y: ay, z: az, vx: 0, vy: 0, vz: 0 };
   }
   if (S.ds.frozen) return S.echo;
   let e;
@@ -110,7 +114,8 @@ export function triggerSnap(opts) {
 export function resetDesync() {
   Object.assign(S.ds, {
     mode: 'temporal', delay: null, spatialOffset: [0, 0, 0],
-    rubberbandPower: 14, frozen: false, invincibleUntil: -1,
+    spatialStage: 0, spatialAnchor: [0, 0, 0], underclockThinWall: false,
+    rubberbandPower: 14, frozen: false, invincibleUntil: -1, invincibleCooldownUntil: -1,
     extraJumps: 0, airJumpsLeft: 0, tickScale: 1, gridSize: 0,
   });
   syncEcho();
@@ -122,9 +127,91 @@ export function resetDesync() {
 // Called by loadLevel so transient overrides never leak across deaths/level transitions.
 export function resetTransientDesync() {
   S.ds.frozen = false;
+  S.ds.spatialStage = 0;
+  S.ds.spatialAnchor = [0, 0, 0];
+  S.ds.spatialOffset = [0, 0, 0];
+  S.ds.underclockThinWall = false;
   S.ds.invincibleUntil = -1;
+  S.ds.invincibleCooldownUntil = -1;
   S.ds.airJumpsLeft = S.ds.extraJumps;
-  if (S.ds.mode === 'freeze' || S.ds.mode === 'invincible') S.ds.mode = 'temporal';
+  if (S.ds.mode !== 'overload' && S.ds.mode !== 'grid') S.ds.mode = 'temporal';
   syncEcho();
   emit('desyncChange', getDesyncState());
+}
+
+export function toggleTemporalAnchor() {
+  S.ds.spatialStage = 0;
+  S.ds.spatialOffset = [0, 0, 0];
+  S.ds.underclockThinWall = false;
+  if (!S.ds.frozen) {
+    S.echo = { t: S.simTime, x: S.pos.x, y: S.pos.y, z: S.pos.z, vx: 0, vy: 0, vz: 0 };
+    S.ds.frozen = true;
+    S.ds.mode = 'freeze';
+    emit('desyncChange', getDesyncState());
+    return 'TEMPORAL ANCHOR SET';
+  }
+  doSnap();
+  return 'TEMPORAL SNAP';
+}
+
+export function stepSpatialDesync() {
+  S.ds.frozen = false;
+  S.ds.underclockThinWall = false;
+  if (S.ds.spatialStage === 0) {
+    S.ds.spatialStage = 1;
+    S.ds.spatialAnchor = [S.pos.x, S.pos.y, S.pos.z];
+    S.ds.spatialOffset = [0, 0, 0];
+    S.ds.mode = 'spatial';
+    syncEcho();
+    emit('desyncChange', getDesyncState());
+    return 'SPATIAL GHOST PINNED';
+  }
+  if (S.ds.spatialStage === 1) {
+    const [ax, ay, az] = S.ds.spatialAnchor;
+    S.ds.spatialOffset = [ax - S.pos.x, ay - S.pos.y, az - S.pos.z];
+    S.ds.spatialStage = 2;
+    S.ds.mode = 'spatial';
+    syncEcho();
+    emit('desyncChange', getDesyncState());
+    return 'OFFSET LOCKED · [2]/[Q] SLINGSHOT';
+  }
+  doSnap({ rubberband: true, slingshot: true });
+  return 'SPATIAL SLINGSHOT';
+}
+
+export function toggleUnderclock() {
+  S.ds.frozen = false;
+  S.ds.spatialStage = 0;
+  S.ds.spatialOffset = [0, 0, 0];
+  if (!S.ds.underclockThinWall) {
+    S.ds.underclockThinWall = true;
+    S.ds.mode = 'underclock';
+    S.glitch = Math.max(S.glitch, 0.45);
+    syncEcho();
+    emit('desyncChange', getDesyncState());
+    return 'UNDERCLOCK 12Hz · PHASE THIN WALLS';
+  }
+  S.ds.underclockThinWall = false;
+  S.ds.mode = 'temporal';
+  syncEcho();
+  emit('desyncChange', getDesyncState());
+  return 'TICKRATE RESTORED';
+}
+
+export function toggleInvincible() {
+  if (isInvincible()) {
+    S.ds.invincibleUntil = -1;
+    S.ds.mode = 'temporal';
+    emit('desyncChange', getDesyncState());
+    return 'I-FRAMES OFF';
+  }
+  if (S.simTime < S.ds.invincibleCooldownUntil) {
+    return 'I-FRAMES RECHARGING';
+  }
+  S.ds.invincibleUntil = S.simTime + 2.5;
+  S.ds.invincibleCooldownUntil = S.simTime + 3.8;
+  S.ds.mode = 'invincible';
+  S.glitch = Math.max(S.glitch, 0.4);
+  emit('desyncChange', getDesyncState());
+  return 'I-FRAMES ACTIVE (2.5s)';
 }

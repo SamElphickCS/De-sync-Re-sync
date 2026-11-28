@@ -3,9 +3,10 @@ import { S } from './state.js';
 import { $ } from './util.js';
 import { getLevels, loadLevel, openMenu } from './game.js';
 import { audio } from './audio.js';
-import { hideOverlay } from './hud.js';
+import { banner, hideOverlay } from './hud.js';
 import { emit } from './events.js';
 import { isDevToolsOpen, toggleDevTools } from './features/devtools.js';
+import { toggleTemporalAnchor, stepSpatialDesync, toggleUnderclock, toggleInvincible } from './desync.js';
 
 export function setupInput(canvas) {
   const locked = () => document.pointerLockElement === canvas;
@@ -26,10 +27,21 @@ export function setupInput(canvas) {
     if (S.state !== 'play' && S.state !== 'won') return;
     if (e.code === 'KeyQ' || e.code === 'KeyE') S.wantSnap = true;
     if (e.code === 'Space') S.jumpBuffer = 0.12;
-    if (e.code === 'KeyR') loadLevel(S.levelIdx);
+    if (e.code === 'KeyR') loadLevel(S.levelIdx, undefined, !e.shiftKey && Boolean(S.checkpoint));
     const n = parseInt(e.key, 10);
     const levels = getLevels();
-    if (n >= 1 && n <= levels.length && S.levelPack === 'test' && !S.keys.has('KeyL') && !S.keys.has('KeyT')) loadLevel(n - 1);
+    if (!S.keys.has('KeyL') && !S.keys.has('KeyT')) {
+      if (S.levelPack === 'main') {
+        let msg = '';
+        if (n === 1) msg = toggleTemporalAnchor();
+        else if (n === 2) msg = stepSpatialDesync();
+        else if (n === 3) msg = toggleUnderclock();
+        else if (n === 4) msg = toggleInvincible();
+        if (msg) banner(msg, 900);
+      } else if (n >= 1 && n <= levels.length) {
+        loadLevel(n - 1);
+      }
+    }
   });
   addEventListener('keyup', e => S.keys.delete(e.code));
   addEventListener('blur', () => S.keys.clear());

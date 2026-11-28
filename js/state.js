@@ -15,10 +15,11 @@ export const S = {
   lastSnap: -9, wantSnap: false,
   corruptUntil: -1, desync: 0,
 
-  // P2 desync overrides (managed by js/desync.js)
+  // P2 & P1 desync overrides (managed by js/desync.js)
   ds: {
     mode: 'temporal', delay: null, spatialOffset: [0, 0, 0],
-    rubberbandPower: 14, frozen: false, invincibleUntil: -1,
+    spatialStage: 0, spatialAnchor: [0, 0, 0], underclockThinWall: false,
+    rubberbandPower: 14, frozen: false, invincibleUntil: -1, invincibleCooldownUntil: -1,
     extraJumps: 0, airJumpsLeft: 0, tickScale: 1, gridSize: 0,
   },
 
@@ -30,6 +31,7 @@ export const S = {
 
   // flow: 'menu' | 'play' | 'won' | 'end'
   state: 'menu', levelPack: 'main', levelIdx: 0, L: null, winTimer: 0,
+  checkpoint: null, exitLocked: false,
   failCount: 0, lastFail: '',
 
   // level contents (rebuilt by buildLevel)

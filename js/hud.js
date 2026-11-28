@@ -4,6 +4,7 @@ import { $ } from './util.js';
 import { SNAP_COST } from './config.js';
 import { echoCorrupt } from './echo.js';
 import { glitchConfig } from './glitchConfig.js';
+import { isInvincible } from './desync.js';
 
 let bannerTimer = 0;
 export function banner(text, ms) {
@@ -20,9 +21,18 @@ export function updateHUD() {
   const L = S.L; if (!L) return;
   const buf = Math.min(L.delay, S.simTime - S.history[0].t);
   $('barfill').style.width = (buf / L.delay * 100) + '%';
-  $('bufLabel').textContent = buf >= L.delay - 1e-3
+  let statusText = buf >= L.delay - 1e-3
     ? `ECHO −${L.delay.toFixed(1)}s · READY`
     : `ECHO ANCHORED · ${buf.toFixed(1)} / ${L.delay.toFixed(1)}s`;
+  if (S.ds.spatialStage === 1) statusText = 'SPATIAL PINNED · MOVE THEN [2] LOCK';
+  else if (S.ds.spatialStage === 2) statusText = 'SPATIAL LOCKED · [2]/[Q] SLINGSHOT';
+  else if (S.ds.underclockThinWall) statusText = 'UNDERCLOCK 12Hz · PHASE THIN WALLS · [3] REVERT';
+  else if (isInvincible()) statusText = `I-FRAMES ACTIVE (${Math.max(0, S.ds.invincibleUntil - S.simTime).toFixed(1)}s) · [4] REVERT`;
+  else if (S.ds.frozen) statusText = 'TEMPORAL ANCHOR SET · [1]/[Q] SNAP BACK';
+  $('bufLabel').textContent = statusText;
+  $('keys').textContent = S.levelPack === 'main'
+    ? '[1] TEMPORAL · [2] SPATIAL · [3] UNDERCLOCK · [4] I-FRAMES · [Q] SNAP · [R] CHECKPOINT · [M] MENU'
+    : '[Q] / CLICK SNAP · [R] RESTART · [1-9] TEST LVL · [M] MENU';
   $('dbarfill').style.width = Math.min(100, S.desync * 100) + '%';
   $('desyncLabel').textContent = `DESYNC ${Math.round(S.desync * 100)}%` + (S.desync + SNAP_COST > 1.001 ? ' · NEXT SNAP OVERLOADS' : '');
   $('doors').innerHTML = S.doors.map((d, i) => d.open

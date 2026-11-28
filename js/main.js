@@ -25,8 +25,14 @@ function frame(now) {
   if (S.keys.has('ArrowDown')) S.pitch = Math.max(-0.25, S.pitch - 1.5 * dt);
 
   if (S.state === 'play') {
-    S.acc += dt * S.ds.tickScale;
-    while (S.acc >= STEP && S.state === 'play') { physStep(STEP); S.acc -= STEP; }
+    if (S.ds.underclockThinWall) {
+      const cStep = 1 / 12;
+      S.acc += dt;
+      while (S.acc >= cStep && S.state === 'play') { physStep(cStep); S.acc -= cStep; }
+    } else {
+      S.acc += dt * S.ds.tickScale;
+      while (S.acc >= STEP && S.state === 'play') { physStep(STEP); S.acc -= STEP; }
+    }
   }
   updateVisuals(dt, now / 1000);
   tickFeatures(dt, now / 1000);     // after visuals, so features can override meshes/camera

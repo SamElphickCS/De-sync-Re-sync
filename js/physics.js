@@ -1,9 +1,10 @@
 // Fixed-step simulation: movement, collision, buttons, doors, hazards, exit.
 import { S } from './state.js';
-import { approach } from './util.js';
+import { $, approach } from './util.js';
 import { WALK, SPRINT, JUMP_V, GRAVITY, HALF_W, HEIGHT, DESYNC_DECAY, CORRUPT_LINGER } from './config.js';
 import { doSnap, sample, snapshot, echoCorrupt } from './echo.js';
 import { win, fail } from './game.js';
+import { banner } from './hud.js';
 import { sfxJump, sfxButton, sfxEchoButton, sfxCorrupt, sfxDoorOpen, sfxDoorClose } from './audio.js';
 import { emit } from './events.js';
 import { effectiveDelay, computeEcho, isInvincible } from './desync.js';
@@ -15,13 +16,17 @@ export function overlapsAt(px, py, pz, s) {
 }
 const overlaps = s => overlapsAt(S.pos.x, S.pos.y, S.pos.z, s);
 const isSolid = s => !(s.door && s.door.open) && !(s.phase && !s.phase.solid);
+const isThinWallSkipped = (s, k) => Boolean(
+  S.ds.underclockThinWall && k !== 'y' && !s.door &&
+  (s.max[k] - s.min[k]) <= 0.55 && (s.max.y - s.min.y) >= 1.5
+);
 
 function moveAxis(k, d) {
   if (d === 0) return;
   const { pos, vel } = S;
   pos[k] += d;
   for (const s of S.solids) {
-    if (!isSolid(s) || !overlaps(s)) continue;
+    if (!isSolid(s) || isThinWallSkipped(s, k) || !overlaps(s)) continue;
     if (k === 'y') {
       if (d < 0) { pos.y = s.max.y; S.grounded = true; } else pos.y = s.min.y - HEIGHT;
       vel.y = 0;
@@ -37,6 +42,8 @@ function depenetrate() {
   const { pos } = S;
   for (const s of S.solids) {
     if (!isSolid(s) || !overlaps(s)) continue;
+    if (S.ds.underclockThinWall && !s.door && (s.max.y - s.min.y) >= 1.5 &&
+        ((s.max.x - s.min.x) <= 0.55 || (s.max.z - s.min.z) <= 0.55)) continue;
     const opts = [
       [s.max.x - (pos.x - HALF_W), 'x', 1], [(pos.x + HALF_W) - s.min.x, 'x', -1],
       [s.max.y - pos.y, 'y', 1], [(pos.y + HEIGHT) - s.min.y, 'y', -1],
@@ -133,6 +140,18 @@ export function physStep(dt) {
   emit('step');                       // per-physics-step hook for features (e.g. crash triggers)
   if (S.state !== 'play') return;
 
-  if (Math.hypot(pos.x - S.exitPos.x, pos.z - S.exitPos.z) < 1.2 && Math.abs(pos.y - S.exitPos.y) < 2) win();
+  if (L.checkpoints && S.grounded) {
+    const curIdx = S.checkpoint ? S.checkpoint.idx : -1;
+    for (let idx = curIdx + 1; idx < L.checkpoints.length; idx++) {
+      const cp = L.checkpoints[idx];
+      if (pos.z >= cp.z && pos.y >= (cp.pos[1] ?? 0) - 0.5) {
+        S.checkpoint = { ...cp, idx };
+        if (cp.banner) banner(cp.banner, 1200);
+        if (cp.hint) $('hint').innerHTML = cp.hint;
+      }
+    }
+  }
+
+  if (!S.exitLocked && Math.hypot(pos.x - S.exitPos.x, pos.z - S.exitPos.z) < 1.2 && Math.abs(pos.y - S.exitPos.y) < 2) win();
   else if (pos.y < -14) fail('DESYNCED');
 }

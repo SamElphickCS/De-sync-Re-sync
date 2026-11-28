@@ -24,17 +24,21 @@ export function openMenu() {
   );
 }
 
-export function loadLevel(i, pack) {
+export function loadLevel(i, pack, useCheckpoint = false) {
   clearTimeout(S.winTimer);
   if (pack) setLevelPack(pack);
+  if (!useCheckpoint) S.checkpoint = null;
+  S.exitLocked = false;
   const levels = getLevels();
   const idx = Math.max(0, Math.min(i, levels.length - 1));
   S.levelIdx = idx; const L = S.L = levels[idx];
   buildLevel(L);
 
+  const spawn = (useCheckpoint && S.checkpoint) ? S.checkpoint.pos : L.spawn;
+  const face = (useCheckpoint && S.checkpoint) ? S.checkpoint.face : L.face;
   S.afterimages = [];   // their art was level-scoped, so js/art.js already disposed it on levelUnload
-  S.pos.set(...L.spawn); S.vel.set(0, 0, 0);
-  S.yaw = Math.atan2(-L.face[0], -L.face[1]); S.pitch = 0.35;
+  S.pos.set(...spawn); S.vel.set(0, 0, 0);
+  S.yaw = Math.atan2(-face[0], -face[1]); S.pitch = 0.35;
   S.simTime = 0; S.acc = 0; S.grounded = false; S.lastSnap = -9; S.wantSnap = false; S.jumpBuffer = 0; S.coyote = 0;
   S.corruptUntil = -1; S.desync = 0;
   S.history = [snapshot()]; S.echo = S.history[0];
@@ -42,7 +46,7 @@ export function loadLevel(i, pack) {
 
   $('lvlname').textContent = L.name; $('lvlname').dataset.text = L.name;
   $('delay').textContent = `ECHO DELAY  ${L.delay.toFixed(1)}s`;
-  $('hint').innerHTML = L.hint;
+  $('hint').innerHTML = (useCheckpoint && S.checkpoint && S.checkpoint.hint) ? S.checkpoint.hint : L.hint;
   S.glitch = 0.9; flashHud();
   S.state = 'play';
   emit('levelStart', { index: idx, level: L });
@@ -60,5 +64,5 @@ export function win() {
 export function fail(reason) {
   S.failCount++; S.lastFail = reason;
   emit('fail', { reason });          // listeners (e.g. death replays) run BEFORE the level resets
-  banner(reason, 1000); sfxFail(); loadLevel(S.levelIdx); S.glitch = 1.2; S.shake = 0.5;
+  banner(reason, 1000); sfxFail(); loadLevel(S.levelIdx, undefined, Boolean(S.checkpoint)); S.glitch = 1.2; S.shake = 0.5;
 }
