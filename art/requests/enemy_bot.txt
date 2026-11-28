@@ -1,0 +1,14 @@
+STATUS: PENDING
+ASSET: art/assets/enemy_bot.js
+BOUNDS: [0.6, 1.8, 0.6]
+PIVOT: bottom_center
+ROLE: hazard
+DESCRIPTION: Evil crimson combat unit built on the exact same streamlined runner robot silhouette as player.js (same buildRunnerSilhouette proportions & cyber-runner look), re-skinned in dark obsidian armor with menacing glowing crimson-red (#FF0055) visor, chest core, and limb energy blades.
+ANIMATIONS:
+- idle (loop): aggressive ready stance, red core pulse.
+- run / sprint (loop): full athletic pursuit stride matching player speed.
+- attack (one-shot): violent forward slash/lunge with crimson forearm energy spikes flaring.
+- hit (one-shot): crisp stagger recoil and crimson glitch flash when struck by the player's sword.
+- die (one-shot, holds): violent glitch shatter collapse / power-down.
+REQUESTED_BY: coding agent
+NOTES: Use buildRunnerSilhouette + createRunnerAnimator from ../materials.js so it matches player.js silhouette while clearly reading as an evil red enemy robot. Add sleek angular crimson forearm energy blades and crimson glitch accent if appropriate within BOUNDS [0.6, 1.8, 0.6]. Read `group.userData.state = { anim, animTime, speed, hpRatio }`. Contract §3 & §10 applies.

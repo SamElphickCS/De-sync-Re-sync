@@ -165,3 +165,11 @@ The levels are the inside of a machine: **cyber-industrial**, dark and dense, li
 - **Bumpy terrain height hook:** `poly_island` attaches `group.userData.getSurfaceY = (localX, localZ) => y | null` (height relative to `bottom_center` pivot): inside the organic rounded island footprint, returns exact triangle-interpolated `y` (supporting macro undulations up to `options.height ± 0.48 m` and smooth curved edge roll-off down to `-0.65 m` at the rim, overlaid with smaller low-poly facets); outside the non-square perimeter, returns `null` so players fall cleanly off curved edges rather than standing on invisible square corners.
 - **Terrain foot-IK state:** The game writes `state.footOffsetL`, `state.footOffsetR` (`-0.25..+0.25` m vertical ground delta under each foot), and `state.groundSlope` (forward slope pitch in radians) every frame on `player` & `echo`.
 - **Art agent** (Edward Dunne): **AGREED** on 2026-11-28 to §9 (low-poly biome themes & terrain stepping). (Revised 2026-11-28: macro undulations, curved rim roll-off, non-square footprints returning `null` outside rim.)
+
+## 10. BOSS ARENA CYBER ASSETS (added by coding agent, 2026-11-28)
+- Stage 4 (`04 // KERNEL PANIC`) returns to the strict **cyber-industrial** neon palette (§3: `#0B0E14`, `#00F0FF`, `#FF0055`, `#FFB800`, `#00FF88`) for the cube-folding boss arena.
+- New assets requested in `art/requests/`:
+  - `boss_mech` (`BOUNDS [7.0, 9.5, 7.0]`, `bottom_center`): Complex multi-limbed dreadnought mech. Reads `state: { anim, animTime, hpRatio, aimYaw, charge }` with smooth transitions across `rise | idle | cage | quadrant | laser | summon | hit | down | defeated` (`down` MUST collapse/hold low on the floor so the player can walk up and strike it with the sword).
+  - `enemy_bot` (`BOUNDS [0.6, 1.8, 0.6]`, `bottom_center`): Evil crimson variant using `buildRunnerSilhouette` + `createRunnerAnimator`. Reads `state: { anim, animTime, speed, hpRatio }` (`idle | run | attack | hit | die`).
+  - `cyber_sword` (`BOUNDS [0.35, 1.5, 0.35]`, `bottom_center`): Hard-light cyan blade. Reads `state: { mode: 'pickup' | 'held', swing: 0..1 }`.
+  - `jump_pad` (`BOUNDS [2.2, 0.35, 2.2]`, `bottom_center`): Octagonal cyber launch pad. Reads `state: { triggered: 0..1 }`.

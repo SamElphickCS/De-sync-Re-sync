@@ -1,0 +1,25 @@
+STATUS: PENDING
+ASSET: art/assets/boss_mech.js
+BOUNDS: [7.0, 9.5, 7.0]
+PIVOT: bottom_center
+ROLE: boss
+DESCRIPTION: Towering, intricate cyber-industrial dreadnought boss robot dominating the central octagon arena. Dark obsidian/gunmetal beveled armor chassis, glowing crimson-magenta core reactor, and four articulated stabilizer limbs supporting a rotating upper war-torso, dual forearm plasma emitters, and four orbiting shield pylons.
+ANIMATIONS:
+- rise (one-shot ~1.5s): dramatic mechanical unfold from beneath the octagon floor up to full standing height.
+- idle (loop): heavy mechanical breathing, spinning multi-ring reactor core, slight tracking of state.aimYaw.
+- cage (loop/telegraph): spreads massive arms wide while forearm conduit rings surge to trap the player.
+- quadrant (telegraph/slam): rears upper torso back and slams gauntlets downward synced with state.charge (0..1).
+- laser (loop): raises forearm plasma rails aiming forward and sweeps torso across the arena with visor flare.
+- summon (one-shot/loop): opens dorsal vents and shoulder pauldrons to deploy evil crimson minion robots.
+- hit (one-shot): violent torso recoil & crimson spark flicker when an upper octagon button pair locks.
+- down (MUST HOLD FINAL COLLAPSED POSE): legs buckle outward, torso crashes heavily forward onto the floor so the head & reactor drop low (y ~ 1.8-2.5m), gauntlets pinned to the ground, core flickering weakly — allowing the player to approach and deliver the final sword blow.
+- defeated (one-shot, holds): core explodes into cyan-mint purge flash, power drains out completely, hull slumps inert.
+REQUESTED_BY: coding agent
+NOTES: Keep exact export `createAsset(options = {})`, `BOUNDS [7.0, 9.5, 7.0]`, `PIVOT: bottom_center`. Read `group.userData.state = { anim, animTime, hpRatio, aimYaw, charge }` with smooth pose blending (Contract §7).
+COMPLEXITY & DETAIL GUIDANCE: Make this genuinely complex, multi-part, and awe-inspiring (~3k-5k triangles, pure procedural Three.js, flatShading: true):
+1. Four articulated spider/mech stabilizer legs with armored hip drums, hydraulic thigh & shin struts, knee pistons, and clawed magnetic feet planted firmly on the arena floor.
+2. Rotatable upper torso (`torsoPivot` tracking `state.aimYaw`): slatted layered chest ribcage revealing an exposed multi-ring spinning `#FF0055` reactor core, glowing dorsal cooling spines, `#FFB800` hazard chevron trims on shoulders, and back thruster vents.
+3. Angular horned/crowned war-head with articulated mandible guards and a sharp menacing crimson visor slit.
+4. Huge multi-jointed arms with heavy layered pauldrons, elbow cylinders, dual forearm plasma rail barrels, clawed gauntlets, and orbiting crimson energy emitter rings.
+5. Four orbiting holographic shield pylons circling the upper chassis that visibly shatter/hide one by one as `hpRatio` steps down (1.0 -> 0.75 -> 0.5 -> 0.25 -> 0).
+All solid armor casts and receives shadows (`castShadow = receiveShadow = true`). Contract §3 & §10 palette applies.

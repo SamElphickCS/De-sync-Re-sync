@@ -1,0 +1,8 @@
+STATUS: PENDING
+ASSET: art/assets/jump_pad.js
+BOUNDS: [2.2, 0.35, 2.2]
+PIVOT: bottom_center
+ROLE: platform
+DESCRIPTION: Cyber-industrial octagonal launch boost pad connecting the lower central boss arena octagon to the upper outer ring. Heavy dark bevel-plated octagonal chassis (#0B0E14) with #FFB800 amber corner brackets, glowing #00FF88 / #00F0FF emitter grille core, and rising holographic octagonal pulse rings floating upward.
+REQUESTED_BY: coding agent
+NOTES: Keep `BOUNDS [2.2, 0.35, 2.2]`, `PIVOT: bottom_center` (rising holographic chevron/rings may float up to ~1.2m visually as depthWrite=false effects). Read `group.userData.state = { triggered: 0..1 }` and flare the emitter grille + launch rings brightly whenever `triggered > 0`. Contract §3 & §10 applies.

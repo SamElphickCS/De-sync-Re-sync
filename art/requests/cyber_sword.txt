@@ -1,0 +1,8 @@
+STATUS: PENDING
+ASSET: art/assets/cyber_sword.js
+BOUNDS: [0.35, 1.5, 0.35]
+PIVOT: bottom_center
+ROLE: prop
+DESCRIPTION: Sleek high-tech cyber katana / hard-light energy blade. Dark faceted carbon grip & angular metallic guard with cyan conduit vents, beveled translucent glowing hard-light cyan blade (#00F0FF) with a bright plasma edge spine, and a sweeping crescent slash arc that flares on attack swings.
+REQUESTED_BY: coding agent
+NOTES: Support `group.userData.state = { mode: 'pickup' | 'held', swing: 0..1 }`. In `mode === 'pickup'`, gently levitate and spin above a subtle holographic pedestal ring so the player sees the weapon drop clearly at spawn. In `mode === 'held'`, orient upright along +Y from the grip at y=0..0.3 (parent player transform handles hand grip & swing arc) and flare the crescent slash glow & blade intensity proportionally to `state.swing`. Contract §3 & §10 applies.
