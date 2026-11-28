@@ -9,8 +9,8 @@ const IDLE_BEFORE = 2.5;
 
 const style = document.createElement('style');
 style.textContent = `
-  #emote { position:fixed; left:0; top:0; padding:4px 10px; border-radius:12px; background:rgba(62,242,255,.15);
-    border:1px solid #3ef2ff; color:#3ef2ff; font-size:15px; white-space:nowrap; pointer-events:none; opacity:0; }`;
+  #emote { position:fixed; left:0; top:0; padding:4px 10px; border-radius:12px; background:rgba(0,240,255,.15);
+    border:1px solid #00f0ff; color:#00f0ff; font-size:15px; white-space:nowrap; pointer-events:none; opacity:0; }`;
 document.head.appendChild(style);
 const el = document.createElement('div'); el.id = 'emote'; document.body.appendChild(el);
 

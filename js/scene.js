@@ -17,14 +17,14 @@ if (renderer) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   document.body.prepend(renderer.domElement);
 } else {
-  document.getElementById('ovText').innerHTML = '<b style="color:#ff3e6c">WebGL is unavailable in this browser, so the 3D view can\'t render.</b><br>' +
+  document.getElementById('ovText').innerHTML = '<b style="color:#ff0055">WebGL is unavailable in this browser, so the 3D view can\'t render.</b><br>' +
     'Open this page in Chrome or Firefox with hardware acceleration turned on.';
 }
 export const canvas = renderer ? renderer.domElement : document.createElement('canvas');
 
 export const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x070910);
-scene.fog = new THREE.Fog(0x070910, 30, 80);
+scene.background = new THREE.Color(0x0b0e14);
+scene.fog = new THREE.Fog(0x0b0e14, 30, 80);
 
 export const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 200);
 
@@ -76,18 +76,18 @@ export const player = new THREE.Group();
 {
   const body = new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ color: 0xf2f5ff, emissive: 0x1a1a33, roughness: 0.4 }));
   body.castShadow = true;
-  const visor = new THREE.Mesh(visorGeo, new THREE.MeshBasicMaterial({ color: 0x3ef2ff }));
+  const visor = new THREE.Mesh(visorGeo, new THREE.MeshBasicMaterial({ color: 0x00f0ff }));
   visor.position.set(0, 1.5, 0.26);
   player.add(body, visor);
 }
 scene.add(player);
 
 // ---- echo (ghost) ----
-export const CYAN = new THREE.Color(0x3ef2ff), RED = new THREE.Color(0xff3e6c);
-export const ghostMat = new THREE.MeshBasicMaterial({ color: 0x3ef2ff, transparent: true, opacity: 0.35,
+export const CYAN = new THREE.Color(0x00f0ff), RED = new THREE.Color(0xff0055);
+export const ghostMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.35,
   depthWrite: false, blending: THREE.AdditiveBlending });
-export const ghostWire = new THREE.MeshBasicMaterial({ color: 0x3ef2ff, wireframe: true, transparent: true, opacity: 0.25, depthWrite: false });
-export const ghostRingMat = new THREE.MeshBasicMaterial({ color: 0x3ef2ff, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false });
+export const ghostWire = new THREE.MeshBasicMaterial({ color: 0x00f0ff, wireframe: true, transparent: true, opacity: 0.25, depthWrite: false });
+export const ghostRingMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false });
 export const ghost = new THREE.Group();
 export const ghostBody = new THREE.Group();   // body parts only (animated by taunts); the ring stays on the floor
 {
@@ -103,10 +103,10 @@ scene.add(ghost);
 export const TETHER_N = 48;
 export const tetherGeo = new THREE.BufferGeometry();
 tetherGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TETHER_N * 3), 3));
-export const tetherMat = new THREE.LineBasicMaterial({ color: 0x3ef2ff, transparent: true, opacity: 0.55 });
+export const tetherMat = new THREE.LineBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.55 });
 const tether = new THREE.Line(tetherGeo, tetherMat);
 tether.frustumCulled = false;
 scene.add(tether);
 
-export const afterMatBase = new THREE.MeshBasicMaterial({ color: 0xff3ea8, transparent: true, opacity: 0.5,
+export const afterMatBase = new THREE.MeshBasicMaterial({ color: 0xff0055, transparent: true, opacity: 0.5,
   depthWrite: false, blending: THREE.AdditiveBlending });

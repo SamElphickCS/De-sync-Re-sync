@@ -35,9 +35,9 @@ const LINES = {
 const style = document.createElement('style');
 style.textContent = `
   #subtitle { position:fixed; left:50%; bottom:150px; transform:translateX(-50%); max-width:min(720px, calc(100% - 32px));
-    padding:8px 14px; background:rgba(7,9,16,.75); border:1px solid rgba(62,242,255,.35); border-radius:4px;
+    padding:8px 14px; background:rgba(11,14,20,.75); border:1px solid rgba(0,240,255,.35); border-radius:4px;
     font-size:15px; line-height:1.5; text-align:center; pointer-events:none; opacity:0; transition:opacity .15s; }
-  #subtitle b { color:#ffd23e; letter-spacing:.15em; margin-right:8px; }`;
+  #subtitle b { color:#ffb800; letter-spacing:.15em; margin-right:8px; }`;
 document.head.appendChild(style);
 const sub = document.createElement('div'); sub.id = 'subtitle'; document.body.appendChild(sub);
 let subTimer = 0;

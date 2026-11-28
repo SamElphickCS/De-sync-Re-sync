@@ -44,7 +44,7 @@ export function buildLevel(L) {
 
   for (const d of L.doors || []) {
     const [x0, x1, y0, y1, z0, z1] = d.box;
-    const mat = track(new THREE.MeshStandardMaterial({ color: 0x220810, emissive: 0xff3e6c, emissiveIntensity: 1.4,
+    const mat = track(new THREE.MeshStandardMaterial({ color: 0x220810, emissive: 0xff0055, emissiveIntensity: 1.4,
       transparent: true, opacity: 0.9 }));
     const geo = track(new THREE.BoxGeometry(x1 - x0 - 0.02, y1 - y0, z1 - z0 - 0.04));
     const mesh = new THREE.Mesh(geo, mat);
@@ -56,17 +56,17 @@ export function buildLevel(L) {
   }
 
   for (const b of L.buttons || []) {
-    const [x, y, z] = b.pos, pad = makePad(x, y, z, 0xffd23e, 0.35);
+    const [x, y, z] = b.pos, pad = makePad(x, y, z, 0xffb800, 0.35);
     S.buttons.push({ x, y, z, ...pad, doors: b.doors.map(k => S.doors[k]), down: false });
   }
   for (const b of L.echoButtons || []) {
-    const [x, y, z] = b.pos, pad = makePad(x, y, z, 0x3ef2ff, 0.5);
+    const [x, y, z] = b.pos, pad = makePad(x, y, z, 0x00f0ff, 0.5);
     S.echoButtons.push({ x, y, z, ...pad, doors: b.doors.map(k => S.doors[k]), down: false });
   }
 
   for (const l of L.lasers || []) {
     const [x0, x1, y0, y1, z0, z1] = l.box, w = x1 - x0, h = y1 - y0, d = z1 - z0;
-    const mat = track(new THREE.MeshBasicMaterial({ color: 0xff3e6c, transparent: true, opacity: 0.4,
+    const mat = track(new THREE.MeshBasicMaterial({ color: 0xff0055, transparent: true, opacity: 0.4,
       blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     const group = new THREE.Group(); group.position.copy(boxCenter(l.box));
     group.add(new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), mat));
@@ -85,7 +85,7 @@ export function buildLevel(L) {
     const [x0, x1, y0, y1, z0, z1] = sb;
     const nx = Math.max(1, Math.round((x1 - x0) / 0.5)), nz = Math.max(1, Math.round((z1 - z0) / 0.5));
     const geo = track(new THREE.ConeGeometry(0.18, y1 - y0, 6));
-    const mat = track(new THREE.MeshStandardMaterial({ color: 0x551122, emissive: 0xff3e6c, emissiveIntensity: 0.7 }));
+    const mat = track(new THREE.MeshStandardMaterial({ color: 0x551122, emissive: 0xff0055, emissiveIntensity: 0.7 }));
     const inst = new THREE.InstancedMesh(geo, mat, nx * nz);
     const m = new THREE.Matrix4(); let k = 0;
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++)
@@ -96,16 +96,16 @@ export function buildLevel(L) {
 
   for (const p of L.phase || []) {
     const [x0, x1, y0, y1, z0, z1] = p.box, w = x1 - x0, h = y1 - y0, d = z1 - z0;
-    const mat = track(new THREE.MeshStandardMaterial({ color: 0x0a2a33, emissive: 0x3ef2ff, emissiveIntensity: 0.3,
+    const mat = track(new THREE.MeshStandardMaterial({ color: 0x0a2a33, emissive: 0x00f0ff, emissiveIntensity: 0.3,
       transparent: true, opacity: 0.15, depthWrite: false }));
     const geo = track(new THREE.BoxGeometry(w, h, d));
     const mesh = new THREE.Mesh(geo, mat); mesh.position.copy(boxCenter(p.box));
     const eg = track(new THREE.EdgesGeometry(geo));
-    const lineMat = track(new THREE.LineBasicMaterial({ color: 0x3ef2ff, transparent: true, opacity: 0.5 }));
+    const lineMat = track(new THREE.LineBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.5 }));
     mesh.add(new THREE.LineSegments(eg, lineMat));
     // the "shadow" the echo has to stand in
     const sgeo = track(new THREE.PlaneGeometry(w, d));
-    const smat = track(new THREE.MeshBasicMaterial({ color: 0x3ef2ff, transparent: true, opacity: 0.1, depthWrite: false }));
+    const smat = track(new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.1, depthWrite: false }));
     const shadow = new THREE.Mesh(sgeo, smat); shadow.rotation.x = -Math.PI / 2;
     shadow.position.set(x0 + w / 2, (p.floorY ?? y0 - 3) + 0.02, z0 + d / 2);
     shadow.add(new THREE.LineSegments(track(new THREE.EdgesGeometry(sgeo)), lineMat));
@@ -118,12 +118,12 @@ export function buildLevel(L) {
   S.exitPos.set(...L.exit);
   {
     const geo = track(new THREE.TorusGeometry(1, 0.08, 12, 48));
-    const mat = track(new THREE.MeshBasicMaterial({ color: 0x3eff9b }));
+    const mat = track(new THREE.MeshBasicMaterial({ color: 0x00ff88 }));
     S.exitMesh = new THREE.Mesh(geo, mat); S.exitMesh.position.copy(S.exitPos).add(new THREE.Vector3(0, 1.3, 0));
     const dgeo = track(new THREE.CircleGeometry(0.95, 32));
-    const dmat = track(new THREE.MeshBasicMaterial({ color: 0x3eff9b, transparent: true, opacity: 0.15, side: THREE.DoubleSide, depthWrite: false }));
+    const dmat = track(new THREE.MeshBasicMaterial({ color: 0x00ff88, transparent: true, opacity: 0.15, side: THREE.DoubleSide, depthWrite: false }));
     S.exitMesh.add(new THREE.Mesh(dgeo, dmat));
-    const light = new THREE.PointLight(0x3eff9b, 12, 10); light.position.copy(S.exitMesh.position);
+    const light = new THREE.PointLight(0x00ff88, 12, 10); light.position.copy(S.exitMesh.position);
     S.levelGroup.add(S.exitMesh, light);
   }
 }

@@ -47,8 +47,8 @@ export function updateVisuals(dt, t) {
     const s = Math.max(0.03, 1 - d.amount);
     d.mesh.scale.y = s; d.mesh.position.y = d.top - d.h * s / 2;
     const remaining = d.openUntil - S.simTime;
-    if (d.open) d.mat.emissive.setHex(remaining < 0.5 && Math.floor(t * 16) % 2 ? 0xff3e6c : 0x3eff9b);
-    else d.mat.emissive.setHex(0xff3e6c);
+    if (d.open) d.mat.emissive.setHex(remaining < 0.5 && Math.floor(t * 16) % 2 ? 0xff0055 : 0x00ff88);
+    else d.mat.emissive.setHex(0xff0055);
   }
   for (const b of [...S.buttons, ...S.echoButtons]) {
     b.mat.emissiveIntensity = b.down ? 2.5 : 0.6 + 0.3 * Math.sin(t * 4);

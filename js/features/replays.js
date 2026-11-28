@@ -10,7 +10,7 @@ let enabled = false, pending = null, playing = null;
 
 const style = document.createElement('style');
 style.textContent = `
-  #replayTag { position:fixed; top:64px; left:50%; transform:translateX(-50%); color:#ff3e6c; font-size:20px;
+  #replayTag { position:fixed; top:64px; left:50%; transform:translateX(-50%); color:#ff0055; font-size:20px;
     letter-spacing:.4em; text-align:center; pointer-events:none; display:none; }
   #replayTag small { display:block; color:#e8fbff; opacity:.6; font-size:11px; letter-spacing:.2em; margin-top:6px; }`;
 document.head.appendChild(style);

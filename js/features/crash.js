@@ -12,8 +12,8 @@ const style = document.createElement('style');
 style.textContent = `
   #crash { position:fixed; inset:0; z-index:50; background:#000; color:#d8e6ff; display:none;
     font-family: ui-monospace, Menlo, Consolas, monospace; font-size:15px; line-height:1.6; padding:6vh 7vw; white-space:pre-wrap; }
-  #crash .red { color:#ff3e6c; } #crash .dim { opacity:.55; }
-  #crash .hint { color:#3ef2ff; opacity:0; transition:opacity 2s; }
+  #crash .red { color:#ff0055; } #crash .dim { opacity:.55; }
+  #crash .hint { color:#00f0ff; opacity:0; transition:opacity 2s; }
   #crash.glitchy { animation: crashshake .18s steps(2) infinite; }
   @keyframes crashshake { 0%{transform:translate(0)} 50%{transform:translate(3px,-1px) skewX(1deg)} 100%{transform:translate(-2px,1px)} }`;
 document.head.appendChild(style);
@@ -47,7 +47,7 @@ on('levelStart', ({ level }) => {
   hide(); crashed = false; ring = null;
   trigger = level.crash ? aabb(level.crash.trigger) : null;
   if (level.crash && level.crash.fakeExit) {
-    const geo = new THREE.TorusGeometry(1, 0.08, 12, 48), mat = new THREE.MeshBasicMaterial({ color: 0x3eff9b });
+    const geo = new THREE.TorusGeometry(1, 0.08, 12, 48), mat = new THREE.MeshBasicMaterial({ color: 0x00ff88 });
     ring = new THREE.Mesh(geo, mat);
     ring.position.set(level.crash.fakeExit[0], level.crash.fakeExit[1] + 1.3, level.crash.fakeExit[2]);
     S.levelGroup.add(ring); S.disposables.push(geo, mat);
