@@ -3,12 +3,14 @@ import * as THREE from 'three';
 import { S } from './state.js';
 import { lerp, lerpAngle } from './util.js';
 import { sample, echoCorrupt } from './echo.js';
-import { scene, camera, glitchPass, player, ghost, ghostMat, ghostWire, ghostRingMat,
+import { scene, camera, glitchPass, player, ghost, ghostRingMat,
   tetherGeo, tetherMat, TETHER_N, RED } from './scene.js';
+import { echoArt, particlesArt } from './characters.js';
+import { removeArt } from './art.js';
 import { getDesyncColor, effectiveDelay, isSpatialActive } from './desync.js';
 
-const ray = new THREE.Raycaster();
-const tmpV = new THREE.Vector3(), back = new THREE.Vector3(), modeCol = new THREE.Color();
+const camRay = new THREE.Ray();
+const tmpV = new THREE.Vector3(), back = new THREE.Vector3(), hitV = new THREE.Vector3(), modeCol = new THREE.Color();
 
 // Other modules can take over the camera (e.g. death replays) by setting this to a function(camera).
 export const cameraOverride = { fn: null };
@@ -22,6 +24,7 @@ export function updateVisuals(dt, t) {
   else player.position.copy(pos);
   if (Math.hypot(vel.x, vel.z) > 0.5) player.rotation.y = lerpAngle(player.rotation.y, Math.atan2(vel.x, vel.z), 1 - Math.exp(-15 * dt));
   player.visible = !(t < S.stutterUntil && Math.random() < 0.25);
+  particlesArt.position.copy(pos);
 
   // echo (turns red and glitches harder when corrupted)
   const corrupt = echoCorrupt();
@@ -30,9 +33,8 @@ export function updateVisuals(dt, t) {
   if (Math.hypot(echo.vx, echo.vz) > 0.5) ghost.rotation.y = Math.atan2(echo.vx, echo.vz);
   const near = Math.hypot(echo.x - pos.x, echo.y - pos.y, echo.z - pos.z) < 0.4;
   const col = corrupt ? RED : modeCol.setHex(getDesyncColor());
-  ghostMat.color.copy(col); ghostWire.color.copy(col); ghostRingMat.color.copy(col); tetherMat.color.copy(col);
-  ghostMat.opacity = (near ? 0.08 : 0.28) + Math.random() * 0.12;
-  ghostWire.opacity = near ? 0.05 : 0.22;
+  ghostRingMat.color.copy(col); tetherMat.color.copy(col);
+  echoArt.userData.state.opacity = near ? 0.25 : 1;     // art turns magenta/desync-colored via desyncState
 
   // tether
   const arr = tetherGeo.attributes.position.array;
@@ -49,37 +51,27 @@ export function updateVisuals(dt, t) {
   }
   tetherGeo.attributes.position.needsUpdate = true;
 
-  // doors
+  // per-instance state for art assets (art/CONTRACT.md §6); the assets animate themselves in update()
   for (const d of S.doors) {
     d.amount += ((d.open ? 1 : 0) - d.amount) * (1 - Math.exp(-18 * dt));
-    const s = Math.max(0.03, 1 - d.amount);
-    d.mesh.scale.y = s; d.mesh.position.y = d.top - d.h * s / 2;
-    const remaining = d.openUntil - S.simTime;
-    if (d.open) d.mat.emissive.setHex(remaining < 0.5 && Math.floor(t * 16) % 2 ? 0xff3e6c : 0x3eff9b);
-    else d.mat.emissive.setHex(0xff3e6c);
+    d.art.userData.state.open = d.amount;
+    d.art.userData.state.closingSoon = d.open && d.openUntil - S.simTime < 0.5;
   }
-  for (const b of [...S.buttons, ...S.echoButtons]) {
-    b.mat.emissiveIntensity = b.down ? 2.5 : 0.6 + 0.3 * Math.sin(t * 4);
-    b.mesh.position.y = b.y + (b.down ? 0.04 : 0.1);
-  }
-  for (const l of S.lasers) {
-    const flick = l.warn ? (Math.floor(t * 20) % 2 ? 0.2 : 0.02) : 0;
-    l.mat.opacity = l.active ? 0.35 + Math.random() * 0.15 : 0.02 + flick;
-    l.beamMat.visible = l.active || (l.warn && Math.floor(t * 20) % 2 === 0);
-  }
+  for (const b of S.buttons) b.art.userData.state.pressed = b.down;
+  for (const b of S.echoButtons) b.art.userData.state.pressed = b.down;
+  for (const l of S.lasers) { l.art.userData.state.active = l.active; l.art.userData.state.warn = l.warn; }
   for (const p of S.phases) {
-    p.mat.opacity += ((p.solid ? 0.75 : 0.12) - p.mat.opacity) * (1 - Math.exp(-20 * dt));
-    p.mat.emissiveIntensity = p.solid ? 1.2 : 0.3;
+    p.art.userData.state.solid = p.solid;
     p.lineMat.opacity = p.solid ? 0.9 : 0.35 + 0.2 * Math.sin(t * 6);
     p.smat.opacity = p.solid ? 0.3 : 0.08;
   }
-  if (S.exitMesh) S.exitMesh.rotation.y += dt * 1.5;
 
   // afterimages
-  S.afterimages = S.afterimages.filter(m => {
-    m.userData.life -= dt; m.material.opacity = Math.max(0, m.userData.life) * 0.8;
-    m.position.x += (Math.random() - 0.5) * 0.05;
-    if (m.userData.life <= 0) { scene.remove(m); m.material.dispose(); return false; }
+  S.afterimages = S.afterimages.filter(a => {
+    a.life -= dt;
+    if (a.life <= 0) { removeArt(a.art); return false; }
+    if (a.kind === 'burst') a.art.userData.state.age = a.max - a.life;
+    else { a.art.userData.state.life = a.life / a.max; a.art.position.x += (Math.random() - 0.5) * 0.05; }
     return true;
   });
 
@@ -100,11 +92,13 @@ function updateCamera() {
   const target = tmpV.set(pos.x, pos.y + 1.6, pos.z);
   const cp = Math.cos(S.pitch);
   back.set(Math.sin(S.yaw) * cp, Math.sin(S.pitch), Math.cos(S.yaw) * cp);
+  // pull the camera in front of walls: test against the collision boxes (art may be any shape)
   let dist = 6.5;
-  ray.set(target, back); ray.far = dist;
-  const blockers = S.staticBlockers.concat(S.doors.filter(d => !d.open).map(d => d.mesh));
-  const hit = ray.intersectObjects(blockers, false)[0];
-  if (hit) dist = Math.max(0.8, hit.distance - 0.3);
+  camRay.set(target, back);
+  for (const s of S.solids) {
+    if ((s.door && s.door.open) || (s.phase && !s.phase.solid)) continue;
+    if (camRay.intersectBox(s, hitV)) dist = Math.min(dist, Math.max(0.8, hitV.distanceTo(target) - 0.3));
+  }
   camera.position.copy(target).addScaledVector(back, dist);
   if (S.shake > 0.001) camera.position.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(S.shake));
   camera.lookAt(target);

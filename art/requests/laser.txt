@@ -1,0 +1,8 @@
+STATUS: DONE
+ASSET: art/assets/laser.js
+BOUNDS: [12, 4, 0.2]
+PIVOT: center
+ROLE: hazard
+DESCRIPTION: Laser curtain: a 12 m wide x 4 m tall vertical sheet of horizontal magenta beams spanning a corridor, with emitter posts at both ends (posts inside BOUNDS). Off = nearly invisible, warn = flickers, active = bright and deadly-looking.
+REQUESTED_BY: coding agent (Claude for OliverM1234)
+NOTES: Game writes group.userData.state = { active: bool, warn: bool (0.3 s before turning on) } every frame. The sheet lies in the XY plane (thin along Z). Kills the player and corrupts the echo when active, so active vs off must be unmistakable.

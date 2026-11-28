@@ -2,15 +2,17 @@
 // dances, and shows an emote bubble.
 import * as THREE from 'three';
 import { S } from '../state.js';
-import { camera, ghostBody, ghostMat, ghostWire } from '../scene.js';
+import { camera, ghostBody } from '../scene.js';
+import { echoArt } from '../characters.js';
+import { overrideEchoAnim } from '../anim.js';
 
 const EMOTES = ['👋', 'zzz', 'lol', 'you good?', '( •_•)>⌐■-■', '*yawn*', '💅', 'any day now', '🕺', 'tick tock'];
 const IDLE_BEFORE = 2.5;
 
 const style = document.createElement('style');
 style.textContent = `
-  #emote { position:fixed; left:0; top:0; padding:4px 10px; border-radius:12px; background:rgba(62,242,255,.15);
-    border:1px solid #3ef2ff; color:#3ef2ff; font-size:15px; white-space:nowrap; pointer-events:none; opacity:0; }`;
+  #emote { position:fixed; left:0; top:0; padding:4px 10px; border-radius:12px; background:rgba(0,240,255,.15);
+    border:1px solid #00f0ff; color:#00f0ff; font-size:15px; white-space:nowrap; pointer-events:none; opacity:0; }`;
 document.head.appendChild(style);
 const el = document.createElement('div'); el.id = 'emote'; document.body.appendChild(el);
 
@@ -35,7 +37,8 @@ export function tick(dt) {
   ghostBody.rotation.y = k * 4;
   const sq = 0.1 * Math.sin(k * 12);
   ghostBody.scale.set(1 + sq, 1 - sq, 1 + sq);
-  ghostMat.opacity = 0.35 + Math.random() * 0.1; ghostWire.opacity = 0.25;
+  echoArt.userData.state.opacity = 1;       // fully visible while it shows off
+  overrideEchoAnim('dance');                // art/requests/echo.txt: dance (loop)
 
   if ((emoteT -= dt) <= 0) { emoteT = 3; el.textContent = EMOTES[Math.floor(Math.random() * EMOTES.length)]; }
   ghostBody.updateWorldMatrix(true, false);

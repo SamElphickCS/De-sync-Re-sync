@@ -1,0 +1,9 @@
+STATUS: DONE
+ASSET: art/assets/ambient_particles.js
+BOUNDS: [30, 12, 30]
+PIVOT: center
+ROLE: prop
+DESCRIPTION: Atmosphere around the player: sparse drifting data motes, dust and tiny glyph flecks filling the space, giving depth and a sense of being inside a machine. Subtle and small; never draws the eye from gameplay.
+ANIMATIONS: drift (loop): slow float and swirl; reacts to desyncState: at high desync/glitch the motes jitter, streak and briefly tint mint (never magenta).
+REQUESTED_BY: coding agent (Claude for OliverM1234)
+NOTES: Persistent; the game moves the group to the player every frame. Keep particles WORLD-anchored: read the group's world position in update() and wrap each particle inside a 30 x 12 x 30 m box around it, so walking through them feels like moving through still air rather than carrying them along. Use one THREE.Points or InstancedMesh (≈400-800 particles). Additive, depthWrite false, fog: true.

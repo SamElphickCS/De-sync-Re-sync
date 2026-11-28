@@ -1,0 +1,11 @@
+STATUS: DONE
+ASSET: art/assets/level_block.js
+BOUNDS: [2, 2, 2]
+PIVOT: bottom_center
+ROLE: platform
+DESCRIPTION: The building block for every wall, floor, ledge and stair in every level: a solid cyber-architecture slab (dark panels, subtle circuitry, glowing seams). Its top face is walkable and needs a grid-like surface pattern so players can judge distance and speed.
+REQUESTED_BY: coding agent (Claude for OliverM1234)
+NOTES: Size always comes from options.width/height/depth and varies hugely (0.5 m steps up to 12 x 1 x 44 m floors and 0.5 m-thick walls). Scale patterns in WORLD units (e.g. 2 m grid tiles via texture repeat = size / 2), never stretch them. About 10-15 blocks per level, so keep it cheap: cache shared textures at module level (the game may dispose them on level unload; three.js re-uploads automatically). No game-driven state. Camera often sits close to walls, so avoid very bright faces.
+REVISION 2026-11-28: Wall dressing and surface variants (contract §8).
+ANIMATIONS: circuit (loop): traces pulse slowly; firewall (loop): scrolling glitch pattern; all surfaces: neon strips breathe gently and flicker briefly when desyncState.glitch spikes.
+NOTES: Dress only wall faces that are at least 1.5 m tall AND at least 1 m wide (so the thin end faces beside doorways stay clean) with pipes, conduits, cable trays, vents, junction boxes and neon strips, as described in contract §8; vary it per block. Floors keep the 2 m grid readable. New options.surface: "default" | "grate" (open metal grating, for stairs, ledges and catwalks) | "hazard" (amber/black caution edging on top, for ledges and islands next to danger) | "circuit" (accent walls with brighter glowing circuit traces) | "firewall" (level 9's wall that the crash deletes: a glitching barrier that looks like it could be deleted; NOT magenta, use cyan/mint glitch). Unknown or missing surface = "default". Greebles may stick out up to 0.15 m past BOUNDS on wall faces only.

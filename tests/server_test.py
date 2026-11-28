@@ -153,11 +153,15 @@ class ServerSecurityTests(unittest.TestCase):
         conn.close()
 
     def test_authenticated_static_allowlist_and_hardening(self) -> None:
-        # Allowed files
+        # Allowed files (including merged origin/main 3D art/anim modules)
         for path, ctype_prefix in [
             ("/index-3d.html", "text/html"),
             ("/cli.html", "text/html"),
             ("/js/main.js", "application/javascript"),
+            ("/js/art.js", "application/javascript"),
+            ("/js/anim.js", "application/javascript"),
+            ("/art/assets/echo.js", "application/javascript"),
+            ("/art/materials.js", "application/javascript"),
             ("/css/cli.css", "text/css"),
         ]:
             conn = self._conn()
@@ -175,10 +179,12 @@ class ServerSecurityTests(unittest.TestCase):
             "/",
             "/index.html",
             "/server.py",
+            "/serve.py",
             "/README.md",
             "/tests/cli.test.mjs",
             "/art/CONTRACT.md",
             "/art/README.md",
+            "/art/requests/echo.txt",
             "/art/watch.mjs",
             "/art/materials.js.bak",
             "/js/",
@@ -541,12 +547,16 @@ class ServerSecurityTests(unittest.TestCase):
         for blocked_path in (
             "/index-3d.html",
             "/js/main.js",
+            "/js/art.js",
             "/js/features/cli.js",
+            "/art/assets/echo.js",
             "/art/materials.js",
+            "/art/requests/echo.txt",
             "/css/style3d.css",
             "/js/cli/../main.js",
             "/js/cli/%2e%2e/main.js",
             "/server.py",
+            "/serve.py",
             "/api/invite",
         ):
             c = self._conn()

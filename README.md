@@ -5,10 +5,12 @@ The world doesn't rewind. **You** do.
 
 ## Play
 
-No build step. The game uses ES modules, so it must be **served** (not opened as `file://`):
+No build step. The game uses ES modules, so it must be **served** (not opened as `file://`).
+Use the included no-cache server: plain `python3 -m http.server` lets the browser keep running **stale
+modules** after a `git pull`.
 
 ```bash
-python3 -m http.server 8765
+python3 serve.py
 ```
 
 - http://localhost:8765/index-3d.html: **main version** (Three.js, third person). Needs WebGL and internet
@@ -16,6 +18,8 @@ python3 -m http.server 8765
 - http://localhost:8765/index.html: 2D canvas prototype (frozen).
 
 ### Two-computer P1 + P2 co-op (built-in authenticated relay + Cloudflare Tunnel)
+
+> **Security note:** Always use `python3 server.py` (never unauthenticated `serve.py`) whenever exposing the game to P2 or `cloudflared`.
 
 To play P1 in your browser and let P2 control the Desync CLI from a second computer:
 
@@ -78,7 +82,8 @@ Each area is its own file so several people/agents can work in parallel without 
 | `js/input.js` | keyboard/mouse |
 | `js/debug.js` | `__oos` console hook for scripted playtests |
 | `js/features/` | optional features (narrator, taunts, replays, ...), one file each; they hook in via events |
-| `art/` | art assets |
+| `js/art.js` | `addArt(group)`: registers art assets for `update(time, desyncState)` + disposal on level unload |
+| `art/` | art assets; **read `art/CONTRACT.md` before adding or requesting art** |
 
 ## Mechanics
 

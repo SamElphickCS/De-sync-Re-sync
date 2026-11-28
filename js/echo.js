@@ -1,9 +1,10 @@
 // The echo: your position history, sampling it, and snapping back to it.
-import * as THREE from 'three';
 import { S } from './state.js';
 import { lerp } from './util.js';
 import { SNAP_COOLDOWN, SNAP_COST } from './config.js';
-import { scene, bodyGeo, afterMatBase } from './scene.js';
+import { addArt } from './art.js';
+import { createAsset as createAfterimage } from '../art/assets/afterimage.js';
+import { createAsset as createBurst } from '../art/assets/snap_burst.js';
 import { flashHud } from './hud.js';
 import { sfxSnap } from './audio.js';
 import { fail } from './game.js';
@@ -48,10 +49,14 @@ export function doSnap(opts = {}) {
     const s = direct
       ? { x: lerp(pos.x, target.x, f), y: lerp(pos.y, target.y, f), z: lerp(pos.z, target.z, f) }
       : sample(lerp(target.t, S.simTime, f));
-    const m = new THREE.Mesh(bodyGeo, afterMatBase.clone());
-    m.position.set(s.x, s.y, s.z); m.userData.life = 0.25 + 0.5 * (i / n);
-    scene.add(m); S.afterimages.push(m);
+    const art = addArt(createAfterimage()); art.position.set(s.x, s.y, s.z);
+    const max = 0.25 + 0.5 * (i / n);
+    S.afterimages.push({ art, life: max, max, kind: 'afterimage' });
   }
+  // burst where you re-appear (or launch from in rubberband mode; art/assets/snap_burst.js, 0.6 s)
+  const burstPos = rubberband ? pos : target;
+  const burst = addArt(createBurst()); burst.position.set(burstPos.x, burstPos.y, burstPos.z);
+  S.afterimages.push({ art: burst, life: 0.6, max: 0.6, kind: 'burst' });
 
   if (rubberband) {
     if (dist > 0.05) {
@@ -62,10 +67,11 @@ export function doSnap(opts = {}) {
   } else {
     S.stutterFrom.copy(pos); S.stutterUntil = performance.now() / 1000 + 0.14;
     pos.set(target.x, target.y, target.z);          // velocity is KEPT: snapping preserves momentum
-    S.history = [{ ...target, t: S.simTime }];      // echo re-anchors here; you can't chain snaps further back
+    // echo re-anchors here (you can't chain snaps further back); it stands still there, so zero its velocity
+    // (otherwise a mid-jump snap would leave the echo's animation stuck in 'fall')
+    S.history = [{ ...target, t: S.simTime, vx: 0, vy: 0, vz: 0 }];
     syncEcho();
   }
-
   S.lastSnap = S.simTime;
   S.desync += SNAP_COST;
 

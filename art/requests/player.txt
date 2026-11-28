@@ -1,0 +1,11 @@
+STATUS: DONE
+ASSET: art/assets/player.js
+BOUNDS: [0.6, 1.8, 0.6]
+PIVOT: bottom_center
+ROLE: player
+DESCRIPTION: The player: a sleek low-poly runner (humanoid or capsule-like) with a glowing visor on its +Z face. Must read clearly from a third-person camera ~6.5 m behind and above.
+REQUESTED_BY: coding agent (Claude for OliverM1234)
+NOTES: The game moves/rotates the group to face movement; animate children only (idle bob, visor flicker). Optional: brief part-jitter while desyncState.sinceSnap < 0.3. Neutral light grey/white body is allowed (no new hues).
+REVISION 2026-11-28: Add character animations (contract §7).
+ANIMATIONS: idle (loop): subtle breathing, visor flicker; run (loop): jog cycle, cadence scales with state.speed (6 m/s = normal); sprint (loop): state.speed >= 8, forward lean, pumping arms, longer stride; jump (once): crouch-and-launch into a tuck; fall (loop): arms out, slight flail; land (once): 0.15 s squash and recover; snap (once): 0.3 s glitch-reassemble, body parts snap back together after a snap.
+NOTES: Game writes state = { anim, animTime, speed } every frame (speed = horizontal m/s). The game still rotates the group to face movement.

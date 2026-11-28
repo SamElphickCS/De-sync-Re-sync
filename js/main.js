@@ -9,6 +9,8 @@ import { updateHUD } from './hud.js';
 import { setupInput } from './input.js';
 import { installDebugHook } from './debug.js';
 import { tickFeatures } from './features/index.js';
+import { updateArt } from './art.js';
+import { updateAnimations } from './anim.js';
 
 setupInput(canvas);
 
@@ -28,6 +30,8 @@ function frame(now) {
   }
   updateVisuals(dt, now / 1000);
   tickFeatures(dt, now / 1000);     // after visuals, so features can override meshes/camera
+  updateAnimations(dt);             // player/echo anim state (after features: taunts can request 'dance')
+  updateArt(now / 1000);            // art assets' userData.update(time, desyncState)
   updateHUD();
   if (composer) composer.render();
 }

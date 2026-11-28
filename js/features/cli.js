@@ -65,8 +65,8 @@ if (openBtn) {
     copyBtn.textContent = 'P2 LINK: STARTING...';
     Object.assign(copyBtn.style, {
       position: 'fixed',
-      left: '140px',
-      bottom: '16px',
+      left: '16px',
+      bottom: '46px',
       zIndex: '40',
       pointerEvents: 'auto',
       background: 'rgba(7,9,16,.75)',

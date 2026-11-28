@@ -1,0 +1,8 @@
+STATUS: DONE
+ASSET: art/assets/echo_pad.js
+BOUNDS: [1.6, 0.2, 1.6]
+PIVOT: bottom_center
+ROLE: echo_pad
+DESCRIPTION: Floor pad that only the ECHO can press (the player passes over it with no effect). Cyan, holographic; depresses and flares while the echo stands on it.
+REQUESTED_BY: coding agent (Claude for OliverM1234)
+NOTES: Game writes group.userData.state.pressed (bool) every frame. Should look clearly different from the amber player button. The game draws its own guide beam.

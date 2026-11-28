@@ -12,5 +12,12 @@ export default {
   ],
   doors: [{ box: [-1, 1, 0, 3, 6, 6.5], open: 0.4 }],
   echoButtons: [{ pos: [-3, 0, -4], doors: [0] }],
+  props: [
+    { asset: 'floor_marking', pos: [0, 0, 5.1], options: { kind: 'wait_here', width: 1.6, depth: 1.6 } },
+    { asset: 'floor_marking', pos: [-1.5, 0, 0.5], options: { kind: 'arrow', width: 1.2, depth: 2 } },
+    { asset: 'neon_sign', pos: [0, 2.6, -11.9], options: { text: 'SECTOR 05', width: 3, height: 0.8 } },
+    { asset: 'server_rack', pos: [5.55, 0, -8], rotY: -90, solid: true },
+    { asset: 'server_rack', pos: [5.55, 0, -7], rotY: -90, solid: true },
+  ],
   exit: [0, 0, 16],
 };

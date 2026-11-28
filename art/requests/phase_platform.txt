@@ -1,0 +1,8 @@
+STATUS: DONE
+ASSET: art/assets/phase_platform.js
+BOUNDS: [3, 0.3, 12]
+PIVOT: center
+ROLE: platform
+DESCRIPTION: A hard-light bridge that only exists while the player's echo stands in its shadow. Intangible = faint ghosted cyan outline; solid = bright cyan glass panels you would trust to walk on.
+REQUESTED_BY: coding agent (Claude for OliverM1234)
+NOTES: Game writes group.userData.state.solid (bool) every frame. Must fill options.width x options.height x options.depth (defaults = BOUNDS). The game draws the shadow marker on the floor below itself.
