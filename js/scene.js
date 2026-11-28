@@ -28,14 +28,43 @@ scene.fog = new THREE.Fog(0x0b0e14, 35, 115);
 
 export const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 600);
 
-scene.add(new THREE.HemisphereLight(0x9ab8ff, 0x0a0a14, 1.3));
-const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+export const hemiLight = new THREE.HemisphereLight(0x9ab8ff, 0x0a0a14, 1.3);
+scene.add(hemiLight);
+export const sun = new THREE.DirectionalLight(0xffffff, 2.2);
 sun.position.set(12, 30, -4);
 sun.target.position.set(0, 0, 6);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, near: 1, far: 90 });
 scene.add(sun, sun.target);
+
+export function applyThemeLighting(theme) {
+  if (theme === 'meadow') {
+    scene.background.setHex(0x78c8ff);
+    scene.fog.color.setHex(0x8fd6ff);
+    scene.fog.near = 55; scene.fog.far = 190;
+    hemiLight.color.setHex(0xb8e4ff); hemiLight.groundColor.setHex(0x4a7d43); hemiLight.intensity = 1.45;
+    sun.color.setHex(0xfff6e0); sun.intensity = 2.4; sun.position.set(18, 36, -8);
+  } else if (theme === 'desert') {
+    scene.background.setHex(0x3a2542);
+    scene.fog.color.setHex(0x7d4c55);
+    scene.fog.near = 50; scene.fog.far = 180;
+    hemiLight.color.setHex(0x9b6b8e); hemiLight.groundColor.setHex(0x8a5234); hemiLight.intensity = 1.25;
+    sun.color.setHex(0xffa463); sun.intensity = 2.3; sun.position.set(-28, 16, 18);
+  } else if (theme === 'winter') {
+    scene.background.setHex(0x0c172b);
+    scene.fog.color.setHex(0x132440);
+    scene.fog.near = 45; scene.fog.far = 165;
+    hemiLight.color.setHex(0x6e98d6); hemiLight.groundColor.setHex(0x283a54); hemiLight.intensity = 1.15;
+    sun.color.setHex(0xcce2ff); sun.intensity = 1.85; sun.position.set(14, 28, -14);
+  } else {
+    scene.background.setHex(0x0b0e14);
+    scene.fog.color.setHex(0x0b0e14);
+    scene.fog.near = 35; scene.fog.far = 115;
+    hemiLight.color.setHex(0x9ab8ff); hemiLight.groundColor.setHex(0x0a0a14); hemiLight.intensity = 1.3;
+    sun.color.setHex(0xffffff); sun.intensity = 2.2; sun.position.set(12, 30, -4);
+  }
+}
 
 export let composer = null, glitchPass = { uniforms: GlitchShader.uniforms };
 if (renderer) {

@@ -36,7 +36,8 @@ export const S = {
   failCount: 0, lastFail: '',
 
   // level contents (rebuilt by buildLevel)
-  solids: [], doors: [], buttons: [], echoButtons: [], lasers: [], spikes: [], phases: [],
-  staticBlockers: [], beams: [], levelGroup: null, disposables: [],
+  solids: [], doors: [], lifts: [], buttons: [], echoButtons: [], lasers: [], spikes: [], phases: [],
+  staticBlockers: [], beams: [], skyArt: null, levelGroup: null, disposables: [],
   exitMesh: null, exitLight: null, exitPos: new THREE.Vector3(),
+  groundBumpY: 0, echoBumpY: 0,
 };

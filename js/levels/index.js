@@ -27,8 +27,10 @@ import l07 from './07-shadow-bridge.js';
 import l08 from './08-slingshot.js';
 import l09 from './09-sync-fault.js';
 import main01 from './main-01.js';
+import main02 from './main-02.js';
+import main03 from './main-03.js';
 
 export const TEST_LEVELS = [l01, l02, l03, l04, l05, l06, l07, l08, l09];
-export const MAIN_LEVELS = [main01];
+export const MAIN_LEVELS = [main01, main02, main03];
 export const LEVEL_PACKS = { main: MAIN_LEVELS, test: TEST_LEVELS };
 export const LEVELS = TEST_LEVELS;
