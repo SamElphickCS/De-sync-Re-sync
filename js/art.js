@@ -12,9 +12,14 @@ import { S } from './state.js';
 import { echoCorrupt } from './echo.js';
 import { on } from './events.js';
 import { effectiveDelay, getDesyncColor } from './desync.js';
+import { glitchConfig } from './glitchConfig.js';
 
 const live = new Map();   // group -> { persistent }
-const desyncState = { desync: 0, corrupt: false, echoDelay: 0, color: 0x00f0ff, sinceSnap: Infinity, glitch: 0, state: 'menu' };
+const desyncState = {
+  desync: 0, corrupt: false, echoDelay: 0, color: 0x00f0ff,
+  sinceSnap: Infinity, glitch: 0, rawGlitch: 0,
+  playerGlitchCfg: glitchConfig.player, state: 'menu',
+};
 const failedUpdates = new WeakSet();
 
 export function addArt(group, parent = S.levelGroup, { persistent = false } = {}) {
@@ -51,7 +56,9 @@ export function updateArt(time) {
   desyncState.echoDelay = S.L ? effectiveDelay() : 0;
   desyncState.color = getDesyncColor();
   desyncState.sinceSnap = S.lastSnap < 0 ? Infinity : S.simTime - S.lastSnap;
-  desyncState.glitch = S.glitch + S.spike;
+  desyncState.rawGlitch = S.glitch + S.spike;
+  desyncState.glitch = glitchConfig.worldArt.enabled ? (S.glitch + S.spike) * glitchConfig.worldArt.intensity : 0;
+  desyncState.playerGlitchCfg = glitchConfig.player;
   desyncState.state = S.state;
   for (const g of live.keys()) {
     const update = g.userData.update;

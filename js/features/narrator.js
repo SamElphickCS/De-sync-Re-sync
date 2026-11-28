@@ -3,6 +3,7 @@
 // they show the PREVIOUS line). N toggles it.
 import { S } from '../state.js';
 import { on } from '../events.js';
+import { glitchConfig } from '../glitchConfig.js';
 
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
@@ -70,7 +71,10 @@ export function say(text, priority = 1) {
   // the out-of-sync part
   const lag = 0.35 + S.desync * 1.6 + Math.random() * 0.3;
   const subtitleFirst = Math.random() < 0.35;
-  const subText = glitchText(S.desync > 0.6 && lastLine ? lastLine : text, S.desync * 0.15);
+  const glitchProb = (glitchConfig.text.enabled && glitchConfig.text.narratorGlitchEnabled)
+    ? Math.min(0.85, S.desync * 0.15 * glitchConfig.text.narratorGlitchIntensity)
+    : 0;
+  const subText = glitchText(S.desync > 0.6 && lastLine ? lastLine : text, glitchProb);
   lastLine = text;
 
   const speak = () => {

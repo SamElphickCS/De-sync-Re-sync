@@ -8,6 +8,7 @@ import { scene, camera, glitchPass, player, ghost, ghostRingMat,
 import { echoArt, particlesArt } from './characters.js';
 import { removeArt } from './art.js';
 import { getDesyncColor, effectiveDelay, isSpatialActive } from './desync.js';
+import { glitchConfig } from './glitchConfig.js';
 
 const camRay = new THREE.Ray();
 const tmpV = new THREE.Vector3(), back = new THREE.Vector3(), hitV = new THREE.Vector3(), modeCol = new THREE.Color();
@@ -75,12 +76,30 @@ export function updateVisuals(dt, t) {
     return true;
   });
 
-  // glitch (the more desynced you are, the glitchier everything gets)
-  S.glitch = Math.max(0, S.glitch - dt * 2.2);
-  if (Math.random() < 0.004 + S.desync * 0.03) S.spike = 0.3 + Math.random() * (0.3 + S.desync * 0.5);
+  // glitch (parameterized via glitchConfig: screen flashes, optional ambient/spikes, and shader sub-effects)
+  const sf = glitchConfig.screenFlash;
+  const sa = glitchConfig.screenAmbient;
+  const ss = glitchConfig.screenShader;
+  S.glitch = Math.max(0, S.glitch - dt * sf.decayRate);
+  if (sa.enabled && sa.spikesEnabled) {
+    if (Math.random() < (0.004 + S.desync * 0.03) * sa.spikeRate) {
+      S.spike = (0.3 + Math.random() * (0.3 + S.desync * 0.5)) * sa.spikeIntensity;
+    }
+  }
   S.spike *= Math.exp(-12 * dt);
-  glitchPass.uniforms.amount.value = Math.min(1.3, S.glitch + S.spike + 0.03 + S.desync * 0.12 + (corrupt ? 0.15 : 0));
+  const flashAmt = sf.enabled ? S.glitch * sf.intensity : 0;
+  const ambientAmt = sa.enabled
+    ? (S.spike + sa.baseline + S.desync * sa.desyncScale + (corrupt ? sa.corruptBoost : 0)) * sa.intensity
+    : 0;
+  glitchPass.uniforms.amount.value = Math.min(1.5, flashAmt + ambientAmt);
   glitchPass.uniforms.time.value = t;
+  glitchPass.uniforms.uSliceAmount.value = ss.sliceTearEnabled ? ss.sliceTearIntensity : 0;
+  glitchPass.uniforms.uSliceBands.value = ss.sliceBands;
+  glitchPass.uniforms.uRgbAmount.value = ss.rgbSplitEnabled ? ss.rgbSplitIntensity : 0;
+  glitchPass.uniforms.uRgbBase.value = ss.rgbSplitEnabled ? ss.rgbSplitBase : 0;
+  glitchPass.uniforms.uNoiseAmount.value = ss.noiseEnabled ? ss.noiseIntensity : 0;
+  glitchPass.uniforms.uScanlineAmount.value = ss.scanlinesEnabled ? ss.scanlinesIntensity : 0;
+  glitchPass.uniforms.uTintAmount.value = ss.tintEnabled ? ss.tintIntensity : 0;
   S.shake *= Math.exp(-8 * dt);
 
   updateCamera();
@@ -100,9 +119,13 @@ function updateCamera() {
     if (camRay.intersectBox(s, hitV)) dist = Math.min(dist, Math.max(0.8, hitV.distanceTo(target) - 0.3));
   }
   camera.position.copy(target).addScaledVector(back, dist);
-  if (S.shake > 0.001) camera.position.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(S.shake));
+  const shakeScale = glitchConfig.camera.shakeEnabled ? glitchConfig.camera.shakeIntensity : 0;
+  if (S.shake > 0.001 && shakeScale > 0) {
+    camera.position.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(S.shake * shakeScale));
+  }
   camera.lookAt(target);
-  camera.fov = 70 + S.glitch * 14; camera.updateProjectionMatrix();
+  const fovPunch = glitchConfig.camera.fovPunchEnabled ? S.glitch * 14 * glitchConfig.camera.fovPunchIntensity : 0;
+  camera.fov = 70 + fovPunch; camera.updateProjectionMatrix();
   // guide beams would fill the screen if the camera sits right next to one
   for (const b of S.beams) b.visible = Math.hypot(b.position.x - camera.position.x, b.position.z - camera.position.z) > 3;
 }

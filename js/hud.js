@@ -3,6 +3,7 @@ import { S } from './state.js';
 import { $ } from './util.js';
 import { SNAP_COST } from './config.js';
 import { echoCorrupt } from './echo.js';
+import { glitchConfig } from './glitchConfig.js';
 
 let bannerTimer = 0;
 export function banner(text, ms) {
@@ -11,6 +12,7 @@ export function banner(text, ms) {
 }
 
 export function flashHud() {
+  if (!(glitchConfig.text.enabled && glitchConfig.text.hudShakeEnabled)) return;
   document.body.classList.remove('glitching'); void document.body.offsetWidth; document.body.classList.add('glitching');
 }
 

@@ -6,12 +6,18 @@ import { loadLevel } from './game.js';
 import { audio } from './audio.js';
 import { hideOverlay } from './hud.js';
 import { emit } from './events.js';
+import { isDevToolsOpen, toggleDevTools } from './features/devtools.js';
 
 export function setupInput(canvas) {
   const locked = () => document.pointerLockElement === canvas;
   const lock = () => { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} };
 
   addEventListener('keydown', e => {
+    if (e.code === 'Escape' && isDevToolsOpen()) {
+      toggleDevTools(false);
+      return;
+    }
+    if (e.target && e.target.closest && e.target.closest('#devtools')) return;
     if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
     if (e.repeat) return;
     S.keys.add(e.code);
@@ -21,7 +27,8 @@ export function setupInput(canvas) {
     if (e.code === 'KeyQ' || e.code === 'KeyE') S.wantSnap = true;
     if (e.code === 'Space') S.jumpBuffer = 0.12;
     if (e.code === 'KeyR') loadLevel(S.levelIdx);
-    const n = parseInt(e.key, 10); if (n >= 1 && n <= LEVELS.length) loadLevel(n - 1);
+    const n = parseInt(e.key, 10);
+    if (n >= 1 && n <= LEVELS.length && !S.keys.has('KeyL') && !S.keys.has('KeyT')) loadLevel(n - 1);
   });
   addEventListener('keyup', e => S.keys.delete(e.code));
   addEventListener('blur', () => S.keys.clear());
