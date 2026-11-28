@@ -68,31 +68,20 @@ export const sideMat = new THREE.MeshStandardMaterial({ color: 0x10141f, roughne
 export const edgeMat = new THREE.LineBasicMaterial({ color: 0x2d8fb3, transparent: true, opacity: 0.55 });
 
 // ---- player ----
+// capsule used for snap afterimages (a game effect, not requested art)
 export const bodyGeo = new THREE.CapsuleGeometry(HALF_W, HEIGHT - 2 * HALF_W, 4, 14);
 bodyGeo.translate(0, HEIGHT / 2, 0);
-export const visorGeo = new THREE.BoxGeometry(0.42, 0.12, 0.12);
 
+// game-owned transform; the player art (art/assets/player.js) is attached in js/characters.js
 export const player = new THREE.Group();
-{
-  const body = new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ color: 0xf2f5ff, emissive: 0x1a1a33, roughness: 0.4 }));
-  body.castShadow = true;
-  const visor = new THREE.Mesh(visorGeo, new THREE.MeshBasicMaterial({ color: 0x00f0ff }));
-  visor.position.set(0, 1.5, 0.26);
-  player.add(body, visor);
-}
 scene.add(player);
 
 // ---- echo (ghost) ----
 export const CYAN = new THREE.Color(0x00f0ff), RED = new THREE.Color(0xff0055);
-export const ghostMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.35,
-  depthWrite: false, blending: THREE.AdditiveBlending });
-export const ghostWire = new THREE.MeshBasicMaterial({ color: 0x00f0ff, wireframe: true, transparent: true, opacity: 0.25, depthWrite: false });
 export const ghostRingMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false });
 export const ghost = new THREE.Group();
-export const ghostBody = new THREE.Group();   // body parts only (animated by taunts); the ring stays on the floor
+export const ghostBody = new THREE.Group();   // holds the echo art (js/characters.js); animated by taunts. The ring stays on the floor
 {
-  ghostBody.add(new THREE.Mesh(bodyGeo, ghostMat), new THREE.Mesh(bodyGeo, ghostWire));
-  const v = new THREE.Mesh(visorGeo, ghostMat); v.position.set(0, 1.5, 0.26); ghostBody.add(v);
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.55, 32), ghostRingMat);
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03;
   ghost.add(ghostBody, ring);

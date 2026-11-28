@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { S } from './state.js';
 import { lerp, lerpAngle } from './util.js';
 import { sample, echoCorrupt } from './echo.js';
-import { scene, camera, glitchPass, player, ghost, ghostMat, ghostWire, ghostRingMat,
+import { scene, camera, glitchPass, player, ghost, ghostRingMat,
   tetherGeo, tetherMat, TETHER_N, CYAN, RED } from './scene.js';
+import { echoArt } from './characters.js';
 
 const ray = new THREE.Raycaster();
 const tmpV = new THREE.Vector3(), back = new THREE.Vector3();
@@ -29,9 +30,8 @@ export function updateVisuals(dt, t) {
   if (Math.hypot(echo.vx, echo.vz) > 0.5) ghost.rotation.y = Math.atan2(echo.vx, echo.vz);
   const near = Math.hypot(echo.x - pos.x, echo.y - pos.y, echo.z - pos.z) < 0.4;
   const col = corrupt ? RED : CYAN;
-  ghostMat.color.copy(col); ghostWire.color.copy(col); ghostRingMat.color.copy(col); tetherMat.color.copy(col);
-  ghostMat.opacity = (near ? 0.08 : 0.28) + Math.random() * 0.12;
-  ghostWire.opacity = near ? 0.05 : 0.22;
+  ghostRingMat.color.copy(col); tetherMat.color.copy(col);
+  echoArt.userData.state.opacity = near ? 0.25 : 1;     // art turns magenta itself via desyncState.corrupt
 
   // tether
   const arr = tetherGeo.attributes.position.array, t0 = Math.max(S.history[0].t, S.simTime - L.delay);
@@ -41,31 +41,20 @@ export function updateVisuals(dt, t) {
   }
   tetherGeo.attributes.position.needsUpdate = true;
 
-  // doors
+  // per-instance state for art assets (art/CONTRACT.md §6); the assets animate themselves in update()
   for (const d of S.doors) {
     d.amount += ((d.open ? 1 : 0) - d.amount) * (1 - Math.exp(-18 * dt));
-    const s = Math.max(0.03, 1 - d.amount);
-    d.mesh.scale.y = s; d.mesh.position.y = d.top - d.h * s / 2;
-    const remaining = d.openUntil - S.simTime;
-    if (d.open) d.mat.emissive.setHex(remaining < 0.5 && Math.floor(t * 16) % 2 ? 0xff0055 : 0x00ff88);
-    else d.mat.emissive.setHex(0xff0055);
+    d.art.userData.state.open = d.amount;
+    d.art.userData.state.closingSoon = d.open && d.openUntil - S.simTime < 0.5;
   }
-  for (const b of [...S.buttons, ...S.echoButtons]) {
-    b.mat.emissiveIntensity = b.down ? 2.5 : 0.6 + 0.3 * Math.sin(t * 4);
-    b.mesh.position.y = b.y + (b.down ? 0.04 : 0.1);
-  }
-  for (const l of S.lasers) {
-    const flick = l.warn ? (Math.floor(t * 20) % 2 ? 0.2 : 0.02) : 0;
-    l.mat.opacity = l.active ? 0.35 + Math.random() * 0.15 : 0.02 + flick;
-    l.beamMat.visible = l.active || (l.warn && Math.floor(t * 20) % 2 === 0);
-  }
+  for (const b of S.buttons) b.art.userData.state.pressed = b.down;
+  for (const b of S.echoButtons) b.art.userData.state.pressed = b.down;
+  for (const l of S.lasers) { l.art.userData.state.active = l.active; l.art.userData.state.warn = l.warn; }
   for (const p of S.phases) {
-    p.mat.opacity += ((p.solid ? 0.75 : 0.12) - p.mat.opacity) * (1 - Math.exp(-20 * dt));
-    p.mat.emissiveIntensity = p.solid ? 1.2 : 0.3;
+    p.art.userData.state.solid = p.solid;
     p.lineMat.opacity = p.solid ? 0.9 : 0.35 + 0.2 * Math.sin(t * 6);
     p.smat.opacity = p.solid ? 0.3 : 0.08;
   }
-  if (S.exitMesh) S.exitMesh.rotation.y += dt * 1.5;
 
   // afterimages
   S.afterimages = S.afterimages.filter(m => {

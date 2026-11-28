@@ -89,7 +89,13 @@ export function say(text, priority = 1) {
 let introduced = -1, idleSaid = false;
 on('levelStart', ({ index }) => {
   idleSaid = false;
-  if (index !== introduced) { introduced = index; setTimeout(() => say(INTROS[index] || pick(LINES.win), 2), 600); }
+  if (index === introduced) return;
+  introduced = index;
+  setTimeout(() => {
+    // the title screen loads level 1 behind it: don't narrate, and don't let a stale intro play on a later level
+    if (S.state === 'menu' || S.levelIdx !== index) { if (introduced === index) introduced = -1; return; }
+    say(INTROS[index] || pick(LINES.win), 2);
+  }, 600);
 });
 on('fail', ({ reason }) => say(pick(LINES[reason] || LINES.DESYNCED), 2));
 on('win', () => say(pick(LINES.win), 2));

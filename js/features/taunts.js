@@ -2,7 +2,8 @@
 // dances, and shows an emote bubble.
 import * as THREE from 'three';
 import { S } from '../state.js';
-import { camera, ghostBody, ghostMat, ghostWire } from '../scene.js';
+import { camera, ghostBody } from '../scene.js';
+import { echoArt } from '../characters.js';
 
 const EMOTES = ['👋', 'zzz', 'lol', 'you good?', '( •_•)>⌐■-■', '*yawn*', '💅', 'any day now', '🕺', 'tick tock'];
 const IDLE_BEFORE = 2.5;
@@ -35,7 +36,7 @@ export function tick(dt) {
   ghostBody.rotation.y = k * 4;
   const sq = 0.1 * Math.sin(k * 12);
   ghostBody.scale.set(1 + sq, 1 - sq, 1 + sq);
-  ghostMat.opacity = 0.35 + Math.random() * 0.1; ghostWire.opacity = 0.25;
+  echoArt.userData.state.opacity = 1;       // fully visible while it shows off
 
   if ((emoteT -= dt) <= 0) { emoteT = 3; el.textContent = EMOTES[Math.floor(Math.random() * EMOTES.length)]; }
   ghostBody.updateWorldMatrix(true, false);

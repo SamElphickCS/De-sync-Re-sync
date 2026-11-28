@@ -1,12 +1,13 @@
 // Fake crash for levels with a `crash` block (level 9). Touching the trigger freezes the game behind a
 // SYNC FAULT screen. Any key "restarts" (and fails again); Q snaps you back to before the crash,
 // and the crash turns out to have deleted the wall in your way.
-import * as THREE from 'three';
 import { S } from '../state.js';
 import { on, emit } from '../events.js';
 import { flashHud } from '../hud.js';
 import { overlapsAt } from '../physics.js';
 import { aabb } from '../level.js';
+import { addArt, removeArt } from '../art.js';
+import { createAsset as createExit } from '../../art/assets/exit.js';
 
 const style = document.createElement('style');
 style.textContent = `
@@ -47,10 +48,8 @@ on('levelStart', ({ level }) => {
   hide(); crashed = false; ring = null;
   trigger = level.crash ? aabb(level.crash.trigger) : null;
   if (level.crash && level.crash.fakeExit) {
-    const geo = new THREE.TorusGeometry(1, 0.08, 12, 48), mat = new THREE.MeshBasicMaterial({ color: 0x00ff88 });
-    ring = new THREE.Mesh(geo, mat);
-    ring.position.set(level.crash.fakeExit[0], level.crash.fakeExit[1] + 1.3, level.crash.fakeExit[2]);
-    S.levelGroup.add(ring); S.disposables.push(geo, mat);
+    ring = addArt(createExit());                     // looks exactly like the real exit
+    ring.position.set(...level.crash.fakeExit);
   }
 });
 
@@ -87,7 +86,7 @@ function recover() {
   meshes.forEach(m => S.levelGroup.remove(m));
   S.staticBlockers = S.staticBlockers.filter(m => !meshes.includes(m));
   S.solids = S.solids.filter(s => !solids.includes(s));
-  if (ring) { S.levelGroup.remove(ring); ring = null; }
+  if (ring) { removeArt(ring); ring = null; }
   S.glitch = 1.3; flashHud();
   S.state = 'play'; S.wantSnap = true;            // snap back to before the crash
   emit('crashRecovered');
@@ -104,5 +103,4 @@ on('step', () => {
 });
 
 export function tick(dt) {
-  if (ring) ring.rotation.y += dt * 1.5;
 }
