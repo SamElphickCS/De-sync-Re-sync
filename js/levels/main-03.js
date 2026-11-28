@@ -7,13 +7,13 @@ export default {
   boxes: [
     [-6, 6, -3.5, 0, -10, 44, 'island_winter'],
     // Thin wooden board barriers extending 3.5m past BOTH island sides & 5m tall (cannot jump around!)
-    [-9.5, 9.5, 0, 5.0, 6, 6.32, 'wood_wall'],
+    [-9.5, 9.5, -0.2, 5.0, 6, 6.32, 'wood_wall'],
     // Thick snowy center pillar (2.5m thick: stays solid) flanked by wide thin wooden board wings
     [-2.0, 2.0, 0, 5.0, 14, 16.5, 'island_winter'],
-    [-9.5, -2.0, 0, 5.0, 15, 15.32, 'wood_wall'],
-    [2.0, 9.5, 0, 5.0, 15, 15.32, 'wood_wall'],
+    [-9.5, -2.0, -0.2, 5.0, 15, 15.32, 'wood_wall'],
+    [2.0, 9.5, -0.2, 5.0, 15, 15.32, 'wood_wall'],
     // Final thin wooden board barrier
-    [-9.5, 9.5, 0, 5.0, 26, 26.32, 'wood_wall'],
+    [-9.5, 9.5, -0.2, 5.0, 26, 26.32, 'wood_wall'],
   ],
   props: [
     { asset: 'floor_marking', pos: [0, 0, 1.5], options: { kind: 'arrow', width: 1.4, depth: 2.4 } },

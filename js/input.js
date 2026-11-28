@@ -54,8 +54,8 @@ export function setupInput(canvas) {
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('mousemove', e => {
     if (!locked() && !(e.buttons & 1)) return;
-    S.yaw -= e.movementX * 0.0025;
-    S.pitch = Math.max(-0.25, Math.min(1.2, S.pitch + e.movementY * 0.0025));
+    S.yaw -= e.movementX * 0.0012;
+    S.pitch = Math.max(-0.25, Math.min(1.2, S.pitch + e.movementY * 0.0012));
   });
 
   const startPack = (pack) => (e) => {
