@@ -98,8 +98,13 @@ export function getDesyncState() {
     tickScale: d.tickScale,
     gridSize: d.gridSize,
     desync: S.desync,
+    levelPack: S.levelPack,
     levelIdx: S.levelIdx,
     levelName: S.L ? S.L.name : '',
+    temporalActive: Boolean(d.temporalActive),
+    spatialStage: d.spatialStage,
+    spatialLeft: d.spatialStage === 1 ? Math.max(0, +(d.spatialExpiresAt - S.simTime).toFixed(2)) : 0,
+    underclockThinWall: Boolean(d.underclockThinWall),
     pos: [S.pos.x, S.pos.y, S.pos.z],
     echo: [S.echo.x, S.echo.y, S.echo.z],
   };

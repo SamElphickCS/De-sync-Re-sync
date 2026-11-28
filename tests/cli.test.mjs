@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { COMMANDS, getPayloads } from '../js/cli/commands.js';
+import { COMMANDS, getPayloads, isAbilityUnlocked } from '../js/cli/commands.js';
 import { createRunner, tokenize, createHistory } from '../js/cli/runner.js';
 import { createBus } from '../js/cli/bus.js';
 
@@ -11,13 +11,17 @@ function makeMockApi() {
   let state = {
     mode: 'temporal', color: colors.temporal, delay: 2, spatialOffset: [0, 0, 0],
     rubberbandPower: 14, frozen: false, invincibleLeft: 0, extraJumps: 0,
-    tickScale: 1, gridSize: 0, desync: 0.25, levelIdx: 0, levelName: 'ECHO',
+    tickScale: 1, gridSize: 0, desync: 0.25, levelPack: 'main', levelIdx: 0, levelName: 'ECHO',
+    temporalActive: false, spatialStage: 0, spatialLeft: 0, underclockThinWall: false,
     pos: [1, 0, 2], echo: [0, 0, 0],
   };
   const snaps = [];
+  const calls = [];
   return {
     snaps,
+    calls,
     DESYNC_COLORS: colors,
+    setLevel(i) { state.levelIdx = i; },
     getDesyncState: () => ({ ...state, spatialOffset: [...state.spatialOffset] }),
     setDesync(patch) {
       if (patch.invincibleSec !== undefined) {
@@ -31,11 +35,36 @@ function makeMockApi() {
       return this.getDesyncState();
     },
     triggerSnap(opts) { snaps.push(opts || {}); },
+    toggleTemporalAnchor() {
+      calls.push('temporal');
+      state.temporalActive = !state.temporalActive;
+      state.mode = 'temporal';
+      return state.temporalActive ? 'TEMPORAL DESYNC ACTIVE' : 'TEMPORAL SNAP';
+    },
+    stepSpatialDesync() {
+      calls.push('spatial');
+      state.spatialStage = state.spatialStage === 0 ? 1 : 0;
+      state.mode = state.spatialStage ? 'spatial' : 'temporal';
+      return state.spatialStage ? 'SPATIAL PINNED' : 'SPATIAL SLINGSHOT';
+    },
+    toggleUnderclock() {
+      calls.push('underclock');
+      state.underclockThinWall = !state.underclockThinWall;
+      state.mode = state.underclockThinWall ? 'underclock' : 'temporal';
+      return state.underclockThinWall ? 'UNDERCLOCK' : 'TICKRATE RESTORED';
+    },
+    toggleInvincible() {
+      calls.push('invincible');
+      state.invincibleLeft = state.invincibleLeft > 0 ? 0 : 2.5;
+      state.mode = state.invincibleLeft > 0 ? 'invincible' : 'temporal';
+      return state.invincibleLeft > 0 ? 'I-FRAMES ACTIVE' : 'I-FRAMES OFF';
+    },
     resetDesync() {
       state = {
         ...state, mode: 'temporal', color: colors.temporal, delay: 2,
         spatialOffset: [0, 0, 0], rubberbandPower: 14, frozen: false,
         invincibleLeft: 0, extraJumps: 0, tickScale: 1, gridSize: 0,
+        temporalActive: false, spatialStage: 0, spatialLeft: 0, underclockThinWall: false,
       };
       return this.getDesyncState();
     },
@@ -46,11 +75,47 @@ function makeMockApi() {
 assert.deepEqual(tokenize('spatial 1 -2 3.5'), ['spatial', '1', '-2', '3.5']);
 assert.deepEqual(tokenize('help "spatial"'), ['help', 'spatial']);
 
-// 2. Parsing, alias resolution, dispatch & defaults
+// 2. Level-by-level ability unlocking & hotkey dispatch
 const runner = createRunner(COMMANDS);
 const api = makeMockApi();
 
-let r = runner.execute('t 4.5', api);
+// Level 0: only temporal unlocked
+let r = runner.execute('temporal', api);
+assert.equal(r.ok, true);
+assert.equal(api.calls.at(-1), 'temporal');
+assert.equal(r.state.temporalActive, true);
+for (const lockedCmd of ['spatial', 'underclock', 'invincible', 'rubberband']) {
+  const blocked = runner.execute(lockedCmd, api);
+  assert.equal(blocked.ok, false);
+  assert.match(blocked.error, /ACCESS_DENIED/);
+}
+
+// Level 1: temporal + spatial (+ rubberband) unlocked; underclock + invincible locked
+api.setLevel(1);
+r = runner.execute('spatial', api);
+assert.equal(r.ok, true);
+assert.equal(api.calls.at(-1), 'spatial');
+assert.equal(r.state.spatialStage, 1);
+assert.equal(runner.execute('underclock', api).ok, false);
+assert.equal(runner.execute('invincible', api).ok, false);
+
+// Level 2: temporal + spatial + underclock unlocked; invincible locked
+api.setLevel(2);
+r = runner.execute('underclock', api);
+assert.equal(r.ok, true);
+assert.equal(api.calls.at(-1), 'underclock');
+assert.equal(r.state.underclockThinWall, true);
+assert.equal(runner.execute('invincible', api).ok, false);
+
+// Level 3: all 4 unlocked
+api.setLevel(3);
+r = runner.execute('invincible', api);
+assert.equal(r.ok, true);
+assert.equal(api.calls.at(-1), 'invincible');
+assert.equal(r.state.invincibleLeft, 2.5);
+
+// 3. Explicit numeric overrides, alias resolution & other commands
+r = runner.execute('t 4.5', api);
 assert.equal(r.ok, true);
 assert.equal(r.state.mode, 'temporal');
 assert.equal(r.state.delay, 4.5);
@@ -115,8 +180,8 @@ r = runner.execute('cls', api);
 assert.equal(r.ok, true);
 assert.equal(r.clear, true);
 
-// 3. Arg validation & errors
-assert.equal(runner.execute('spatial', api).ok, false);
+// 4. Arg validation & errors
+assert.equal(runner.execute('spatial', { ...api, stepSpatialDesync: undefined }).ok, false);
 assert.equal(runner.execute('temporal nope', api).ok, false);
 assert.equal(runner.execute('temporal 99', api).ok, false);
 assert.equal(runner.execute('overload 1.5', api).ok, false);
@@ -125,11 +190,11 @@ assert.equal(runner.execute('snap bogus', api).ok, false);
 assert.equal(runner.execute('reset extra', api).ok, false);
 assert.equal(runner.execute('doesnotexist', api).ok, false);
 
-// 4. Auto-generated help & custom command registration
+// 5. Auto-generated help & custom command registration
 r = runner.execute('help', api);
 assert.equal(r.ok, true);
 assert.match(r.text, /temporal/);
-assert.match(r.text, /spatial <x> \[y=0\] \[z=0\]/);
+assert.match(r.text, /spatial \[x\] \[y=0\] \[z=0\]/);
 
 r = runner.execute('help spatial', api);
 assert.match(r.text, /Aliases: sp, offset/);
@@ -168,11 +233,22 @@ assert.deepEqual(gotB, [{ type: 'cmd', line: 'freeze' }]);
 busA.close();
 busB.close();
 
-// 7. Data-driven payload deck extraction
+// 8. Data-driven payload deck extraction & unlock helper
 const payloads = getPayloads(runner.list());
-assert.equal(payloads.some(p => p.group === 'EXPLOITS' && p.label === 'TIME_LAG' && p.fill === 'temporal 2'), true);
-assert.equal(payloads.some(p => p.group === 'TRIGGERS' && p.label === 'FORCE_SNAP' && p.fill === 'snap'), true);
-assert.equal(payloads.some(p => p.group === 'TRIGGERS' && p.label === 'RUBBER_LAUNCH' && p.fill === 'snap rb'), true);
+const abilities = payloads.filter(p => p.group === 'ABILITIES');
+assert.deepEqual(
+  abilities.map(p => [p.key, p.name, p.unlockIdx]),
+  [
+    ['1', 'temporal', 0],
+    ['2', 'spatial', 1],
+    ['3', 'underclock', 2],
+    ['4', 'invincible', 3],
+  ],
+);
+assert.equal(payloads.some(p => p.group === 'SYSTEM' && p.key === '0' && p.label === 'RESYNC' && p.fill === 'reset'), true);
 assert.equal(payloads.some(p => p.fill === 'grav' || p.label === 'GRAVITY'), false); // custom cmd without fill skipped
+assert.equal(isAbilityUnlocked(abilities[0], { levelIdx: 0 }), true);
+assert.equal(isAbilityUnlocked(abilities[1], { levelIdx: 0 }), false);
+assert.equal(isAbilityUnlocked(abilities[1], { levelIdx: 1 }), true);
 
 console.log('cli.test.mjs: all assertions passed');

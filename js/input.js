@@ -33,10 +33,10 @@ export function setupInput(canvas) {
     if (!S.keys.has('KeyL') && !S.keys.has('KeyT')) {
       if (S.levelPack === 'main') {
         let msg = '';
-        if (n === 1) msg = toggleTemporalAnchor();
-        else if (n === 2) msg = stepSpatialDesync();
-        else if (n === 3) msg = toggleUnderclock();
-        else if (n === 4) msg = toggleInvincible();
+        if (n === 1 && S.levelIdx >= 0) msg = toggleTemporalAnchor();
+        else if (n === 2 && S.levelIdx >= 1) msg = stepSpatialDesync();
+        else if (n === 3 && S.levelIdx >= 2) msg = toggleUnderclock();
+        else if (n === 4 && S.levelIdx >= 3) msg = toggleInvincible();
         if (msg) banner(msg, 900);
       } else if (n >= 1 && n <= levels.length) {
         loadLevel(n - 1);

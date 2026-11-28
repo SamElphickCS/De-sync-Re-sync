@@ -19,9 +19,12 @@ export function flashHud() {
 export function updateHUD() {
   const L = S.L; if (!L) return;
   const buf = Math.min(L.delay, S.simTime - S.history[0].t);
+  const slots = ['[1] TEMPORAL', '[2] SPATIAL', '[3] UNDERCLOCK', '[4] I-FRAMES']
+    .slice(0, Math.min(4, S.levelIdx + 1))
+    .join(' · ');
   let barPct = S.levelPack === 'main' ? 0 : (buf / L.delay * 100);
   let statusText = S.levelPack === 'main'
-    ? 'NO DESYNC ACTIVE · [1] TEMPORAL · [2] SPATIAL · [3] UNDERCLOCK'
+    ? `NO DESYNC ACTIVE · ${slots}`
     : (buf >= L.delay - 1e-3
       ? `ECHO −${L.delay.toFixed(1)}s · READY`
       : `ECHO ANCHORED · ${buf.toFixed(1)} / ${L.delay.toFixed(1)}s`);
@@ -47,7 +50,7 @@ export function updateHUD() {
   $('barfill').style.width = barPct + '%';
   $('bufLabel').textContent = statusText;
   $('keys').textContent = S.levelPack === 'main'
-    ? '[1] TEMPORAL · [2] SPATIAL · [3] UNDERCLOCK · [Q] SNAP · [R] RESTART · [M] MENU'
+    ? `${slots} · [Q] SNAP · [R] RESTART · [M] MENU`
     : '[Q] / CLICK SNAP · [R] RESTART · [1-9] TEST LVL · [M] MENU';
   $('dbarfill').style.width = Math.min(100, S.desync * 100) + '%';
   $('desyncLabel').textContent = `DESYNC ${Math.round(S.desync * 100)}%` + (S.desync + SNAP_COST > 1.001 ? ' · NEXT SNAP OVERLOADS' : '');

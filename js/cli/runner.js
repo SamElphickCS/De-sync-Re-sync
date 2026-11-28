@@ -1,5 +1,5 @@
 // Command parser, arg coercion/validation, help generator, autocomplete, history, dispatch.
-import { COMMANDS } from './commands.js';
+import { COMMANDS, isAbilityUnlocked } from './commands.js';
 
 export function tokenize(line) {
   const tokens = [];
@@ -157,6 +157,17 @@ export function createRunner(initialCommands = COMMANDS) {
     const [head, ...rawArgs] = tokens;
     const cmd = resolve(head);
     if (!cmd) return { ok: false, error: `Unknown command "${head}". Type "help".` };
+
+    if (cmd.unlockIdx != null && typeof api.getDesyncState === 'function') {
+      const st = api.getDesyncState();
+      if (!isAbilityUnlocked(cmd, st)) {
+        return {
+          ok: false,
+          error: `ACCESS_DENIED :: ${cmd.label || cmd.name.toUpperCase()} LOCKED (UNLOCKS LVL ${cmd.unlockIdx + 1})`,
+          state: st,
+        };
+      }
+    }
 
     const specs = cmd.args || [];
     if (rawArgs.length > specs.length) {
