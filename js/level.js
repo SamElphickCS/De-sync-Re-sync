@@ -75,7 +75,7 @@ export function buildLevel(L) {
   if (S.levelGroup) { emit('levelUnload'); scene.remove(S.levelGroup); S.disposables.forEach(d => d.dispose()); }
   S.disposables = []; S.levelGroup = new THREE.Group(); scene.add(S.levelGroup);
   S.solids = []; S.doors = []; S.buttons = []; S.echoButtons = []; S.lasers = []; S.spikes = []; S.phases = [];
-  S.staticBlockers = []; S.beams = [];
+  S.staticBlockers = []; S.beams = []; S.exitLight = null;
 
   for (const b of L.boxes) { S.staticBlockers.push(addBox(b)); S.solids.push(aabb(b)); }
 
@@ -124,6 +124,7 @@ export function buildLevel(L) {
   S.exitPos.set(...L.exit);
   S.exitMesh = addArt(createExit()); S.exitMesh.position.copy(S.exitPos);
   const light = new THREE.PointLight(0x00ff88, 12, 10); light.position.copy(S.exitPos).add(new THREE.Vector3(0, 1.3, 0));
+  S.exitLight = light;
   S.levelGroup.add(light);
   if (L.exitSign !== false) addExitSign(...L.exit);
 

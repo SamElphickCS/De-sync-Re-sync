@@ -38,5 +38,9 @@ export const sfxEchoButton = () => { tone(1320, 880, 0.12, 'triangle', 0.08); to
 export const sfxCorrupt = () => tone(90, 60, 0.3, 'sawtooth', 0.08);
 export const sfxDoorOpen = () => tone(220, 440, 0.15, 'triangle', 0.12);
 export const sfxDoorClose = () => tone(300, 80, 0.22, 'sawtooth', 0.08);
-export const sfxWin = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f * 1.01, 0.18, 'square', 0.06, i * 0.08));
+export const sfxWin = () => {
+  [523, 659, 784, 1047].forEach((f, i) => tone(f, f * 1.01, 0.18, 'square', 0.06, i * 0.08));
+  tone(180, 960, 0.72, 'triangle', 0.06);
+  tone(1320, 440, 0.28, 'sine', 0.07, 0.7);
+};
 export const sfxFail = () => tone(420, 40, 0.5, 'sawtooth', 0.1);

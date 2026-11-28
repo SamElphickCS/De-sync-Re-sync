@@ -35,5 +35,5 @@ export const S = {
   // level contents (rebuilt by buildLevel)
   solids: [], doors: [], buttons: [], echoButtons: [], lasers: [], spikes: [], phases: [],
   staticBlockers: [], beams: [], levelGroup: null, disposables: [],
-  exitMesh: null, exitPos: new THREE.Vector3(),
+  exitMesh: null, exitLight: null, exitPos: new THREE.Vector3(),
 };
