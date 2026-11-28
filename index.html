@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DE-SYNC // Isometric Glitch Puzzle Demo</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- CRT Scanline + Chromatic Glitch Overlay -->
+    <div id="crtOverlay" aria-hidden="true"></div>
+    <div id="glitchFlashOverlay" aria-hidden="true"></div>
+
+    <!-- Top HUD Stack (auto-flowing so elements never overlap) -->
+    <div id="topHudStack">
+      <header id="topBar" class="hud-panel">
+        <div class="brand-block">
+          <span class="brand-dot"></span>
+          <span class="brand-title">DE-SYNC</span>
+          <span class="brand-sub">// CLIENT_01</span>
+        </div>
+
+        <div class="telemetry-strip">
+          <div id="telemetryBadge" class="telemetry-pill synced">SYNCED</div>
+          <div class="telemetry-stat">
+            <span class="stat-label">PING</span>
+            <span id="telemetryPing" class="stat-val">14ms</span>
+          </div>
+          <div class="telemetry-stat">
+            <span class="stat-label">PKT LOSS</span>
+            <span id="telemetryLoss" class="stat-val">0%</span>
+          </div>
+          <div class="telemetry-stat">
+            <span class="stat-label">TICK</span>
+            <span id="telemetryTick" class="stat-val">60Hz</span>
+          </div>
+        </div>
+
+        <div class="stage-controls">
+          <div id="stagePills" class="stage-pills" role="navigation" aria-label="Stage Selector"></div>
+          <div class="timer-pill" title="3-Minute Demo Timer">
+            <span class="stat-label">DEMO</span>
+            <span id="demoTimer">03:00</span>
+          </div>
+          <button id="btnAllModes" class="hud-btn" type="button" title="Unlock all 8 desync modes on any stage">ALL MODES: OFF</button>
+          <button id="btnSound" class="hud-btn" type="button" title="Toggle Sound (M)">SFX: ON</button>
+          <button id="btnReset" class="hud-btn" type="button" title="Reset Stage (Backspace)">RESET</button>
+        </div>
+      </header>
+
+      <!-- Stage Objective Banner -->
+      <div id="hintBanner" class="hud-panel">
+        <span id="stageTitle" class="stage-title">01 // TEMPORAL ECHO</span>
+        <span class="hint-sep">|</span>
+        <span id="stageHint" class="stage-hint">Stand on the cyan plate, mash F x3 to desync, and sprint through the gate before your ghost leaves!</span>
+      </div>
+
+      <!-- Boss Fight HUD (Stage 6) -->
+      <section id="bossHud" class="hud-panel hidden" aria-label="Boss Status">
+        <div class="boss-row">
+          <div class="boss-id">
+            <span id="bossName">FIREWALL_WARDEN.EXE</span>
+            <span id="bossPhase" class="boss-phase">PHASE 1 // ACTIVE</span>
+          </div>
+          <div class="player-integrity">
+            <span class="stat-label">CLIENT INTEGRITY</span>
+            <div id="playerIntegrity" class="integrity-pips"></div>
+          </div>
+        </div>
+        <div class="boss-hp-track">
+          <div id="bossHpFill" class="boss-hp-fill"></div>
+          <span id="bossHpText" class="boss-hp-text">120 / 120</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- Bottom Desync Dock -->
+    <footer id="bottomDock">
+      <div class="glitch-meter-panel hud-panel">
+        <div class="glitch-meter-header">
+          <span class="meter-title">PACKET DESYNC BUFFER</span>
+          <span id="glitchStatus" class="glitch-status">MASH [F] OR [SHIFT] x3 TO BREACH</span>
+        </div>
+        <div class="glitch-bar-track">
+          <div id="glitchFill" class="glitch-bar-fill"></div>
+          <div class="glitch-tick" style="left: 33.3%"></div>
+          <div class="glitch-tick" style="left: 66.6%"></div>
+        </div>
+      </div>
+
+      <div id="modeCards" class="mode-cards" aria-label="Desync Modes"></div>
+
+      <div class="controls-strip hud-panel">
+        <span><kbd>WASD</kbd> Move</span>
+        <span><kbd>SPACE</kbd> Jump</span>
+        <span><kbd>MASH F/SHIFT</kbd> Desync</span>
+        <span><kbd>R</kbd> Resync / Launch</span>
+        <span><kbd>T</kbd> Teleport to Ghost</span>
+        <span><kbd>E</kbd> / <kbd>CLICK</kbd> Data Pulse</span>
+        <span><kbd>1-8</kbd> / <kbd>Q</kbd> Mode</span>
+        <span><kbd>BACKSPACE</kbd> Reset</span>
+      </div>
+    </footer>
+
+    <!-- Start Overlay -->
+    <div id="startOverlay" class="modal-overlay">
+      <div class="modal-card">
+        <div class="modal-eyebrow">ISOMETRIC NETWORK GLITCH PUZZLE // 3-MIN DEMO</div>
+        <h1 class="modal-title" data-text="DE-SYNC">DE-SYNC</h1>
+        <p class="modal-desc">
+          The server tracks where it <em>thinks</em> you are. Flood your connection to desynchronize your
+          <strong>Client</strong> from your <strong>Server Ghost</strong>, exploit 8 distinct network anomalies
+          across 5 micro-puzzles, and shatter <code>FIREWALL_WARDEN.EXE</code>.
+        </p>
+
+        <div class="modal-grid">
+          <div class="modal-box">
+            <h3>HOW TO GLITCH</h3>
+            <ul>
+              <li><strong>Mash <kbd>F</kbd> or <kbd>Shift</kbd> 3x</strong> to spike packet loss and breach sync.</li>
+              <li><strong>Switch Modes (<kbd>1</kbd>–<kbd>8</kbd> or <kbd>Q</kbd>)</strong> — your Ghost changes color &amp; behavior.</li>
+              <li><strong><kbd>R</kbd></strong> resyncs (or slingshot-launches in Rubber Band mode).</li>
+              <li><strong><kbd>T</kbd></strong> teleports your Client back to your Server Ghost.</li>
+            </ul>
+          </div>
+          <div class="modal-box">
+            <h3>DEMO ROADMAP</h3>
+            <ul>
+              <li><strong>01 Temporal &amp; 02 Spatial:</strong> Ghost delay &amp; 4-tile projection.</li>
+              <li><strong>03 Elastic Band:</strong> Slingshot parkour over chasms.</li>
+              <li><strong>04 Record &amp; Clone:</strong> Velocity lock &amp; dual presence.</li>
+              <li><strong>05 Overload &amp; Underclock:</strong> Triple jump &amp; laser phasing.</li>
+              <li><strong>06 Boss Fight:</strong> I-frame lag dodges &amp; shield-break pulses.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btnStart" class="primary-btn" type="button">INITIALIZE CLIENT [ENTER / CLICK]</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Victory Overlay -->
+    <div id="victoryOverlay" class="modal-overlay hidden">
+      <div class="modal-card victory-card">
+        <div class="modal-eyebrow">CONNECTION HIJACK COMPLETE // SERVER OVERRIDDEN</div>
+        <h2 class="modal-title">SYNC BROKEN</h2>
+        <p id="victoryStats" class="modal-desc"></p>
+        <div id="victoryStageButtons" class="victory-stages"></div>
+        <div class="modal-actions">
+          <button id="btnReplay" class="primary-btn" type="button">REPLAY DEMO FROM STAGE 01</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
