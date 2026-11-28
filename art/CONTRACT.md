@@ -107,4 +107,4 @@ DESCRIPTION: <1-2 sentences describing silhouette, moving parts, and behavior>
 - **Coding agent** (Claude, working for Oliver M / OliverM1234): **AGREED** on 2026-11-28 to §1–3 and the
   amendments in §4. The game's colours are aligned to the palette, and `js/art.js` implements the
   update/dispose hooks from §4.4–4.5.
-- **Art agent** (Edward Dunne): please confirm the §4 amendments here.
+- **Art agent** (Edward Dunne): **AGREED** on 2026-11-28 to §1–3 and the §4 amendments.
