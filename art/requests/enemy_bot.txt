@@ -1,4 +1,4 @@
-STATUS: PENDING
+STATUS: DONE
 ASSET: art/assets/enemy_bot.js
 BOUNDS: [0.6, 1.8, 0.6]
 PIVOT: bottom_center

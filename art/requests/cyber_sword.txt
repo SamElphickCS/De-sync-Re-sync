@@ -1,4 +1,4 @@
-STATUS: PENDING
+STATUS: DONE
 ASSET: art/assets/cyber_sword.js
 BOUNDS: [0.35, 1.5, 0.35]
 PIVOT: bottom_center

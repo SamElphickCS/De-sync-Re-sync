@@ -293,6 +293,7 @@ export function buildRunnerSilhouette(mats) {
 export function createRunnerAnimator(rig, options = {}) {
   const allowDance = !!options.allowDance;
   const allowSmug = !!options.allowSmug;
+  const allowCombat = !!options.allowCombat;
   const cur = new Float32Array(25);
   const tgt = new Float32Array(25);
   cur[1] = 1;
@@ -323,6 +324,9 @@ export function createRunnerAnimator(rig, options = {}) {
     let mode = anim;
     if (mode === 'dance' && !allowDance) mode = 'idle';
     if (mode === 'smug' && !allowSmug) mode = 'idle';
+    if ((mode === 'attack' || mode === 'hit' || mode === 'die') && !allowCombat) {
+      mode = mode === 'hit' ? 'hurt' : 'idle';
+    }
 
     if (mode === 'victory') {
       spinY = (spinY + 5.0 * dt) % (Math.PI * 2);
@@ -527,6 +531,92 @@ export function createRunnerAnimator(rig, options = {}) {
       tgt[16] = 0.45 * Math.max(0, b1);
       tgt[17] = -0.25 * Math.max(0, -b1);
       tgt[18] = 0.45 * Math.max(0, -b1);
+    } else if (mode === 'attack') {
+      const u = Math.min(1, animTime / 0.45);
+      if (u < 0.3) {
+        const w = u / 0.3;
+        tgt[0] = -0.06 * w;
+        tgt[20] = -0.06 * w;
+        tgt[3] = -0.14 * w;
+        tgt[4] = -0.55 * w;
+        tgt[7] = 0.3 * w;
+        tgt[9] = -0.65 * w;
+        tgt[10] = -0.25 * w;
+        tgt[11] = -0.85 * w;
+        tgt[12] = 0.85 * w;
+        tgt[13] = 0.55 * w;
+        tgt[14] = -0.45 * w;
+        tgt[15] = -0.35 * w;
+        tgt[16] = 0.55 * w;
+        tgt[17] = 0.25 * w;
+        tgt[18] = 0.35 * w;
+      } else {
+        const s = Math.min(1, (u - 0.3) / 0.35);
+        const rec = u > 0.65 ? (u - 0.65) / 0.35 : 0;
+        const k = s * (1 - rec * 0.45);
+        tgt[0] = -0.05 * k;
+        tgt[20] = 0.16 * k;
+        tgt[3] = 0.38 * k;
+        tgt[4] = 0.65 * k;
+        tgt[5] = -0.12 * k;
+        tgt[6] = -0.15 * k;
+        tgt[7] = -0.35 * k;
+        tgt[9] = 0.65 * k;
+        tgt[10] = -0.35 * k;
+        tgt[11] = -0.75 * k;
+        tgt[12] = -1.75 * k;
+        tgt[13] = -0.25 * k;
+        tgt[14] = -0.25 * k;
+        tgt[15] = -0.55 * k;
+        tgt[16] = 0.85 * k;
+        tgt[17] = 0.42 * k;
+        tgt[18] = 0.25 * k;
+      }
+    } else if (mode === 'hit') {
+      const u = Math.min(1, animTime / 0.28);
+      const fl = Math.sin(u * Math.PI);
+      tgt[0] = -0.09 * fl;
+      tgt[20] = -0.11 * fl;
+      tgt[3] = -0.5 * fl;
+      tgt[4] = -0.28 * fl;
+      tgt[6] = -0.42 * fl;
+      tgt[8] = 0.25 * fl;
+      tgt[9] = -0.7 * fl;
+      tgt[10] = -0.75 * fl;
+      tgt[11] = -0.55 * fl;
+      tgt[12] = -0.7 * fl;
+      tgt[13] = 0.75 * fl;
+      tgt[14] = -0.55 * fl;
+      tgt[15] = -0.28 * fl;
+      tgt[16] = 0.55 * fl;
+      tgt[17] = 0.18 * fl;
+      tgt[18] = 0.28 * fl;
+      tgt[19] = 0.6 * fl;
+    } else if (mode === 'die') {
+      const u = Math.min(1, animTime / 0.6);
+      const ease = 1 - (1 - u) * (1 - u);
+      const spasm = u < 0.35 ? Math.sin(animTime * 48.0) * (1 - u / 0.35) : 0;
+      tgt[0] = -0.36 * ease;
+      tgt[1] = 1 - 0.12 * ease;
+      tgt[2] = 1 + 0.08 * ease;
+      tgt[20] = -0.08 * ease;
+      tgt[3] = 1.12 * ease + spasm * 0.18;
+      tgt[4] = 0.22 * ease + spasm * 0.25;
+      tgt[5] = 0.18 * ease;
+      tgt[6] = 0.42 * ease + spasm * 0.2;
+      tgt[7] = -0.25 * ease;
+      tgt[8] = 0.28 * ease;
+      tgt[9] = -0.45 * ease;
+      tgt[10] = -0.35 * ease;
+      tgt[11] = -0.55 * ease;
+      tgt[12] = -0.38 * ease;
+      tgt[13] = 0.42 * ease;
+      tgt[14] = -0.45 * ease;
+      tgt[15] = -1.18 * ease;
+      tgt[16] = 1.88 * ease;
+      tgt[17] = -1.08 * ease;
+      tgt[18] = 1.78 * ease;
+      tgt[19] = u < 0.4 ? (1 - u / 0.4) * 0.85 : 0;
     } else {
       // idle (default & fallback)
       const br = Math.sin(time * 2.8);
