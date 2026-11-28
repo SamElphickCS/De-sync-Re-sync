@@ -1,0 +1,9 @@
+STATUS: PENDING
+ASSET: art/assets/uplink_beam.js
+BOUNDS: [0.6, 0.6, 20]
+PIVOT: center
+ROLE: prop
+DESCRIPTION: A sync beam fired from a cyan uplink pad into the boss when the player's echo charges it: a thick cyan energy beam with a spiralling core and rings travelling along it.
+ANIMATIONS: fire (once): 0.6 s: beam punches out from -Z end to +Z end, flares, then thins out (state.t = 0..0.6).
+REQUESTED_BY: coding agent (Claude for OliverM1234)
+NOTES: Runs along local Z from -depth/2 to +depth/2. The game sets the group's position (midpoint), rotation (aims +Z at the boss) and options.depth = distance; writes state.t every frame and removes it after 0.6 s. Cyan/mint only.

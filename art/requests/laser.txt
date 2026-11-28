@@ -1,4 +1,4 @@
-STATUS: DONE
+STATUS: PENDING
 ASSET: art/assets/laser.js
 BOUNDS: [12, 4, 0.2]
 PIVOT: center
@@ -6,3 +6,6 @@ ROLE: hazard
 DESCRIPTION: Laser curtain: a 12 m wide x 4 m tall vertical sheet of horizontal magenta beams spanning a corridor, with emitter posts at both ends (posts inside BOUNDS). Off = nearly invisible, warn = flickers, active = bright and deadly-looking.
 REQUESTED_BY: coding agent (Claude for OliverM1234)
 NOTES: Game writes group.userData.state = { active: bool, warn: bool (0.3 s before turning on) } every frame. The sheet lies in the XY plane (thin along Z). Kills the player and corrupts the echo when active, so active vs off must be unmistakable.
+REVISION 2026-11-28 (2): Must also look great as a long, low, MOVING sweep wall.
+ANIMATIONS: sweep (loop): when state.moving is true, add a bright leading edge, sparks trailing along the floor and a heat shimmer.
+NOTES: The boss fight uses this asset with options { width: 40, height: 0.9, depth: 0.4 }, moving across the arena at 8-14 m/s with state = { active: true, warn: false, moving: true }. Emitter posts must still fit inside the given width; scale beam count with height (a 0.9 m wall has 2-3 beams).

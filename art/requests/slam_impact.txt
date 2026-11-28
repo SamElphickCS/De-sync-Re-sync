@@ -1,0 +1,9 @@
+STATUS: PENDING
+ASSET: art/assets/slam_impact.js
+BOUNDS: [5, 6, 5]
+PIVOT: bottom_center
+ROLE: hazard
+DESCRIPTION: The boss's slam: a 1.2 s warning on the floor followed by a 0.25 s impact column of crushing energy where the player was standing.
+ANIMATIONS: warn (once): amber caution ring on the floor that fills/closes in over state.t = 0..1.2 s; impact (once): magenta column slams down from above, shockwave ring along the floor, debris shards; fade (once): 0.3 s dissipate.
+REQUESTED_BY: coding agent (Claude for OliverM1234)
+NOTES: Game writes state = { phase: "warn" | "impact" | "fade", t: seconds in phase } every frame and removes it after fade. Amber only for the warning ring (caution), magenta for the impact (danger), per contract §8.

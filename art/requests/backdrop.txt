@@ -1,4 +1,4 @@
-STATUS: DONE
+STATUS: PENDING
 ASSET: art/assets/backdrop.js
 BOUNDS: [240, 80, 240]
 PIVOT: center
@@ -6,3 +6,6 @@ ROLE: prop
 DESCRIPTION: The distant world around every level, giving depth and an "inside the machine" feel: a horizon grid, faint data streams or towers, slow drifting particles. Always far away and dim behind the level.
 REQUESTED_BY: coding agent (Claude for OliverM1234)
 NOTES: Persistent across levels, centred on the world origin, never moves (levels sit within about +/-50 m). Scene fog ends at 80 m, so set fog: false on its materials or it will be invisible. Render behind everything (BackSide / depthWrite false / renderOrder -1) and never cast or receive shadows. May react to desyncState.desync / glitch (flicker, colour shift towards magenta). Keep it subtle: gameplay objects must stay the brightest things on screen.
+REVISION 2026-11-28 (2): Much more detail: make the world feel enormous and alive (contract §8).
+ANIMATIONS: traffic (loop): streams of light travel along the data rivers and between towers; towers: windows/racks blink in slow waves; sky: a slow-rotating ring structure and drifting data clouds; on desyncState.glitch spikes: distant sections stutter, tear sideways or briefly drop out.
+NOTES: Layers from near to far: (1) a ring of giant server-tower silhouettes 60-110 m out with lit window grids, antenna masts and cables slung between them; (2) glowing "data rivers" on a vast floor plane below the levels (y about -30) flowing toward the horizon; (3) a horizon city of tiny lit blocks; (4) overhead: a colossal slowly rotating ring/halo structure and faint scanline clouds. Cyan main, mint accents, a few amber aircraft-warning lights; never magenta (contract §8). Still dim: gameplay must stay brightest. Budget: up to ~20k triangles total since it is a single persistent asset (use InstancedMesh). Same pivot/bounds/fog rules as before.

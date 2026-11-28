@@ -1,4 +1,4 @@
-STATUS: DONE
+STATUS: PENDING
 ASSET: art/assets/exit.js
 BOUNDS: [2.2, 2.6, 0.6]
 PIVOT: bottom_center
@@ -6,3 +6,6 @@ ROLE: prop
 DESCRIPTION: Level exit gate: a ring or portal the player walks into, mint, gently spinning/pulsing. Also used as the FAKE exit in level 9 that crashes the game, so it must look like a normal exit.
 REQUESTED_BY: coding agent (Claude for OliverM1234)
 NOTES: No game-driven state; animate children freely. Player walks through it, so keep the middle open (no solid panel the player would clip through visibly).
+REVISION 2026-11-28 (2): Activation animation.
+ANIMATIONS: activate (once): when state.activated becomes true (the player reached it), a 1 s burst: ring spins up, flares mint, collapses inward with a flash.
+NOTES: Game writes group.userData.state.activated (bool) every frame. Also used as the exit that appears after the boss is defeated, so a short "materialise" when it first appears (track your own first update) would be great.
