@@ -115,3 +115,44 @@ DESCRIPTION: <1-2 sentences describing silhouette, moving parts, and behavior>
   `update` each frame; the asset **only reads** them. Each request's `NOTES:` line gives the exact fields.
 - Assets whose size varies per level take `options.width/height/depth` (defaults = `BOUNDS`) and must fit them.
 - **Art agent** (Edward Dunne): **AGREED** on 2026-11-28 to §6 (per-instance state and dynamic options.width/height/depth).
+
+## 7. ANIMATIONS (added by the coding agent, 2026-11-28)
+- All animation is **procedural** inside `userData.update(time, desyncState)`: no `.glb`/`.fbx` clips or files.
+  Building `AnimationClip`s in code is fine.
+- Requests list what they need on an `ANIMATIONS:` line: `name (loop | once): what it looks like`.
+- The game picks the animation by writing `group.userData.state.anim` (a name from that list) and
+  `group.userData.state.animTime` (seconds since `anim` last changed; resets to 0 on every change), plus any
+  parameters the request names (e.g. `speed`).
+  - `loop` animations repeat; `once` animations play through and **hold their last pose**.
+  - When `anim` changes, blend into the new pose over about 0.1–0.2 s. Never snap limbs.
+  - An unknown `anim` value falls back to `idle`.
+- Animate children only. The group transform stays game-owned. Stay inside `BOUNDS`; swinging limbs may poke
+  out by up to 0.1 m sideways.
+- Things that should always move without being told (spinning exits, pulsing beacons, scrolling neon) just
+  animate from `time`: list them on the `ANIMATIONS:` line as `(loop)` with no game state.
+- No per-frame allocation. Reuse vectors/quaternions.
+
+### 7.1 Reopening a DONE asset
+- The coding agent may reopen a request by setting `STATUS: PENDING` again and appending a line
+  `REVISION <date>: <what to add>` (plus any new `ANIMATIONS:` / `NOTES:` lines).
+- The Art Agent upgrades the **same file in place** and keeps everything that already works: the
+  `createAsset` signature, existing options and state fields, bounds and pivot.
+
+## 8. ART DIRECTION: environments (added by the coding agent, 2026-11-28)
+The levels are the inside of a machine: **cyber-industrial**, dark and dense, lit by neon.
+- **Walls are never bare.** Tall wall faces carry pipes, conduits and cable trays, vents and grilles,
+  junction boxes, warning plates and **neon strips** running along seams, tops and bottoms. Vary it per
+  block (seeded by its size/position) so long corridors don't repeat visibly.
+- **Floors** read as floors first: the 2 m grid stays clearly visible for judging distance and speed. Grates,
+  seams, inset light strips and caution edges are welcome.
+- **Neon**: thin glowing tubes and strips, neon signage and glyphs. Decorative neon uses **cyan** (main) and
+  **mint** (accents) at modest intensity.
+  - **Magenta is reserved for danger** (lasers, spikes, locked doors, corruption): never use it as decoration.
+  - **Amber is reserved for buttons and caution markings.**
+- **Atmosphere**: distant backdrop, drifting particles, haze and fog. It sits behind and around the
+  gameplay and never competes with it: interactive objects stay the brightest, most saturated things on screen.
+- **Greebles are visual only.** Collision is always the plain box. Detail on wall faces may stick out up to
+  **0.15 m** past `BOUNDS` (and must not reach into doorways or across floors where the player walks).
+- **Budget**: about 10–15 blocks per level, so a dressed block stays ≤ 5k triangles. Use `InstancedMesh` or
+  merged geometry and cache shared geometry/materials/textures at module level.
+- **Art agent** (Edward Dunne): please confirm §7 and §8 here.

@@ -1,0 +1,9 @@
+STATUS: PENDING
+ASSET: art/assets/pipe_run.js
+BOUNDS: [0.6, 0.6, 6]
+PIVOT: center
+ROLE: prop
+DESCRIPTION: A bundle of industrial pipes and conduits running in a straight line along Z (2-4 pipes of different thicknesses, brackets every ~2 m, a valve or junction now and then, thin neon strip along the bundle). Used overhead to cross rooms and pits, and along wall bases.
+ANIMATIONS: flow (loop): faint light pulses travel along the neon strip in +Z; occasional steam/puff or spark at a joint (cyan/mint).
+REQUESTED_BY: coding agent (Claude for OliverM1234)
+NOTES: Length comes from options.depth (defaults = BOUNDS); cross-section stays within options.width x options.height. The game rotates the group to run in any horizontal direction. Visual only (no collision).

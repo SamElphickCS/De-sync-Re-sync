@@ -1,0 +1,9 @@
+STATUS: PENDING
+ASSET: art/assets/neon_sign.js
+BOUNDS: [3, 1, 0.1]
+PIVOT: center
+ROLE: prop
+DESCRIPTION: A neon-tube sign mounted on walls or hanging in the air: options.text (up to ~16 characters, e.g. "EXIT", "SECTOR 06", "SYNC OK") drawn as glowing neon tubing (CanvasTexture or tube geometry) on a thin dark backing. options.color = "cyan" (default) | "mint".
+ANIMATIONS: buzz (loop): subtle neon hum flicker; one letter occasionally stutters off and on; stronger flicker when desyncState.glitch is high.
+REQUESTED_BY: coding agent (Claude for OliverM1234)
+NOTES: Readable from the +Z side. Must fit options.width x options.height (defaults = BOUNDS); scale text to fit. Decorative only: cyan/mint, never magenta or amber (contract §8).

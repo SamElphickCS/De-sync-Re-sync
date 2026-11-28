@@ -1,4 +1,4 @@
-STATUS: DONE
+STATUS: PENDING
 ASSET: art/assets/echo.js
 BOUNDS: [0.6, 1.8, 0.6]
 PIVOT: bottom_center
@@ -6,3 +6,6 @@ ROLE: server_ghost
 DESCRIPTION: The player's echo: a translucent holographic copy of the player model (same silhouette), cyan, scanline/wireframe look. Turns magenta and jitters while desyncState.corrupt is true.
 REQUESTED_BY: coding agent (Claude for OliverM1234)
 NOTES: Game writes group.userData.state.opacity (0..1, low while the echo overlaps the player) every frame: multiply all your opacities by it. Use transparent/additive materials with depthWrite false. The game animates the PARENT group for taunts (hops, spins), so keep the asset itself still apart from shimmer.
+REVISION 2026-11-28: Add the same animation set as the player, plus a taunt dance (contract §7).
+ANIMATIONS: idle, run, sprint, jump, fall, land, snap: same meaning as the player (it replays the player's movement 2-5 s late); dance (loop): a smug little dance, played while the echo taunts an idle player.
+NOTES: Game writes state = { anim, animTime, speed, opacity } every frame. Keep the corruption magenta and jitter on top of any animation.

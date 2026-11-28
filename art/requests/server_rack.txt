@@ -1,0 +1,9 @@
+STATUS: PENDING
+ASSET: art/assets/server_rack.js
+BOUNDS: [1, 2.4, 0.8]
+PIVOT: bottom_center
+ROLE: prop
+DESCRIPTION: A server rack / machine cabinet that stands against walls: dark chassis, rows of drive bays, cable bundles out the top, a column of status LEDs on the +Z front.
+ANIMATIONS: blink (loop): LEDs blink in staggered patterns; when desyncState.desync is high, LEDs flicker faster and some go dark.
+REQUESTED_BY: coding agent (Claude for OliverM1234)
+NOTES: Front faces +Z. LEDs cyan/mint only (amber allowed for a single "warning" LED). The game may give it collision using BOUNDS, so keep the silhouette close to the box.

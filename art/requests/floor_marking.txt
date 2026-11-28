@@ -1,0 +1,9 @@
+STATUS: PENDING
+ASSET: art/assets/floor_marking.js
+BOUNDS: [2, 0.02, 2]
+PIVOT: bottom_center
+ROLE: prop
+DESCRIPTION: Painted/projected floor guidance decals that teach the player where to go: options.kind = "arrow" (cyan chevrons pointing toward +Z), "wait_here" (mint ring/box with a small hourglass or pause glyph: "stand here and wait"), "caution" (amber/black stripes).
+ANIMATIONS: arrow (loop): chevrons scroll toward +Z; wait_here (loop): slow pulse; caution (loop): none or very subtle shimmer.
+REQUESTED_BY: coding agent (Claude for OliverM1234)
+NOTES: Lies flat on the floor (top at y = 0.02, no z-fighting with the floor: lift it slightly). Must fill options.width x options.depth (defaults = BOUNDS). The game rotates the group to aim arrows. Placed by level designers via the level props list.
