@@ -26,6 +26,7 @@ export const effectiveDelay = () => Math.max(0, S.ds.delay != null ? S.ds.delay 
 export const isInvincible = () => S.simTime < S.ds.invincibleUntil;
 export const isSpatialActive = () => S.ds.mode === 'spatial' || S.ds.spatialStage > 0 || S.ds.spatialOffset.some(v => v !== 0);
 export const hasActiveGhost = () => S.levelPack !== 'main'
+  || S.ds.temporalActive
   || S.ds.frozen
   || S.ds.spatialStage > 0
   || S.ds.underclockThinWall
@@ -61,7 +62,7 @@ export function computeEcho(baseSample) {
     return { t: S.simTime, x: S.pos.x, y: S.pos.y, z: S.pos.z, vx: S.vel.x, vy: S.vel.y, vz: S.vel.z };
   }
   if (S.ds.frozen) return S.echo;
-  if (S.levelPack === 'main' && !isSpatialActive()) {
+  if (S.levelPack === 'main' && !S.ds.temporalActive && !isSpatialActive()) {
     return { t: S.simTime, x: S.pos.x, y: S.pos.y, z: S.pos.z, vx: 0, vy: 0, vz: 0 };
   }
   let e;
@@ -144,7 +145,7 @@ export function triggerSnap(opts) {
 export function resetDesync() {
   Object.assign(S.ds, {
     mode: 'temporal', delay: null, spatialOffset: [0, 0, 0],
-    spatialStage: 0, spatialAnchor: [0, 0, 0], spatialExpiresAt: -1, underclockThinWall: false,
+    temporalActive: false, spatialStage: 0, spatialAnchor: [0, 0, 0], spatialExpiresAt: -1, underclockThinWall: false,
     rubberbandPower: 14, frozen: false, invincibleUntil: -1, invincibleCooldownUntil: -1,
     extraJumps: 0, airJumpsLeft: 0, tickScale: 1, gridSize: 0,
   });
@@ -158,6 +159,7 @@ export function resetDesync() {
 
 // Called by loadLevel so transient overrides never leak across deaths/level transitions.
 export function resetTransientDesync() {
+  S.ds.temporalActive = false;
   S.ds.frozen = false;
   S.ds.spatialStage = 0;
   S.ds.spatialAnchor = [0, 0, 0];
@@ -179,18 +181,20 @@ export function toggleTemporalAnchor() {
   S.ds.spatialExpiresAt = -1;
   S.ds.spatialOffset = [0, 0, 0];
   S.ds.underclockThinWall = false;
-  if (!S.ds.frozen) {
-    S.echo = { t: S.simTime, x: S.pos.x, y: S.pos.y, z: S.pos.z, vx: 0, vy: 0, vz: 0 };
-    S.ds.frozen = true;
+  S.ds.frozen = false;
+  if (!S.ds.temporalActive) {
+    S.ds.temporalActive = true;
     S.ds.mode = 'temporal';
+    syncEcho();
     emit('desyncChange', getDesyncState());
-    return 'TEMPORAL ANCHOR SET';
+    return 'TEMPORAL DESYNC ACTIVE';
   }
   doSnap();
   return 'TEMPORAL SNAP';
 }
 
 export function stepSpatialDesync() {
+  S.ds.temporalActive = false;
   S.ds.frozen = false;
   S.ds.underclockThinWall = false;
   if (S.ds.spatialStage === 0) {
@@ -208,6 +212,7 @@ export function stepSpatialDesync() {
 }
 
 export function toggleUnderclock() {
+  S.ds.temporalActive = false;
   S.ds.frozen = false;
   S.ds.spatialStage = 0;
   S.ds.spatialExpiresAt = -1;

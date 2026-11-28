@@ -37,6 +37,9 @@ export function updateHUD() {
     const left = Math.max(0, S.ds.invincibleUntil - S.simTime);
     barPct = (left / 2.5) * 100;
     statusText = `I-FRAMES ACTIVE (${left.toFixed(1)}s) · [4] REVERT`;
+  } else if (S.ds.temporalActive) {
+    barPct = (buf / L.delay) * 100;
+    statusText = `TEMPORAL −${L.delay.toFixed(1)}s · [1]/[Q] SNAP BACK`;
   } else if (S.ds.frozen) {
     barPct = 100;
     statusText = 'TEMPORAL GHOST SET · [1]/[Q] SNAP BACK';

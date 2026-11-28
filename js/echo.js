@@ -31,7 +31,7 @@ export const echoCorrupt = () => S.simTime < S.corruptUntil;
 
 export function doSnap(opts = {}) {
   if (S.state !== 'play' || S.simTime - S.lastSnap < SNAP_COOLDOWN) return;
-  if (S.levelPack === 'main' && !(S.ds.frozen || S.ds.spatialStage > 0 || isSpatialActive())) return;
+  if (S.levelPack === 'main' && !(S.ds.temporalActive || S.ds.frozen || S.ds.spatialStage > 0 || isSpatialActive())) return;
   const e = S.echo;
   const target = S.ds.gridSize > 0
     ? { ...e, x: snapToGrid(e.x), y: snapToGrid(e.y), z: snapToGrid(e.z) }
@@ -98,6 +98,7 @@ export function doSnap(opts = {}) {
     // echo re-anchors here (you can't chain snaps further back); it stands still there, so zero its velocity
     // (otherwise a mid-jump snap would leave the echo's animation stuck in 'fall')
     S.history = [{ ...target, t: S.simTime, vx: 0, vy: 0, vz: 0 }];
+    S.ds.temporalActive = false;
     if (S.ds.frozen) {
       S.ds.frozen = false;
       if (S.ds.mode === 'freeze') S.ds.mode = 'temporal';

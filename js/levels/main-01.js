@@ -2,7 +2,7 @@
 // Press the cyber amber button on Island 1 to lower Island 2, snap back to the edge, and jump across!
 export default {
   name: '01 // MEADOW DRIFT', theme: 'meadow', delay: 3.5,
-  hint: '<b>TEMPORAL DESYNC:</b> Stand at the front edge &amp; press <b>1</b> to place your ghost, hit the <b>amber button</b> to lower the second island, then press <b>1</b> / <b>Q</b> to snap back and jump across!',
+  hint: '<b>TEMPORAL DESYNC:</b> Stand at the front edge for ~3.5s, sprint to hit the <b>amber button</b>, then press <b>1</b> to reveal your moving ghost (3.5s behind) and <b>1</b> / <b>Q</b> to snap back and jump across!',
   spawn: [0, 0, -3], face: [0, 1],
   boxes: [
     [-7, 7, -4.0, 0, -10, 12, 'island_meadow'],

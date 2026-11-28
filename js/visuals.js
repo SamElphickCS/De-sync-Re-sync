@@ -135,7 +135,7 @@ export function updateVisuals(dt, t) {
   const ambientAmt = sa.enabled
     ? (S.spike + sa.baseline + S.desync * sa.desyncScale + (corrupt ? sa.corruptBoost : 0)) * sa.intensity
     : 0;
-  const desyncActive = S.ds.spatialStage > 0 || S.ds.underclockThinWall || S.ds.frozen || S.ds.mode === 'invincible' || S.ds.mode === 'spatial';
+  const desyncActive = S.ds.temporalActive || S.ds.spatialStage > 0 || S.ds.underclockThinWall || S.ds.frozen || S.ds.mode === 'invincible' || S.ds.mode === 'spatial';
   const modeEdge = desyncActive ? 0.42 : 0;
   glitchPass.uniforms.amount.value = Math.min(1.5, Math.max(flashAmt + ambientAmt, modeEdge));
   if (glitchPass.uniforms.uDesyncColor) glitchPass.uniforms.uDesyncColor.value.copy(col);
