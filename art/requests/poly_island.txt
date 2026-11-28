@@ -1,4 +1,4 @@
-STATUS: PENDING
+STATUS: DONE
 ASSET: art/assets/poly_island.js
 BOUNDS: [12, 3.5, 16]
 PIVOT: bottom_center

@@ -293,14 +293,23 @@ export function buildRunnerSilhouette(mats) {
 export function createRunnerAnimator(rig, options = {}) {
   const allowDance = !!options.allowDance;
   const allowSmug = !!options.allowSmug;
-  const cur = new Float32Array(21);
-  const tgt = new Float32Array(21);
+  const cur = new Float32Array(25);
+  const tgt = new Float32Array(25);
   cur[1] = 1;
   cur[2] = 1;
   let lastTime = -1;
   let spinY = 0;
 
-  const update = (time, anim = 'idle', animTime = 0, speed = 0, sinceSnap = Infinity) => {
+  const update = (
+    time,
+    anim = 'idle',
+    animTime = 0,
+    speed = 0,
+    sinceSnap = Infinity,
+    footOffsetL = 0,
+    footOffsetR = 0,
+    groundSlope = 0
+  ) => {
     const dt = (lastTime < 0 || time < lastTime || time - lastTime > 0.5)
       ? 0.016
       : Math.max(0.001, Math.min(0.05, time - lastTime));
@@ -532,17 +541,45 @@ export function createRunnerAnimator(rig, options = {}) {
       tgt[14] = -0.25;
     }
 
+    // Terrain foot-stepping IK targets (contract §9) for grounded poses
+    const groundedIkWeight =
+      (mode === 'idle' || mode === 'bored') ? 1.0
+        : mode === 'run' ? 0.55
+          : mode === 'sprint' ? 0.35
+            : 0.0;
+    tgt[21] = Math.max(-0.25, Math.min(0.25, footOffsetL || 0));
+    tgt[22] = Math.max(-0.25, Math.min(0.25, footOffsetR || 0));
+    tgt[23] = Math.max(-0.6, Math.min(0.6, groundSlope || 0));
+    tgt[24] = groundedIkWeight;
+
     const alpha = 1 - Math.exp(-dt / 0.055);
-    for (let i = 0; i < 21; i++) {
+    for (let i = 0; i < 25; i++) {
       cur[i] += (tgt[i] - cur[i]) * alpha;
     }
 
-    rig.bodyRig.position.set(0, cur[0], cur[20]);
+    const ikW = cur[24];
+    let pelvisShift = 0;
+    let thetaL = 0;
+    let thetaR = 0;
+    let slopeBias = 0;
+    if (ikW > 0.001) {
+      const offL = cur[21];
+      const offR = cur[22];
+      const minOff = Math.min(offL, offR);
+      pelvisShift = Math.min(0, minOff) * ikW;
+      const compL = Math.max(0, Math.min(0.45, offL * ikW - pelvisShift));
+      const compR = Math.max(0, Math.min(0.45, offR * ikW - pelvisShift));
+      thetaL = Math.acos(Math.max(0.35, 1 - compL / 0.86));
+      thetaR = Math.acos(Math.max(0.35, 1 - compR / 0.86));
+      slopeBias = cur[23] * ikW;
+    }
+
+    rig.bodyRig.position.set(0, cur[0] + pelvisShift, cur[20]);
     rig.bodyRig.rotation.y = spinY;
     rig.bodyRig.scale.set(cur[2], cur[1], cur[2]);
 
-    rig.torso.rotation.set(cur[3], cur[4], cur[5]);
-    rig.headGroup.rotation.set(cur[6], cur[7], cur[8]);
+    rig.torso.rotation.set(cur[3] + slopeBias * 0.22, cur[4], cur[5]);
+    rig.headGroup.rotation.set(cur[6] - slopeBias * 0.1, cur[7], cur[8]);
 
     rig.armL.rotation.set(cur[9], 0, cur[10]);
     rig.elbowL.rotation.set(cur[11], 0, 0);
@@ -550,11 +587,11 @@ export function createRunnerAnimator(rig, options = {}) {
     rig.armR.rotation.set(cur[12], 0, cur[13]);
     rig.elbowR.rotation.set(cur[14], 0, 0);
 
-    rig.legL.rotation.set(cur[15], 0, 0);
-    rig.kneeL.rotation.set(cur[16], 0, 0);
+    rig.legL.rotation.set(cur[15] - thetaL - slopeBias * 0.12, 0, 0);
+    rig.kneeL.rotation.set(Math.max(0, cur[16] + thetaL * 2.0), 0, 0);
 
-    rig.legR.rotation.set(cur[17], 0, 0);
-    rig.kneeR.rotation.set(cur[18], 0, 0);
+    rig.legR.rotation.set(cur[17] - thetaR - slopeBias * 0.12, 0, 0);
+    rig.kneeR.rotation.set(Math.max(0, cur[18] + thetaR * 2.0), 0, 0);
 
     const jitEnv = Math.max(
       cur[19],

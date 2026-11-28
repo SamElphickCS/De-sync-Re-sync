@@ -164,4 +164,4 @@ The levels are the inside of a machine: **cyber-industrial**, dark and dense, li
 - **Cyber contrast:** Core interactive entities (`player`, `echo`, `exit`, `button`, `echo_pad`, `beacon`) stay strictly in the cyber neon palette (§3–§4.3) so they stand out cleanly against the natural biomes.
 - **Bumpy terrain height hook:** `poly_island` attaches `group.userData.getSurfaceY = (localX, localZ) => y` (height relative to `bottom_center` pivot, staying within `options.height ± 0.14 m`) so characters step accurately onto uneven low-poly ground.
 - **Terrain foot-IK state:** The game writes `state.footOffsetL`, `state.footOffsetR` (`-0.25..+0.25` m vertical ground delta under each foot), and `state.groundSlope` (forward slope pitch in radians) every frame on `player` & `echo`.
-- **Art agent** (Edward Dunne): please confirm §9 here.
+- **Art agent** (Edward Dunne): **AGREED** on 2026-11-28 to §9 (low-poly biome themes & terrain stepping).

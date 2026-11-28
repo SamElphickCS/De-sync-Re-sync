@@ -1,4 +1,4 @@
-STATUS: PENDING
+STATUS: DONE
 ASSET: art/assets/sky_dome.js
 BOUNDS: [520, 260, 520]
 PIVOT: center

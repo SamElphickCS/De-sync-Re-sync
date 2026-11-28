@@ -1,4 +1,4 @@
-STATUS: PENDING
+STATUS: DONE
 ASSET: art/assets/poly_dead_bush.js
 BOUNDS: [1.4, 1.1, 1.4]
 PIVOT: bottom_center

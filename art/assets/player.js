@@ -144,7 +144,14 @@ export function createAsset(options = {}) {
 
   const animator = createRunnerAnimator(rig, { allowDance: false, allowSmug: false });
 
-  group.userData.state = { anim: 'idle', animTime: 0, speed: 0 };
+  group.userData.state = {
+    anim: 'idle',
+    animTime: 0,
+    speed: 0,
+    footOffsetL: 0,
+    footOffsetR: 0,
+    groundSlope: 0,
+  };
   group.userData.update = (time, desyncState) => {
     if (!desyncState) return;
     const s = group.userData.state || {};
@@ -154,7 +161,10 @@ export function createAsset(options = {}) {
       s.anim || 'idle',
       s.animTime || 0,
       s.speed || 0,
-      desyncState.sinceSnap ?? Infinity
+      desyncState.sinceSnap ?? Infinity,
+      s.footOffsetL || 0,
+      s.footOffsetR || 0,
+      s.groundSlope || 0
     );
 
     const cfg = desyncState.playerGlitchCfg || DEFAULT_PLAYER_GLITCH;

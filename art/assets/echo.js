@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { PALETTE, createHoloShaderMaterial, buildRunnerSilhouette, createRunnerAnimator } from '../materials.js';
 
 const BOUNDS = [0.6, 1.8, 0.6]; // PIVOT: bottom_center
+const EMPTY_STATE = Object.freeze({});
 
 export function createAsset(options = {}) {
   const w = options.width ?? BOUNDS[0];
@@ -66,15 +67,61 @@ export function createAsset(options = {}) {
 
   const animator = createRunnerAnimator(rig, { allowDance: true, allowSmug: true });
 
-  group.userData.state = { anim: 'idle', animTime: 0, speed: 0, opacity: 1 };
+  let lastTime = -1;
+  let smoothRingY = 0.015;
+  let smoothRingSlope = 0;
+
+  group.userData.state = {
+    anim: 'idle',
+    animTime: 0,
+    speed: 0,
+    opacity: 1,
+    footOffsetL: 0,
+    footOffsetR: 0,
+    groundSlope: 0,
+  };
   group.userData.update = (time, desyncState) => {
     if (!desyncState) return;
-    const s = group.userData.state || {};
+    const s = group.userData.state || EMPTY_STATE;
     const op = Math.max(0, Math.min(1, s.opacity ?? 1));
     const corrupt = !!desyncState.corrupt;
     const colHex = corrupt ? PALETTE.serverMagenta : (desyncState.color ?? PALETTE.clientCyan);
+    const anim = s.anim || 'idle';
+    const footOffsetL = s.footOffsetL || 0;
+    const footOffsetR = s.footOffsetR || 0;
+    const groundSlope = s.groundSlope || 0;
 
-    animator.update(time, s.anim || 'idle', s.animTime || 0, s.speed || 0, Infinity);
+    animator.update(
+      time,
+      anim,
+      s.animTime || 0,
+      s.speed || 0,
+      Infinity,
+      footOffsetL,
+      footOffsetR,
+      groundSlope
+    );
+
+    const dt = (lastTime < 0 || time < lastTime || time - lastTime > 0.5)
+      ? 0.016
+      : Math.max(0.001, Math.min(0.05, time - lastTime));
+    lastTime = time;
+
+    const groundedWeight =
+      anim === 'run' ? 0.55
+        : anim === 'sprint' ? 0.35
+          : (anim === 'jump' || anim === 'fall' || anim === 'land' || anim === 'snap' || anim === 'victory' || anim === 'hurt' || anim === 'smug' || anim === 'dance') ? 0.0
+            : 1.0;
+    const offL = Math.max(-0.25, Math.min(0.25, footOffsetL));
+    const offR = Math.max(-0.25, Math.min(0.25, footOffsetR));
+    const slope = Math.max(-0.6, Math.min(0.6, groundSlope));
+    const tgtRingY = 0.015 + ((offL + offR) * 0.5) * groundedWeight;
+    const tgtRingSlope = slope * groundedWeight;
+    const alpha = 1 - Math.exp(-dt / 0.055);
+    smoothRingY += (tgtRingY - smoothRingY) * alpha;
+    smoothRingSlope += (tgtRingSlope - smoothRingSlope) * alpha;
+    baseRing.position.y = smoothRingY;
+    baseRing.rotation.x = -Math.PI / 2 - smoothRingSlope * 0.45;
 
     holoMat.uniforms.uColor.value.setHex(colHex);
     suitHoloMat.uniforms.uColor.value.setHex(colHex);

@@ -1,4 +1,4 @@
-STATUS: PENDING
+STATUS: DONE
 ASSET: art/assets/poly_tree.js
 BOUNDS: [3.2, 5.2, 3.2]
 PIVOT: bottom_center

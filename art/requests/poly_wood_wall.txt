@@ -1,4 +1,4 @@
-STATUS: PENDING
+STATUS: DONE
 ASSET: art/assets/poly_wood_wall.js
 BOUNDS: [18, 5, 0.32]
 PIVOT: bottom_center
