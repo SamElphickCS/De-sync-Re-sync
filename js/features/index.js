@@ -2,7 +2,6 @@
 // subscribes to gameplay events (see ../events.js) and may export tick(dt, t) for per-frame work.
 // tick runs AFTER the core visuals each frame, so features may override mesh/camera state.
 // To add one: create a file here, import it below, and add it to FEATURES.
-import * as taunts from './taunts.js';
 import * as replays from './replays.js';
 import * as crash from './crash.js';
 import * as cli from './cli.js';
@@ -12,7 +11,7 @@ import * as boss from './boss.js';
 import * as health from './health.js';
 import * as music from './music.js';
 
-const FEATURES = [taunts, replays, crash, cli, portal, devtools, boss, health, music];
+const FEATURES = [replays, crash, cli, portal, devtools, boss, health, music];
 
 export function tickFeatures(dt, t) {
   for (const f of FEATURES) if (f.tick) f.tick(dt, t);
