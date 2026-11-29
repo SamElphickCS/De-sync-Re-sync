@@ -1025,6 +1025,12 @@ on('step', () => {
   }
 });
 
+// Read-only view of the fight for cosmetic features (arena decor / mood / vfx). Never mutate through this.
+// stage: '' | 'intro' | 'fold_square' | 'duel' | 'fold_arena' | 'boss_fight' | 'finale_lower' | 'boss_down' | 'victory'
+export function bossView() {
+  return { active: !!cfg, stage, lockedPairs, ringActive: !!cfg && ringActive(), bossPos: bossArt ? bossArt.position : null };
+}
+
 // 0 = silent, 1 = duel, 2 = boss fight, 3 = finale / last pair (read by features/music.js)
 export function musicIntensity() {
   if (!cfg) return 0;
