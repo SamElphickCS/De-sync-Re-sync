@@ -2,7 +2,9 @@
 // Toggled by holding L + T + 1 simultaneously (or via window.__oos.toggleDevTools()).
 import { S } from '../state.js';
 import { on } from '../events.js';
-import { flashHud } from '../hud.js';
+import { flashHud, hideOverlay } from '../hud.js';
+import { loadLevel } from '../game.js';
+import { LEVEL_PACKS } from '../levels/index.js';
 import {
   glitchConfig,
   GLITCH_PRESETS,
@@ -190,6 +192,13 @@ function mountDevTools() {
     .dt-range-wrap { display: flex; align-items: center; gap: 6px; width: 170px; flex-shrink: 0; }
     .dt-range-wrap input[type="range"] { flex: 1; accent-color: #00f0ff; cursor: pointer; margin: 0; }
     .dt-val { width: 44px; text-align: right; color: #9adfe8; font-size: 11px; }
+    .dt-select {
+      flex: 1 1 auto; min-width: 0;
+      background: rgba(4, 7, 12, 0.9); color: #e8fbff;
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      font: 11px/1.2 inherit; padding: 5px 6px; outline: none; cursor: pointer;
+    }
+    .dt-select:focus { border-color: #00f0ff; }
     #devtools-foot {
       padding: 6px 12px; border-top: 1px solid rgba(255, 255, 255, 0.08);
       font-size: 10px; opacity: 0.65; letter-spacing: .08em;
@@ -320,6 +329,78 @@ function mountDevTools() {
 
   const body = document.createElement('div');
   body.id = 'devtools-body';
+
+  // Level selector section (top of body for quick access)
+  const levelSec = document.createElement('div');
+  levelSec.className = 'dt-sec';
+  const levelTitle = document.createElement('div');
+  levelTitle.className = 'dt-sec-title';
+  levelTitle.textContent = 'LEVEL SELECT';
+  levelSec.appendChild(levelTitle);
+
+  const jumpToLevel = (pack, idx) => {
+    hideOverlay();
+    loadLevel(idx, pack);
+  };
+
+  const levelRow = document.createElement('div');
+  levelRow.className = 'dt-row';
+  const levelSelect = document.createElement('select');
+  levelSelect.className = 'dt-select';
+
+  const packLabels = { main: 'MAIN LEVELS', test: 'TEST LEVELS' };
+  let bossTarget = null;
+  for (const [pack, levels] of Object.entries(LEVEL_PACKS)) {
+    const group = document.createElement('optgroup');
+    group.label = packLabels[pack] || pack.toUpperCase();
+    levels.forEach((lvl, idx) => {
+      const opt = document.createElement('option');
+      opt.value = `${pack}:${idx}`;
+      opt.textContent = lvl.name || `${pack} ${idx + 1}`;
+      group.appendChild(opt);
+      if (lvl.boss && !bossTarget) bossTarget = { pack, idx, name: lvl.name };
+    });
+    levelSelect.appendChild(group);
+  }
+
+  const syncLevelSelect = () => {
+    const val = `${S.levelPack || 'main'}:${S.levelIdx ?? 0}`;
+    if (levelSelect.value !== val) levelSelect.value = val;
+  };
+  syncLevelSelect();
+  syncBindings.push(syncLevelSelect);
+  on('levelStart', syncLevelSelect);
+
+  const loadSelected = () => {
+    const [pack, idxStr] = levelSelect.value.split(':');
+    const idx = parseInt(idxStr, 10);
+    if (Number.isFinite(idx)) jumpToLevel(pack, idx);
+  };
+  levelSelect.onchange = loadSelected;
+
+  const loadBtn = document.createElement('button');
+  loadBtn.type = 'button';
+  loadBtn.className = 'dt-btn';
+  loadBtn.textContent = 'LOAD';
+  loadBtn.onclick = loadSelected;
+
+  levelRow.append(levelSelect, loadBtn);
+  levelSec.appendChild(levelRow);
+
+  if (bossTarget) {
+    const bossRow = document.createElement('div');
+    bossRow.className = 'dt-row';
+    const bossBtn = document.createElement('button');
+    bossBtn.type = 'button';
+    bossBtn.className = 'dt-btn pink';
+    bossBtn.style.width = '100%';
+    bossBtn.textContent = `JUMP TO BOSS (${bossTarget.name})`;
+    bossBtn.onclick = () => jumpToLevel(bossTarget.pack, bossTarget.idx);
+    bossRow.appendChild(bossBtn);
+    levelSec.appendChild(bossRow);
+  }
+
+  body.appendChild(levelSec);
 
   for (const sec of SECTIONS) {
     const secEl = document.createElement('div');
