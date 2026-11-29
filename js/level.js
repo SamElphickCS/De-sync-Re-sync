@@ -68,7 +68,7 @@ function addBox(b, parent = undefined) {
 
 const BIOME_VEG = new Set(['poly_tree', 'poly_bush', 'poly_cactus', 'poly_dead_bush', 'poly_winter_tree', 'info_sign']);
 
-function sampleIslandSurface(x, y, z, solids = S.solids) {
+function sampleIslandSurface(x, y, z, padHalf = 0, solids = S.solids) {
   for (const s of solids) {
     const fn = s.islandArt && s.islandArt.userData && s.islandArt.userData.getSurfaceY;
     if (typeof fn !== 'function') continue;
@@ -76,9 +76,20 @@ function sampleIslandSurface(x, y, z, solids = S.solids) {
     if (Math.abs(s.max.y - y) > 0.9) continue;
     const cx = (s.min.x + s.max.x) * 0.5;
     const cz = (s.min.z + s.max.z) * 0.5;
-    const v = fn(x - cx, z - cz);
-    if (typeof v !== 'number' || !Number.isFinite(v)) continue;
-    return s.min.y + v;
+    if (padHalf <= 0) {
+      const v = fn(x - cx, z - cz);
+      if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+      return s.min.y + v;
+    }
+    // Sample across the pad footprint so sloped island terrain never clips into the base.
+    let best = null;
+    for (const dx of [-padHalf, 0, padHalf]) {
+      for (const dz of [-padHalf, 0, padHalf]) {
+        const v = fn(x + dx - cx, z + dz - cz);
+        if (typeof v === 'number' && Number.isFinite(v) && (best === null || v > best)) best = v;
+      }
+    }
+    if (best !== null) return s.min.y + best + 0.02;
   }
   return y;
 }
@@ -183,7 +194,7 @@ export function buildLevel(L) {
 
   for (const b of L.buttons || []) {
     const [x, y, z] = b.pos;
-    const sy = sampleIslandSurface(x, y, z);
+    const sy = sampleIslandSurface(x, y, z, 0.8);
     S.buttons.push({
       x, y: sy, z,
       art: makePad(x, sy, z, createButton, 'amber'),
@@ -194,7 +205,7 @@ export function buildLevel(L) {
   }
   for (const b of L.echoButtons || []) {
     const [x, y, z] = b.pos;
-    const sy = sampleIslandSurface(x, y, z);
+    const sy = sampleIslandSurface(x, y, z, 0.8);
     S.echoButtons.push({
       x, y: sy, z,
       art: makePad(x, sy, z, createEchoPad, 'cyan'),
