@@ -294,8 +294,8 @@ export function createRunnerAnimator(rig, options = {}) {
   const allowDance = !!options.allowDance;
   const allowSmug = !!options.allowSmug;
   const allowCombat = !!options.allowCombat;
-  const cur = new Float32Array(25);
-  const tgt = new Float32Array(25);
+  const cur = new Float32Array(27);
+  const tgt = new Float32Array(27);
   cur[1] = 1;
   cur[2] = 1;
   let lastTime = -1;
@@ -309,7 +309,9 @@ export function createRunnerAnimator(rig, options = {}) {
     sinceSnap = Infinity,
     footOffsetL = 0,
     footOffsetR = 0,
-    groundSlope = 0
+    groundSlope = 0,
+    vy = 0,
+    stunned = false
   ) => {
     const dt = (lastTime < 0 || time < lastTime || time - lastTime > 0.5)
       ? 0.016
@@ -321,7 +323,7 @@ export function createRunnerAnimator(rig, options = {}) {
     tgt[1] = 1;
     tgt[2] = 1;
 
-    let mode = anim;
+    let mode = stunned && anim !== 'die' ? 'stun' : anim;
     if (mode === 'dance' && !allowDance) mode = 'idle';
     if (mode === 'smug' && !allowSmug) mode = 'idle';
     if ((mode === 'attack' || mode === 'hit' || mode === 'die') && !allowCombat) {
@@ -366,8 +368,8 @@ export function createRunnerAnimator(rig, options = {}) {
       tgt[17] = stride * amp;
       tgt[18] = 0.18 + liftR * (isSprint ? 1.15 : 0.82);
     } else if (mode === 'jump') {
-      if (animTime < 0.08) {
-        const u = animTime / 0.08;
+      if (animTime < 0.07) {
+        const u = animTime / 0.07;
         tgt[0] = -0.14 * u;
         tgt[1] = 1 - 0.1 * u;
         tgt[2] = 1 + 0.06 * u;
@@ -381,37 +383,96 @@ export function createRunnerAnimator(rig, options = {}) {
         tgt[17] = -0.55 * u;
         tgt[18] = 1.05 * u;
       } else {
-        const u = Math.min(1, (animTime - 0.08) / 0.18);
-        tgt[0] = 0.08 * u;
-        tgt[3] = 0.16 * u;
-        tgt[6] = -0.12 * u;
-        tgt[9] = -1.25 * u;
-        tgt[10] = -0.35 * u;
-        tgt[11] = -0.75 * u;
-        tgt[12] = -1.1 * u;
-        tgt[13] = 0.35 * u;
-        tgt[14] = -0.75 * u;
-        tgt[15] = -0.85 * u;
-        tgt[16] = 1.45 * u;
-        tgt[17] = -0.45 * u;
-        tgt[18] = 1.05 * u;
+        const u = Math.min(1, (animTime - 0.07) / 0.14);
+        const velY = Number.isFinite(vy) ? vy : 0;
+        const upRatio = Math.max(0, Math.min(1, velY / 8.5));
+        const apexRatio = 1 - upRatio;
+        const sway = Math.sin(animTime * (9.5 + upRatio * 3.0));
+        const wristWave = Math.cos(animTime * 14.0);
+
+        tgt[0] = (0.08 * upRatio + 0.02 * apexRatio) * u;
+        tgt[3] = (0.22 * upRatio - 0.08 * apexRatio) * u;
+        tgt[4] = 0.14 * sway * u;
+        tgt[6] = (-0.14 * upRatio + 0.16 * apexRatio) * u;
+
+        // Vigorously swing arms up/forward at launch, then open & counter-balance through apex
+        tgt[9] = (-2.05 * upRatio - 1.05 * apexRatio + 0.28 * sway) * u;
+        tgt[10] = (-0.28 - 0.58 * apexRatio - 0.18 * wristWave) * u;
+        tgt[11] = (-0.82 * upRatio - 0.45 * apexRatio + 0.24 * sway) * u;
+        tgt[25] = (0.22 * wristWave) * u;
+
+        tgt[12] = (-1.75 * upRatio - 1.05 * apexRatio - 0.28 * sway) * u;
+        tgt[13] = (0.28 + 0.58 * apexRatio + 0.18 * wristWave) * u;
+        tgt[14] = (-0.95 * upRatio - 0.45 * apexRatio - 0.24 * sway) * u;
+        tgt[26] = (-0.22 * wristWave) * u;
+
+        // Dynamic tuck transitioning to bicycle counter-balance near apex
+        tgt[15] = (-0.92 * upRatio - 0.28 * apexRatio + 0.25 * apexRatio * sway) * u;
+        tgt[16] = (1.48 * upRatio + 0.58 * apexRatio + 0.2 * Math.max(0, sway)) * u;
+        tgt[17] = (-0.42 * upRatio - 0.28 * apexRatio - 0.25 * apexRatio * sway) * u;
+        tgt[18] = (0.98 * upRatio + 0.58 * apexRatio + 0.2 * Math.max(0, -sway)) * u;
       }
     } else if (mode === 'fall') {
-      const flail = Math.sin(animTime * 11.0);
-      const kick = Math.sin(animTime * 8.5);
-      tgt[0] = 0.02 * Math.sin(animTime * 5.0);
-      tgt[3] = -0.1;
-      tgt[6] = 0.22;
-      tgt[9] = -0.65 + 0.32 * flail;
-      tgt[10] = -0.82 - 0.18 * Math.cos(animTime * 11.0);
-      tgt[11] = -0.45;
-      tgt[12] = -0.65 - 0.32 * flail;
-      tgt[13] = 0.82 + 0.18 * Math.cos(animTime * 11.0);
-      tgt[14] = -0.45;
-      tgt[15] = -0.25 + 0.3 * kick;
-      tgt[16] = 0.52 + 0.25 * Math.max(0, kick);
-      tgt[17] = -0.25 - 0.3 * kick;
-      tgt[18] = 0.52 + 0.25 * Math.max(0, -kick);
+      const fallSpeed = Math.max(0, Number.isFinite(vy) ? -vy : 0);
+      const fallRatio = Math.min(1, fallSpeed / 18.0);
+      const overhead = Math.pow(fallRatio, 0.85);
+      const flailFreq = 11.0 + fallRatio * 8.5;
+      const flail = Math.sin(time * flailFreq);
+      const buffet = Math.cos(time * (flailFreq * 1.35));
+      const kick = Math.sin(time * (8.5 + fallRatio * 6.0));
+
+      tgt[0] = 0.02 * Math.sin(time * 5.0);
+      tgt[3] = -0.10 - 0.16 * overhead;
+      tgt[4] = 0.10 * flail;
+      tgt[5] = 0.06 * buffet;
+      tgt[6] = 0.20 + 0.16 * overhead;
+
+      // Arms smoothly sweep from apex (-1.05) overhead toward (-2.5..-2.9) splayed outward
+      const armBaseX = -1.05 - 1.72 * overhead;
+      const armAmp = 0.26 + 0.24 * overhead;
+      tgt[9] = armBaseX + armAmp * flail;
+      tgt[10] = -0.86 - 0.28 * overhead - 0.18 * buffet;
+      tgt[11] = -0.45 - 0.32 * overhead + 0.28 * buffet;
+      tgt[25] = 0.26 * Math.sin(time * 19.0);
+
+      tgt[12] = armBaseX - armAmp * flail;
+      tgt[13] = 0.86 + 0.28 * overhead + 0.18 * buffet;
+      tgt[14] = -0.45 - 0.32 * overhead - 0.28 * buffet;
+      tgt[26] = -0.26 * Math.sin(time * 19.0);
+
+      // Reactive leg trail & bicycle kick
+      const legTrail = 0.18 * overhead;
+      tgt[15] = -0.25 + legTrail + (0.28 + 0.12 * overhead) * kick;
+      tgt[16] = 0.54 + 0.28 * Math.max(0, kick) + 0.16 * overhead;
+      tgt[17] = -0.25 + legTrail - (0.28 + 0.12 * overhead) * kick;
+      tgt[18] = 0.54 + 0.28 * Math.max(0, -kick) + 0.16 * overhead;
+    } else if (mode === 'stun') {
+      const sh1 = Math.sin(time * 51.0);
+      const sh2 = Math.cos(time * 63.0);
+      const sh3 = Math.sin(time * 43.0);
+      tgt[0] = -0.14;
+      tgt[1] = 0.94;
+      tgt[2] = 1.04;
+      tgt[20] = -0.09 + 0.02 * sh3;
+      tgt[3] = -0.42 + 0.09 * sh3;
+      tgt[4] = 0.14 * sh1;
+      tgt[5] = 0.09 * sh2;
+      tgt[6] = -0.34 + 0.12 * sh2;
+      tgt[7] = 0.24 * sh1;
+      tgt[8] = 0.18 * sh3;
+      tgt[9] = -1.38 + 0.24 * sh1;
+      tgt[10] = -0.78 + 0.18 * sh2;
+      tgt[11] = -1.05 + 0.28 * sh2;
+      tgt[25] = 0.28 * sh1;
+      tgt[12] = -1.38 - 0.24 * sh1;
+      tgt[13] = 0.78 - 0.18 * sh2;
+      tgt[14] = -1.05 - 0.28 * sh2;
+      tgt[26] = -0.28 * sh1;
+      tgt[15] = -0.46 + 0.06 * sh3;
+      tgt[16] = 0.88;
+      tgt[17] = -0.28 - 0.06 * sh3;
+      tgt[18] = 0.68;
+      tgt[19] = 0.95;
     } else if (mode === 'land') {
       const u = Math.min(1, animTime / 0.15);
       const sq = Math.sin(u * Math.PI);
@@ -643,7 +704,7 @@ export function createRunnerAnimator(rig, options = {}) {
     tgt[24] = groundedIkWeight;
 
     const alpha = 1 - Math.exp(-dt / 0.055);
-    for (let i = 0; i < 25; i++) {
+    for (let i = 0; i < 27; i++) {
       cur[i] += (tgt[i] - cur[i]) * alpha;
     }
 
@@ -672,10 +733,10 @@ export function createRunnerAnimator(rig, options = {}) {
     rig.headGroup.rotation.set(cur[6] - slopeBias * 0.1, cur[7], cur[8]);
 
     rig.armL.rotation.set(cur[9], 0, cur[10]);
-    rig.elbowL.rotation.set(cur[11], 0, 0);
+    rig.elbowL.rotation.set(cur[11], 0, cur[25]);
 
     rig.armR.rotation.set(cur[12], 0, cur[13]);
-    rig.elbowR.rotation.set(cur[14], 0, 0);
+    rig.elbowR.rotation.set(cur[14], 0, cur[26]);
 
     rig.legL.rotation.set(cur[15] - thetaL - slopeBias * 0.12, 0, 0);
     rig.kneeL.rotation.set(Math.max(0, cur[16] + thetaL * 2.0), 0, 0);

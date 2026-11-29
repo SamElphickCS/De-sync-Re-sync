@@ -70,11 +70,15 @@ export function createAsset(options = {}) {
   let lastTime = -1;
   let smoothRingY = 0.015;
   let smoothRingSlope = 0;
+  const workColor = new THREE.Color();
+  const stunAmber = new THREE.Color(PALETTE.hazardAmber);
 
   group.userData.state = {
     anim: 'idle',
     animTime: 0,
     speed: 0,
+    vy: 0,
+    stunned: false,
     opacity: 1,
     footOffsetL: 0,
     footOffsetR: 0,
@@ -87,6 +91,9 @@ export function createAsset(options = {}) {
     const corrupt = !!desyncState.corrupt;
     const colHex = corrupt ? PALETTE.serverMagenta : (desyncState.color ?? PALETTE.clientCyan);
     const anim = s.anim || 'idle';
+    const vy = s.vy || 0;
+    const stunned = !!s.stunned;
+    const isStunned = stunned || anim === 'stun';
     const footOffsetL = s.footOffsetL || 0;
     const footOffsetR = s.footOffsetR || 0;
     const groundSlope = s.groundSlope || 0;
@@ -99,7 +106,9 @@ export function createAsset(options = {}) {
       Infinity,
       footOffsetL,
       footOffsetR,
-      groundSlope
+      groundSlope,
+      vy,
+      stunned
     );
 
     const dt = (lastTime < 0 || time < lastTime || time - lastTime > 0.5)
@@ -108,9 +117,10 @@ export function createAsset(options = {}) {
     lastTime = time;
 
     const groundedWeight =
-      anim === 'run' ? 0.55
-        : anim === 'sprint' ? 0.35
-          : (anim === 'jump' || anim === 'fall' || anim === 'land' || anim === 'snap' || anim === 'victory' || anim === 'hurt' || anim === 'smug' || anim === 'dance') ? 0.0
+      (isStunned || anim === 'jump' || anim === 'fall' || anim === 'land' || anim === 'snap' || anim === 'victory' || anim === 'hurt' || anim === 'smug' || anim === 'dance')
+        ? 0.0
+        : anim === 'run' ? 0.55
+          : anim === 'sprint' ? 0.35
             : 1.0;
     const offL = Math.max(-0.25, Math.min(0.25, footOffsetL));
     const offR = Math.max(-0.25, Math.min(0.25, footOffsetR));
@@ -123,24 +133,32 @@ export function createAsset(options = {}) {
     baseRing.position.y = smoothRingY;
     baseRing.rotation.x = -Math.PI / 2 - smoothRingSlope * 0.45;
 
-    holoMat.uniforms.uColor.value.setHex(colHex);
-    suitHoloMat.uniforms.uColor.value.setHex(colHex);
-    accentMat.color.setHex(colHex);
-    edgeMat.color.setHex(colHex);
-    ringMat.color.setHex(colHex);
+    workColor.setHex(colHex);
+    if (!corrupt && isStunned) {
+      workColor.lerp(stunAmber, 0.25 + 0.2 * Math.sin(time * 26.0));
+    }
+    holoMat.uniforms.uColor.value.copy(workColor);
+    suitHoloMat.uniforms.uColor.value.copy(workColor);
+    accentMat.color.copy(workColor);
+    edgeMat.color.copy(workColor);
+    ringMat.color.copy(workColor);
 
     const shimmer = 0.9 + 0.1 * Math.sin(time * 6.0);
+    const stunPulse = (isStunned && !corrupt) ? (0.82 + 0.18 * Math.sin(time * 32.0)) : 1.0;
     holoMat.uniforms.uTime.value = time;
     suitHoloMat.uniforms.uTime.value = time;
-    holoMat.uniforms.uOpacity.value = 0.44 * shimmer * op;
-    suitHoloMat.uniforms.uOpacity.value = 0.30 * shimmer * op;
-    accentMat.opacity = 0.88 * op;
-    edgeMat.opacity = 0.72 * op;
-    ringMat.opacity = 0.52 * op;
+    holoMat.uniforms.uOpacity.value = 0.44 * shimmer * stunPulse * op;
+    suitHoloMat.uniforms.uOpacity.value = 0.30 * shimmer * stunPulse * op;
+    accentMat.opacity = 0.88 * stunPulse * op;
+    edgeMat.opacity = 0.72 * stunPulse * op;
+    ringMat.opacity = 0.52 * stunPulse * op;
 
     const glitchVal = corrupt
       ? 0.85 + 0.15 * Math.sin(time * 43.0)
-      : Math.min(0.6, (desyncState.glitch || 0) * 0.4);
+      : Math.min(0.85, Math.max(
+          (desyncState.glitch || 0) * 0.4,
+          isStunned ? 0.35 + 0.2 * Math.sin(time * 37.0) : 0
+        ));
     holoMat.uniforms.uGlitch.value = glitchVal;
     suitHoloMat.uniforms.uGlitch.value = glitchVal;
 
