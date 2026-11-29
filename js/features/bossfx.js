@@ -56,7 +56,26 @@ style.textContent = `
   #bossObj.alert .lbl, #bossObj.alert b { color:#ff0055; }
   #bossObj.new { animation:objin .35s ease-out 1; }
   @keyframes objin { from { opacity:0; margin-top:-8px } to { opacity:1; margin-top:0 } }
-  @keyframes titleglitch { 0%{transform:translate(6px,0) skewX(8deg)} 50%{transform:translate(-8px,2px) skewX(-6deg)} 100%{transform:none} }`;
+  @keyframes titleglitch { 0%{transform:translate(6px,0) skewX(8deg)} 50%{transform:translate(-8px,2px) skewX(-6deg)} 100%{transform:none} }
+  #bossPopup { position:fixed; inset:0; z-index:45; display:none; align-items:center; justify-content:center;
+    background:rgba(7,10,18,.58); backdrop-filter:blur(2px); padding:16px;
+    font-family:ui-monospace,Menlo,Consolas,monospace; pointer-events:auto; --pop-col:#00f0ff; }
+  #bossPopup.spatial { --pop-col:#d946ef; }
+  #bossPopup.underclock { --pop-col:#60a5fa; }
+  #bossPopup.temporal { --pop-col:#00f0ff; }
+  #bossPopup .card { max-width:540px; width:100%; background:rgba(11,14,20,.94); border:2px solid var(--pop-col);
+    border-left-width:6px; box-shadow:0 0 32px rgba(0,0,0,.75), 0 0 22px rgba(0,240,255,.18);
+    padding:22px 26px; text-align:center; box-sizing:border-box; animation:popin .18s ease-out 1; }
+  #bossPopup .tag { font-size:11px; letter-spacing:.28em; color:var(--pop-col); margin-bottom:8px; text-transform:uppercase; }
+  #bossPopup .heading { font-size:22px; font-weight:800; letter-spacing:.14em; color:#fff;
+    text-shadow:0 0 14px var(--pop-col); margin-bottom:12px; }
+  #bossPopup .body { font-size:14px; line-height:1.65; color:#e8fbff; }
+  #bossPopup .body b { color:var(--pop-col); }
+  #bossPopup .key { display:inline-block; padding:1px 7px; border:1px solid var(--pop-col); border-radius:3px;
+    color:var(--pop-col); font-weight:700; background:rgba(255,255,255,.04); }
+  #bossPopup .cont { margin-top:18px; font-size:12px; letter-spacing:.26em; color:var(--pop-col);
+    animation:bblink 1.1s steps(2) infinite; }
+  @keyframes popin { from { opacity:0; transform:scale(.95) } to { opacity:1; transform:scale(1) } }`;
 document.head.appendChild(style);
 
 const hud = document.createElement('div'); hud.id = 'bossHud';
@@ -67,7 +86,9 @@ const flash = document.createElement('div'); flash.id = 'bossFlash';
 const deathFx = document.createElement('div'); deathFx.id = 'bossDeathFx';
 const title = document.createElement('div'); title.id = 'bossTitle'; title.textContent = 'KERNEL PURGED';
 const obj = document.createElement('div'); obj.id = 'bossObj';
-document.body.append(hud, dmg, flash, deathFx, title, obj);
+const popupEl = document.createElement('div'); popupEl.id = 'bossPopup';
+popupEl.innerHTML = '<div class="card"><div class="tag"></div><div class="heading"></div><div class="body"></div><div class="cont">[ PRESS ANY KEY TO CONTINUE ]</div></div>';
+document.body.append(hud, dmg, flash, deathFx, title, obj, popupEl);
 const fillEl = hud.querySelector('.fill'), trailEl = hud.querySelector('.trail'), subEl = hud.querySelector('.sub');
 
 const restart = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
@@ -144,7 +165,7 @@ on('bossShow', ({ name, total = 4 }) => {
   setHp(1);
   subEl.textContent = `QUADRANTS 0/${total}`;
 });
-on('bossHide', () => { shown = false; hud.style.display = 'none'; clearDeath(); objText = ''; alertUntil = 0; obj.style.display = 'none'; });
+on('bossHide', () => { shown = false; hud.style.display = 'none'; clearDeath(); objText = ''; alertUntil = 0; obj.style.display = 'none'; closePopup(true); });
 
 on('bossHit', ({ hp, buttons = 1, total = 4 }) => {
   setHp(hp);
@@ -254,7 +275,45 @@ on('bossAlert', ({ text, ms }) => {
   setTimeout(() => { if (performance.now() >= alertUntil - 20) renderObj(objText, false); }, ms);
 });
 
+// ---------------- tutorial popup (pauses simulation until any key) ----------------
+const POPUP_GRACE_MS = 220;
+const popTag = popupEl.querySelector('.tag');
+const popHeading = popupEl.querySelector('.heading');
+const popBody = popupEl.querySelector('.body');
+let popupId = '', popupOpenedAt = 0;
+
+function openPopup({ id, tag = '', title: heading = '', html = '', theme = 'temporal', warn = false } = {}) {
+  popupId = id || 'info';
+  popupOpenedAt = performance.now();
+  S.bossPopup = true;
+  popupEl.classList.toggle('spatial', theme === 'spatial');
+  popupEl.classList.toggle('underclock', theme === 'underclock');
+  popupEl.classList.toggle('temporal', theme !== 'spatial' && theme !== 'underclock');
+  popTag.textContent = tag;
+  popHeading.textContent = heading;
+  popBody.innerHTML = html;
+  popupEl.style.display = 'flex';
+  chime(warn);
+}
+
+function closePopup(force = false) {
+  if (!S.bossPopup) return;
+  if (!force && performance.now() - popupOpenedAt < POPUP_GRACE_MS) return;
+  S.bossPopup = false;
+  popupId = '';
+  popupEl.style.display = 'none';
+  S.keys.clear();
+}
+
+popupEl.addEventListener?.('click', () => closePopup(false));
+on('bossPopup', openPopup);
+on('bossPopupDismiss', ({ force = false } = {}) => closePopup(force));
+on('levelUnload', () => closePopup(true));
+on('fail', () => closePopup(true));
+on('win', () => closePopup(true));
+
 export function tick() {
+  if (S.bossPopup && S.state !== 'play') closePopup(true);
   obj.style.top = shown && hud.style.display !== 'none' ? '84px' : '16px';     // sit under the boss bar once it's up
   if (S.state === 'menu' || S.state === 'end') obj.style.display = 'none';
   else if (objText && obj.style.display === 'none' && performance.now() >= alertUntil) obj.style.display = 'block';
@@ -262,4 +321,7 @@ export function tick() {
 
 // test hook
 window.__oosBossFx = { get shown() { return shown; }, get hp() { return fillEl.style.width; }, get sub() { return subEl.textContent; },
-  get objective() { return obj.style.display === 'none' ? '' : obj.textContent; } };
+  get objective() { return obj.style.display === 'none' ? '' : obj.textContent; },
+  get popup() { return S.bossPopup ? popupId : ''; },
+  get popupText() { return popupEl.style.display === 'none' ? '' : popupEl.textContent; },
+  dismissPopup() { closePopup(true); } };

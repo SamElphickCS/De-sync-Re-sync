@@ -23,7 +23,7 @@ export function tick() {
 }
 
 window.addEventListener('keydown', e => {
-  if (e.repeat || typing(e.target)) return;
+  if (e.repeat || typing(e.target) || S.bossPopup) return;
   if (e.code === 'KeyR' && S.state === 'play') play('ui.back', { vol: 0.25 });
   else if (e.code === 'KeyR' && S.state === 'end') play('ui.switch', { vol: 0.25 });
 });

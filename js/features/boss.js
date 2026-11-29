@@ -82,6 +82,13 @@ let attackCooldown = 1.6;
 let attackIndex = 0;
 let activeAttack = null;
 let cageSolids = [];
+let shownPopups = new Set();
+
+function showPopupOnce(id, opts) {
+  if (shownPopups.has(id)) return;
+  shownPopups.add(id);
+  emit('bossPopup', { id, ...opts });
+}
 
 function spliceSolid(s) {
   if (!s) return;
@@ -160,6 +167,8 @@ function cleanup() {
   botSpawnTimer = BOT_SPAWN_INTERVAL;
   attackCooldown = 1.6;
   attackIndex = 0;
+  shownPopups.clear();
+  S.bossPopup = false;
   S.bossStatus = '';
   emit('bossHide');
 }
@@ -706,7 +715,6 @@ function spawnPeriodicBots() {
     }
   }
   sfxSnap();
-  alert(onUpper ? '<b>2 DRONES DEPLOYED</b> on your quadrant!' : '<b>4 DRONES DEPLOYED</b> on the lower arena!', 2000);
 }
 
 function transitionToUnfold() {
@@ -849,6 +857,13 @@ function startNextAttack() {
     activeAttack = { kind: 'cage', t: 0, cx, floorY, cz, r, group: g, warnMat, killBeam };
     banner('CYBER CAGE · [3] UNDERCLOCK OUT!', 1300);
     alert('<b>CAGED!</b> Press <b>[3]</b> to phase through the blue barrier before the floor fires!', 2600);
+    showPopupOnce('cage', {
+      tag: '! WARNING // CYBER CAGE',
+      title: 'ESCAPE THE CAGE',
+      theme: 'underclock',
+      warn: true,
+      html: 'You are trapped inside a <b>Cyber Cage</b>!<br>Press <span class="key">[3]</span> <b>Underclock</b> to phase straight through the blue barrier before the floor fires, then press <span class="key">[3]</span> again to resync.',
+    });
     return;
   }
 
@@ -915,8 +930,6 @@ function startNextAttack() {
 
   sfxCorrupt();
   activeAttack = { kind: 'laser', t: 0, startAngle, angle: startAngle, len, group: g, beamMat };
-  banner('SWEEP LASER · JUMP OVER IT!', 1200);
-  alert('<b>SWEEPING LASER!</b> <b>Jump</b> over it, or press <b>[4]</b> for i-frames!', 3000);
 }
 
 function tickAttacks(dt) {
@@ -1190,12 +1203,28 @@ on('step', ({ dt = STEP } = {}) => {
       stage = 'boss_fight';
       stageTimer = 0;
       setBossAnim('idle');
+      showPopupOnce('launch', {
+        tag: '> OBJECTIVE // SECOND LEVEL',
+        title: 'LAUNCH TO THE SECOND LEVEL',
+        theme: 'spatial',
+        html: 'Use <span class="key">[2]</span> <b>Spatial Slingshot</b> to jump up to the second level!<br>Jump and press <span class="key">[2]</span> to pin your ghost, pull back, then press <span class="key">[2]</span> again to launch onto the upper ring.',
+      });
     }
     return;
   }
 
   if (stage === 'boss_fight') {
     tickBossContact(dt);
+    if (!S.bossPopup && !shownPopups.has('buttons') &&
+        pos.y >= ringTargetY - 0.35 && octDist(pos.x, pos.z) >= ringInnerR - 0.8 &&
+        (S.grounded || buttonPairs.some(p => onBtn(pos.x, pos.y, pos.z, p.a) || onBtn(pos.x, pos.y, pos.z, p.b)))) {
+      showPopupOnce('buttons', {
+        tag: '> OBJECTIVE // BUTTON PAIRS',
+        title: 'HIT BOTH BUTTONS',
+        theme: 'temporal',
+        html: 'Hit both buttons on a quadrant in quick succession to damage the boss!<br>Press <span class="key">[1]</span> <b>Temporal Desync</b> near one button, run to the other, then press <span class="key">[1]</span> (or <span class="key">[Q]</span>) to teleport back.<br>Each quadrant deals <b>25% damage</b> and restores <b>full health</b>.',
+      });
+    }
     tickButtonPairs(dt);
     if (stage !== 'boss_fight') return;
     if (!frameDriven) tickBossWorld(dt);

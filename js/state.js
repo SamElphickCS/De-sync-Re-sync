@@ -32,7 +32,7 @@ export const S = {
 
   // flow: 'menu' | 'play' | 'won' | 'end'
   state: 'menu', levelPack: 'main', levelIdx: 0, L: null, winTimer: 0,
-  checkpoint: null, exitLocked: false, bossStatus: '',
+  checkpoint: null, exitLocked: false, bossStatus: '', bossPopup: false,
   failCount: 0, lastFail: '',
 
   // level contents (rebuilt by buildLevel)

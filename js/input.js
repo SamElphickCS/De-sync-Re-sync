@@ -20,6 +20,10 @@ export function setupInput(canvas) {
     if (e.target && e.target.closest && e.target.closest('#devtools')) return;
     if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
     if (e.repeat) return;
+    if (S.bossPopup) {
+      emit('bossPopupDismiss');
+      return;
+    }
     S.keys.add(e.code);
     emit('key', { code: e.code });
     if (S.state === 'end' && e.code === 'KeyR') { hideOverlay(); loadLevel(0); return; }
@@ -51,6 +55,7 @@ export function setupInput(canvas) {
 
   canvas.addEventListener('mousedown', e => {
     audio();
+    if (S.bossPopup) { emit('bossPopupDismiss'); return; }
     if (S.state !== 'play') return;
     if (locked()) {
       S.wantSnap = true;
@@ -58,6 +63,7 @@ export function setupInput(canvas) {
   });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('mousemove', e => {
+    if (S.bossPopup) return;
     if (!locked() && !(e.buttons & 1)) return;
     S.yaw -= e.movementX * 0.0012;
     S.pitch = Math.max(-0.25, Math.min(1.2, S.pitch + e.movementY * 0.0012));
