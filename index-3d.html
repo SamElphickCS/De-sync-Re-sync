@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Out of Sync 3D</title>
+<title>De-sync Re-sync</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&display=swap">
 <link rel="stylesheet" href="css/style3d.css">
 <script type="importmap">
 { "imports": {
@@ -34,7 +37,13 @@
 
 <div id="overlay">
   <div class="card">
-    <h1 class="glitch" data-text="OUT OF SYNC">OUT OF SYNC</h1>
+    <div id="logo" role="heading" aria-level="1" aria-label="De-sync Re-sync">
+      <div class="row de" aria-hidden="true"><span class="l" data-c="D" style="--dx:-0.07em;--dy:0.05em;--r:-4deg;--d:0s">D</span><span class="l" data-c="E" style="--dx:0.06em;--dy:-0.08em;--r:3deg;--d:0.12s">E</span><span class="l dash" data-c="-" style="--dx:0em;--dy:0.1em;--r:0deg;--d:0.05s">-</span><span class="l" data-c="S" style="--dx:-0.1em;--dy:-0.04em;--r:-6deg;--d:0.2s">S</span><span class="l" data-c="Y" style="--dx:0.08em;--dy:0.07em;--r:5deg;--d:0.08s">Y</span><span class="l" data-c="N" style="--dx:-0.05em;--dy:-0.1em;--r:-3deg;--d:0.16s">N</span><span class="l" data-c="C" style="--dx:0.11em;--dy:0.04em;--r:7deg;--d:0.03s">C</span></div>
+      <div class="row re" aria-hidden="true"><span class="l">R</span><span class="l">E</span><span class="l dash">-</span><span class="l">S</span><span class="l">Y</span><span class="l">N</span><span class="l">C</span></div>
+      <div class="syncbar" aria-hidden="true"></div>
+      <div class="scan" aria-hidden="true"></div>
+    </div>
+    <h1 class="glitch" data-text="DE-SYNC RE-SYNC" style="display:none">DE-SYNC RE-SYNC</h1>
     <p id="ovText">The world doesn't rewind. <b>You</b> do.</p>
     <div class="menu-actions" id="ovMenu">
       <button id="btnSingle" class="menu-btn primary" type="button" title="Control movement and abilities yourself">SINGLE PLAYER</button>

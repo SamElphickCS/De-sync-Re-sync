@@ -1,4 +1,4 @@
-// Adaptable desync mechanics layer for Out of Sync 3D.
+// Adaptable desync mechanics layer for De-sync Re-sync.
 // Keeps all P2 desync state in S.ds so core modules stay minimal and mechanics are easy to tweak.
 import { S } from './state.js';
 import { emit } from './events.js';

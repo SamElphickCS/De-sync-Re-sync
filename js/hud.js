@@ -1,4 +1,5 @@
 // DOM HUD: banners, bars, door timers, overlay.
+import { GAME_TITLE } from './config.js';
 import { S } from './state.js';
 import { $ } from './util.js';
 import { on } from './events.js';
@@ -54,6 +55,9 @@ export function updateHUD() {
 export function showOverlay(title, text, go, st) {
   const overlay = $('overlay');
   overlay.querySelector('h1').textContent = title; overlay.querySelector('h1').dataset.text = title;
+  const logo = $('logo'), isLogo = title === GAME_TITLE;           // the game's name gets the animated logo
+  if (logo) logo.style.display = isLogo ? '' : 'none';
+  overlay.querySelector('h1').style.display = isLogo && logo ? 'none' : '';
   $('ovText').innerHTML = text;
   const ovMenu = $('ovMenu');
   if (ovMenu) ovMenu.style.display = st === 'menu' ? 'flex' : 'none';

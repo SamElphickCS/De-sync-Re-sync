@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local HTTP + SSE relay server for Out of Sync (P1 <-> P2)."""
+"""Local HTTP + SSE relay server for De-sync Re-sync (P1 <-> P2)."""
 
 from __future__ import annotations
 
@@ -1043,7 +1043,7 @@ class RelayHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Out of Sync local HTTP + SSE relay server")
+    parser = argparse.ArgumentParser(description="De-sync Re-sync local HTTP + SSE relay server")
     parser.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8765, help="Bind port (default: 8765)")
     parser.add_argument("--p1-token", default=None, help="Optional P1 host auth token (testing)")
@@ -1074,7 +1074,7 @@ def main() -> None:
     tunnel_status, _ = tunnel.snapshot()
 
     p1_url = f"http://{bound_host}:{bound_port}/index-3d.html?key={p1_token}"
-    print(f"Out of Sync relay listening on http://{bound_host}:{bound_port}", flush=True)
+    print(f"De-sync Re-sync relay listening on http://{bound_host}:{bound_port}", flush=True)
     print(f"  P1 Local URL : {p1_url}", flush=True)
     print(f"  P2 Local URL : http://{bound_host}:{bound_port}/cli.html?key={p2_token}", flush=True)
     if tunnel_status == "unavailable":

@@ -9,7 +9,7 @@ import { glitchConfig } from '../glitchConfig.js';
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
 const INTROS = [
-  'Welcome to Out of Sync! Your echo is a valued member of the team. Please do not leave it behind.',
+  'Welcome to De-sync Re-sync! Your echo is a valued member of the team. Please do not leave it behind.',
   'Gravity is one of our core company values. Try not to disrupt it!',
   'Stairs are a great way to stay active! Or, you could just not.',
   'Leap of faith! Just a reminder that our insurance does not cover spikes.',

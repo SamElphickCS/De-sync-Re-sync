@@ -1,5 +1,6 @@
 // Game flow: loading levels, winning, dying.
 import { S } from './state.js';
+import { GAME_TITLE } from './config.js';
 import { LEVEL_PACKS, TEST_LEVELS } from './levels/index.js';
 import { buildLevel } from './level.js';
 import { sampleGroundHeight } from './physics.js';
@@ -22,7 +23,7 @@ export function setPlayerMode(mode) {
 export function openMenu() {
   clearTimeout(S.winTimer);
   showOverlay(
-    'OUT OF SYNC',
+    GAME_TITLE,
     'The world doesn\'t rewind. <b>You</b> do.',
     '',
     'menu'

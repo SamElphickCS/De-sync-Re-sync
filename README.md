@@ -1,4 +1,6 @@
-# Out of Sync — CamHack 2026
+# De-sync Re-sync — CamHack 2026
+
+(Formerly "Out of Sync", the CamHack 2026 prompt.)
 
 Your **echo** follows a few seconds behind you. Press **Q** to snap back to it.
 The world doesn't rewind. **You** do.

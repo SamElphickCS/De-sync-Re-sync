@@ -1,3 +1,3 @@
 # art
 
-Art assets for Out of Sync (textures, models, sprites, concept art, sounds).
+Art assets for De-sync Re-sync (textures, models, sprites, concept art, sounds).

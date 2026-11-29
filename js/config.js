@@ -6,3 +6,5 @@ export const UNDERCLOCK_STEP = 1 / 4;                              // ability 3:
 export const SNAP_COOLDOWN = 0.2;
 export const SNAP_COST = 0.3, DESYNC_DECAY = 0.08;                 // desync meter: +30% per snap, -8%/s
 export const CORRUPT_LINGER = 0.75;                                // echo stays corrupted this long after a laser
+
+export const GAME_TITLE = 'DE-SYNC RE-SYNC';                       // shown as the animated logo on the menu

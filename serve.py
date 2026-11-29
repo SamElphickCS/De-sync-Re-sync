@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dev server for Out of Sync: like `python3 -m http.server`, but tells the browser never to cache.
+"""Dev server for De-sync Re-sync: like `python3 -m http.server`, but tells the browser never to cache.
 
 Browsers cache ES modules aggressively, so after a `git pull` the plain server can keep running
 old copies of js/*.js and art/assets/*.js. Usage:  python3 serve.py [port]   (default 8765)
