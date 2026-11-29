@@ -97,6 +97,7 @@ class ServerSecurityTests(unittest.TestCase):
             ("GET", "/js/main.js"),
             ("GET", "/server.py"),
             ("GET", "/api/events?cid=p1"),
+            ("GET", "/api/poll?cid=p1"),
             ("POST", "/api/msg"),
         ]:
             conn = self._conn()
@@ -790,6 +791,156 @@ class ServerSecurityTests(unittest.TestCase):
                 time.sleep(0.03)
             self.assertEqual(tm_fail.snapshot(), ("error", None))
             tm_fail.stop()
+
+    def test_poll_relay_csrf_delivery_and_limits(self) -> None:
+        # Missing X-Requested-With -> 403
+        c = self._conn()
+        c.request("GET", "/api/poll?cid=p1", headers={"Cookie": self.cookie_hdr})
+        r = c.getresponse()
+        r.read()
+        self.assertEqual(r.status, 403)
+        c.close()
+
+        # Invalid cid -> 400
+        c = self._conn()
+        c.request("GET", "/api/poll?cid=bad$cid", headers={"Cookie": self.cookie_hdr, "X-Requested-With": "oos-relay"})
+        r = c.getresponse()
+        r.read()
+        self.assertEqual(r.status, 400)
+        c.close()
+
+        # Register p1 and p2 poll clients via an initial quick timeout or concurrent long-poll
+        results: dict[str, tuple[int, dict, list[tuple[str, str]], bytes]] = {}
+
+        def do_poll(name: str, cid: str, cookie: str) -> None:
+            conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+            conn.request("GET", f"/api/poll?cid={cid}", headers={"Cookie": cookie, "X-Requested-With": "oos-relay"})
+            resp = conn.getresponse()
+            raw = resp.read()
+            headers = list(resp.getheaders())
+            data = json.loads(raw.decode("utf-8")) if resp.status == 200 else {}
+            results[name] = (resp.status, data, headers, raw)
+            conn.close()
+
+        # 1. Start p1 long-polling in background thread
+        t_p1 = threading.Thread(target=do_poll, args=("p1", "p1-cid", self.cookie_hdr), daemon=True)
+        t_p1.start()
+
+        # Wait until p1-cid is registered as in-flight
+        deadline = time.monotonic() + 2.0
+        while time.monotonic() < deadline:
+            with self.httpd.clients_lock:
+                if "p1-cid" in self.httpd.poll_clients:
+                    break
+            time.sleep(0.02)
+
+        # Start p2 long-polling too
+        t_p2 = threading.Thread(target=do_poll, args=("p2", "p2-cid", self.p2_cookie_hdr), daemon=True)
+        t_p2.start()
+        deadline = time.monotonic() + 2.0
+        while time.monotonic() < deadline:
+            with self.httpd.clients_lock:
+                if "p2-cid" in self.httpd.poll_clients:
+                    break
+            time.sleep(0.02)
+
+        # 2. P2 posts a cmd -> P1 receives it via /api/poll, P2 does NOT get self-echo
+        c = self._conn()
+        c.request(
+            "POST",
+            "/api/msg",
+            body=json.dumps({"type": "cmd", "line": "temporal 3", "from": "p2"}).encode("utf-8"),
+            headers={
+                "Cookie": self.p2_cookie_hdr,
+                "X-Requested-With": "oos-relay",
+                "Content-Type": "application/json",
+                "X-Client-Id": "p2-cid",
+            },
+        )
+        pr = c.getresponse()
+        pr.read()
+        self.assertEqual(pr.status, 204)
+        c.close()
+
+        t_p1.join(timeout=2.0)
+        self.assertIn("p1", results)
+        st1, d1, h1, raw1 = results["p1"]
+        self.assertEqual(st1, 200)
+        self.assertEqual(dict((k.lower(), v) for k, v in h1).get("content-length"), str(len(raw1)))
+        self.assertEqual(d1["messages"], [{"type": "cmd", "line": "temporal 3", "from": "p2"}])
+
+        # 3. P1 posts a state -> P2 receives it immediately; queued msg between polls also delivered on P2's next poll
+        c = self._conn()
+        c.request(
+            "POST",
+            "/api/msg",
+            body=json.dumps({"type": "state", "state": {"mode": "temporal", "levelIdx": 1}}).encode("utf-8"),
+            headers={
+                "Cookie": self.cookie_hdr,
+                "X-Requested-With": "oos-relay",
+                "Content-Type": "application/json",
+                "X-Client-Id": "p1-cid",
+            },
+        )
+        pr = c.getresponse()
+        pr.read()
+        self.assertEqual(pr.status, 204)
+        c.close()
+
+        t_p2.join(timeout=2.0)
+        self.assertIn("p2", results)
+        st2, d2, h2, raw2 = results["p2"]
+        self.assertEqual(st2, 200)
+        self.assertEqual(dict((k.lower(), v) for k, v in h2).get("content-length"), str(len(raw2)))
+        self.assertEqual(d2["messages"], [{"type": "state", "state": {"mode": "temporal", "levelIdx": 1}}])
+
+        # Message posted while p2-cid is idle (between polls) is buffered and returned immediately on next poll
+        c = self._conn()
+        c.request(
+            "POST",
+            "/api/msg",
+            body=json.dumps({"type": "result", "ok": True, "text": "queued"}).encode("utf-8"),
+            headers={
+                "Cookie": self.cookie_hdr,
+                "X-Requested-With": "oos-relay",
+                "Content-Type": "application/json",
+                "X-Client-Id": "p1-cid",
+            },
+        )
+        self.assertEqual(c.getresponse().status, 204)
+        c.close()
+
+        do_poll("p2_next", "p2-cid", self.p2_cookie_hdr)
+        st2b, d2b, _, _ = results["p2_next"]
+        self.assertEqual(st2b, 200)
+        self.assertEqual(d2b["messages"], [{"type": "result", "ok": True, "text": "queued"}])
+
+        # 4. Active MAX_CLIENTS cap (8 active SSE clients -> 9th poll returns 503)
+        # First clear idle poll_clients, or test idle eviction vs active cap
+        sse_conns = []
+        sse_resps = []
+        for i in range(srv.MAX_CLIENTS):
+            sc = self._conn()
+            sc.request("GET", f"/api/events?cid=s{i}", headers={"Cookie": self.cookie_hdr})
+            sr = sc.getresponse()
+            self.assertEqual(sr.status, 200)
+            sr.fp.readline()
+            sr.fp.readline()
+            sse_conns.append(sc)
+            sse_resps.append(sr)
+
+        # With 8 active SSE clients (and idle p1-cid, p2-cid evicted), a new cid still gets 503
+        c = self._conn()
+        c.request("GET", "/api/poll?cid=overflow", headers={"Cookie": self.cookie_hdr, "X-Requested-With": "oos-relay"})
+        r = c.getresponse()
+        r.read()
+        self.assertEqual(r.status, 503)
+        c.close()
+
+        for sr in sse_resps:
+            sr.close()
+        for sc in sse_conns:
+            sc.close()
 
 
 if __name__ == "__main__":

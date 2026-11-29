@@ -140,7 +140,7 @@ if (openBtn) {
     });
 
     async function pollInvite() {
-      if (stopped || attempts >= 15) return;
+      if (stopped || attempts >= 20) return;
       attempts += 1;
       try {
         const res = await fetch('/api/invite', {
@@ -171,7 +171,7 @@ if (openBtn) {
           return;
         }
         if (status === 'starting') {
-          if (attempts < 15 && !stopped) {
+          if (attempts < 20 && !stopped) {
             setBtnState('P2 LINK: STARTING...', {
               disabled: true,
               title: 'Starting Cloudflare tunnel for Player 2...',

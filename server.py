@@ -32,6 +32,11 @@ MAX_CLIENTS = 8
 SSE_QUEUE_SIZE = 64
 SSE_PING_INTERVAL = 15.0
 REQUEST_TIMEOUT = 10.0
+POLL_TIMEOUT = 20.0
+POLL_CLIENT_TTL = 35.0
+TUNNEL_REG_WAIT = 5.0
+TUNNEL_DNS_GRACE = 2.0
+_POLL_SUPERSEDED = object()
 MAX_MSG_BYTES = 4096
 MAX_CMD_LINE = 200
 MAX_FROM_LEN = 32
@@ -257,6 +262,7 @@ class TunnelManager:
         self._proc: subprocess.Popen[str] | None = None
         self._reader: threading.Thread | None = None
         self._stopping = False
+        self._stop_event = threading.Event()
 
     def snapshot(self) -> tuple[str, str | None]:
         with self._lock:
@@ -304,26 +310,47 @@ class TunnelManager:
         self._reader = threading.Thread(target=self._read_output, args=(proc,), daemon=True)
         self._reader.start()
 
+    def _publish_origin(self, origin: str) -> None:
+        with self._lock:
+            if self._stopping or self._tunnel_origin is not None:
+                return
+            self._tunnel_origin = origin
+            self._status = "ready"
+        if self.p2_token:
+            print(f"  P2 Tunnel URL: {origin}/cli.html?key={self.p2_token}", flush=True)
+
     def _read_output(self, proc: subprocess.Popen[str]) -> None:
         assert proc.stdout is not None
+        pending_origin: str | None = None
+        url_seen_at = 0.0
         try:
             while not self._stopping:
                 line = proc.stdout.readline(4096)
                 if not line:
                     break
-                if self._tunnel_origin is None:
+                if self._tunnel_origin is None and pending_origin is None:
                     m = TUNNEL_ORIGIN_RE.search(line)
                     if m and (m.start() == 0 or line[m.start() - 1].isspace() or line[m.start() - 1] in "|\"'("):
                         origin = m.group(0)
                         if origin != "https://api.trycloudflare.com":
-                            with self._lock:
-                                self._tunnel_origin = origin
-                                self._status = "ready"
-                            if self.p2_token:
-                                print(f"  P2 Tunnel URL: {origin}/cli.html?key={self.p2_token}", flush=True)
+                            if self._binary_arg is not None:
+                                self._publish_origin(origin)
+                            else:
+                                pending_origin = origin
+                                url_seen_at = time.monotonic()
+                if pending_origin is not None and self._tunnel_origin is None:
+                    registered = "Registered tunnel connection" in line
+                    if registered or (time.monotonic() - url_seen_at >= TUNNEL_REG_WAIT):
+                        self._stop_event.wait(TUNNEL_DNS_GRACE)
+                        if not self._stopping:
+                            self._publish_origin(pending_origin)
         except (OSError, ValueError):
             pass
         finally:
+            if pending_origin is not None and self._tunnel_origin is None and not self._stopping:
+                self._stop_event.wait(TUNNEL_DNS_GRACE)
+                if not self._stopping:
+                    self._publish_origin(pending_origin)
             rc = proc.poll()
             if rc is None:
                 try:
@@ -337,6 +364,7 @@ class TunnelManager:
     def stop(self) -> None:
         with self._lock:
             self._stopping = True
+            self._stop_event.set()
             proc = self._proc
             self._proc = None
         if proc is None:
@@ -412,8 +440,31 @@ def validate_relay_message(raw_body: bytes) -> dict | None:
     return data
 
 
+class _PollClient:
+    """Per-client state for long-poll message delivery."""
+
+    def __init__(self, q: queue.Queue[bytes | object | None], last_seen: float, in_flight: bool, gen: int) -> None:
+        self.q = q
+        self.last_seen = last_seen
+        self.in_flight = in_flight
+        self.gen = gen
+
+
+def _enqueue_drop_oldest(q: queue.Queue, item: object) -> None:
+    """Push item into a bounded queue, dropping oldest entries if full."""
+    while True:
+        try:
+            q.put_nowait(item)
+            return
+        except queue.Full:
+            try:
+                q.get_nowait()
+            except queue.Empty:
+                return
+
+
 class RelayHTTPServer(ThreadingHTTPServer):
-    """Threaded HTTP server holding role tokens, tunnel state, SSE clients, and rate limiters."""
+    """Threaded HTTP server holding role tokens, tunnel state, SSE/poll clients, and rate limiters."""
 
     daemon_threads = True
     allow_reuse_address = True
@@ -432,6 +483,7 @@ class RelayHTTPServer(ThreadingHTTPServer):
         self.root = root.resolve()
         self.tunnel = tunnel
         self.clients: dict[int, tuple[str, queue.Queue[bytes | None]]] = {}
+        self.poll_clients: dict[str, _PollClient] = {}
         self.clients_lock = threading.Lock()
         self.conn_ids = itertools.count(1)
         self.stop_event = threading.Event()
@@ -439,33 +491,35 @@ class RelayHTTPServer(ThreadingHTTPServer):
         self.msg_limiter = SlidingRateLimiter(MSG_RATE_LIMIT, MSG_RATE_WINDOW)
         super().__init__(server_address, RelayHandler)
 
+    def _prune_poll_clients_locked(self, now: float) -> None:
+        expired = [
+            cid for cid, entry in self.poll_clients.items()
+            if not entry.in_flight and (now - entry.last_seen) > POLL_CLIENT_TTL
+        ]
+        for cid in expired:
+            del self.poll_clients[cid]
+
     def broadcast(self, sender_cid: str, payload_bytes: bytes) -> None:
         with self.clients_lock:
-            targets = [(cid, q) for cid, q in self.clients.values() if cid != sender_cid]
-        for _, q in targets:
-            while True:
-                try:
-                    q.put_nowait(payload_bytes)
-                    break
-                except queue.Full:
-                    try:
-                        q.get_nowait()
-                    except queue.Empty:
-                        break
+            targets = [q for cid, q in self.clients.values() if cid != sender_cid]
+        for q in targets:
+            _enqueue_drop_oldest(q, payload_bytes)
+
+    def broadcast_poll(self, sender_cid: str, json_bytes: bytes) -> None:
+        now = time.monotonic()
+        with self.clients_lock:
+            self._prune_poll_clients_locked(now)
+            targets = [entry.q for cid, entry in self.poll_clients.items() if cid != sender_cid]
+        for q in targets:
+            _enqueue_drop_oldest(q, json_bytes)
 
     def shutdown_clients(self) -> None:
         self.stop_event.set()
         with self.clients_lock:
-            queues = [q for _, q in self.clients.values()]
+            queues: list[queue.Queue] = [q for _, q in self.clients.values()]
+            queues.extend(entry.q for entry in self.poll_clients.values())
         for q in queues:
-            try:
-                q.put_nowait(None)
-            except queue.Full:
-                try:
-                    q.get_nowait()
-                    q.put_nowait(None)
-                except queue.Empty:
-                    pass
+            _enqueue_drop_oldest(q, None)
 
 
 class RelayHandler(BaseHTTPRequestHandler):
@@ -642,6 +696,10 @@ class RelayHandler(BaseHTTPRequestHandler):
             self._handle_sse(raw_query)
             return
 
+        if raw_path == "/api/poll":
+            self._handle_poll(raw_query)
+            return
+
         self._handle_static(raw_path, role)
 
     def do_POST(self) -> None:
@@ -788,6 +846,120 @@ class RelayHandler(BaseHTTPRequestHandler):
             return True
         return False
 
+    def _drain_poll_queue(self, q: queue.Queue, batch: list[bytes]) -> bool:
+        """Drain ready byte items from q into batch. Returns False if shutdown sentinel seen."""
+        while len(batch) < SSE_QUEUE_SIZE:
+            try:
+                item = q.get_nowait()
+            except queue.Empty:
+                return True
+            if item is _POLL_SUPERSEDED:
+                continue
+            if item is None:
+                return False
+            if isinstance(item, bytes):
+                batch.append(item)
+        return True
+
+    def _handle_poll(self, raw_query: str) -> None:
+        if self.headers.get("X-Requested-With") != "oos-relay":
+            self._send_text(403, "Forbidden")
+            return
+
+        qs = parse_qs(raw_query, keep_blank_values=True)
+        cids = qs.get("cid")
+        if not cids or len(cids) != 1 or not CID_RE.fullmatch(cids[0]):
+            self._send_text(400, "Invalid cid")
+            return
+        cid = cids[0]
+
+        now = time.monotonic()
+        with self.server.clients_lock:
+            self.server._prune_poll_clients_locked(now)
+            existing = self.server.poll_clients.get(cid)
+            if existing is not None:
+                existing.gen += 1
+                my_gen = existing.gen
+                existing.in_flight = True
+                existing.last_seen = now
+                entry = existing
+                try:
+                    entry.q.put_nowait(_POLL_SUPERSEDED)
+                except queue.Full:
+                    pass
+            else:
+                if len(self.server.clients) + len(self.server.poll_clients) >= MAX_CLIENTS:
+                    idle = [
+                        (e.last_seen, k)
+                        for k, e in self.server.poll_clients.items()
+                        if not e.in_flight
+                    ]
+                    if idle:
+                        idle.sort()
+                        del self.server.poll_clients[idle[0][1]]
+                if len(self.server.clients) + len(self.server.poll_clients) >= MAX_CLIENTS:
+                    self._send_text(503, "Too Many Clients")
+                    return
+                entry = _PollClient(
+                    q=queue.Queue(maxsize=SSE_QUEUE_SIZE),
+                    last_seen=now,
+                    in_flight=True,
+                    gen=1,
+                )
+                my_gen = 1
+                self.server.poll_clients[cid] = entry
+
+        self.connection.settimeout(POLL_TIMEOUT + 10.0)
+        batch: list[bytes] = []
+        peer_gone = False
+        try:
+            keep_going = self._drain_poll_queue(entry.q, batch)
+            if keep_going and not batch and not self.server.stop_event.is_set():
+                deadline = time.monotonic() + POLL_TIMEOUT
+                while not self.server.stop_event.is_set() and entry.gen == my_gen:
+                    if self._peer_closed():
+                        peer_gone = True
+                        break
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        break
+                    try:
+                        item = entry.q.get(timeout=min(1.0, remaining))
+                    except queue.Empty:
+                        continue
+                    if item is _POLL_SUPERSEDED:
+                        continue
+                    if item is None:
+                        break
+                    if isinstance(item, bytes):
+                        batch.append(item)
+                        self._drain_poll_queue(entry.q, batch)
+                        break
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, TimeoutError, OSError):
+            peer_gone = True
+        finally:
+            with self.server.clients_lock:
+                cur = self.server.poll_clients.get(cid)
+                if cur is entry and entry.gen == my_gen:
+                    if peer_gone:
+                        self.server.poll_clients.pop(cid, None)
+                    else:
+                        entry.in_flight = False
+                        entry.last_seen = time.monotonic()
+
+        if peer_gone:
+            self.close_connection = True
+            return
+
+        body = b'{"messages":[' + b",".join(batch) + b"]}"
+        self.send_response(200)
+        self._send_security_headers(CSP_STRICT)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
     def _handle_post_msg(self, role: str) -> None:
         retry = self.server.msg_limiter.hit()
         if retry > 0:
@@ -859,8 +1031,10 @@ class RelayHandler(BaseHTTPRequestHandler):
             return
 
         serialized = json.dumps(data, allow_nan=False, separators=(",", ":"))
-        frame = f"data: {serialized}\n\n".encode("utf-8")
+        json_bytes = serialized.encode("utf-8")
+        frame = b"data: " + json_bytes + b"\n\n"
         self.server.broadcast(sender_cid, frame)
+        self.server.broadcast_poll(sender_cid, json_bytes)
 
         self.send_response(204)
         self._send_security_headers()

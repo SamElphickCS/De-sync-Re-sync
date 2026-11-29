@@ -1,4 +1,4 @@
-// Transport seam for P2 CLI: authenticated SSE/POST relay when served by server.py,
+// Transport seam for P2 CLI: authenticated HTTP long-poll/POST relay when served by server.py,
 // BroadcastChannel in local static serving, or in-memory fallback for tests.
 
 const fallbackHubs = new Map();
@@ -30,20 +30,71 @@ export function createBus(channelName = 'oos-p2-cli') {
 
   if (isRelayMode()) {
     const cid = 'c-' + Math.random().toString(36).slice(2, 10);
+    const pollUrl = '/api/poll?cid=' + encodeURIComponent(cid);
     let authDead = false;
-    const es = new EventSource('/api/events?cid=' + encodeURIComponent(cid));
-    es.onmessage = e => {
+    let closed = false;
+    let backoffMs = 250;
+    let activeController = null;
+    let retryTimer = null;
+
+    const scheduleNext = delayMs => {
+      if (closed || authDead) return;
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        poll();
+      }, delayMs);
+    };
+
+    async function poll() {
+      if (closed || authDead) return;
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      activeController = controller;
       try {
-        const parsed = JSON.parse(e.data, stripProtoKeys);
-        if (isPlainObject(parsed)) dispatch(parsed);
-      } catch (_) {}
-    };
-    es.onerror = () => {
-      if (es.readyState === EventSource.CLOSED) authDead = true;
-    };
+        const res = await fetch(pollUrl, {
+          method: 'GET',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { 'X-Requested-With': 'oos-relay' },
+          signal: controller ? controller.signal : undefined,
+        });
+        if (activeController === controller) activeController = null;
+        if (closed || authDead) return;
+        if (res.status === 403) {
+          authDead = true;
+          return;
+        }
+        if (!res.ok) {
+          const wait = backoffMs;
+          backoffMs = Math.min(3000, backoffMs * 2);
+          scheduleNext(wait);
+          return;
+        }
+        backoffMs = 250;
+        const text = await res.text();
+        if (closed || authDead) return;
+        try {
+          const parsed = JSON.parse(text, stripProtoKeys);
+          if (isPlainObject(parsed) && Array.isArray(parsed.messages)) {
+            for (const item of parsed.messages) {
+              if (isPlainObject(item)) dispatch(item);
+            }
+          }
+        } catch (_) {}
+        poll();
+      } catch (_) {
+        if (activeController === controller) activeController = null;
+        if (closed || authDead) return;
+        const wait = backoffMs;
+        backoffMs = Math.min(3000, backoffMs * 2);
+        scheduleNext(wait);
+      }
+    }
+
+    poll();
+
     return {
       send(msg) {
-        if (authDead) return;
+        if (closed || authDead) return;
         try {
           fetch('/api/msg', {
             method: 'POST',
@@ -58,14 +109,24 @@ export function createBus(channelName = 'oos-p2-cli') {
             .then(res => {
               if (res.status === 403) {
                 authDead = true;
-                try { es.close(); } catch (_) {}
+                try { activeController?.abort(); } catch (_) {}
               }
             })
             .catch(() => {});
         } catch (_) {}
       },
       onMessage(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-      close() { authDead = true; listeners.clear(); try { es.close(); } catch (_) {} },
+      close() {
+        closed = true;
+        authDead = true;
+        if (retryTimer !== null) {
+          clearTimeout(retryTimer);
+          retryTimer = null;
+        }
+        try { activeController?.abort(); } catch (_) {}
+        activeController = null;
+        listeners.clear();
+      },
     };
   }
 
