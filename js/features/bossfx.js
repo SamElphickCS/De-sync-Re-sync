@@ -61,7 +61,7 @@ document.head.appendChild(style);
 
 const hud = document.createElement('div'); hud.id = 'bossHud';
 hud.innerHTML = '<div class="name">KERNEL CORE</div><div class="bar"><div class="trail"></div><div class="fill"></div>' +
-  '<div class="tick" style="left:50%"></div></div><div class="sub"></div>';
+  '<div class="tick" style="left:25%"></div><div class="tick" style="left:50%"></div><div class="tick" style="left:75%"></div></div><div class="sub"></div>';
 const dmg = document.createElement('div'); dmg.id = 'bossDmg'; dmg.innerHTML = '<div class="big"></div><div class="small"></div>';
 const flash = document.createElement('div'); flash.id = 'bossFlash';
 const deathFx = document.createElement('div'); deathFx.id = 'bossDeathFx';
@@ -137,22 +137,23 @@ let shown = false, deathTimers = [];
 const clearDeath = () => { deathTimers.forEach(clearTimeout); deathTimers = []; deathFx.classList.remove('on'); deathFx.style.opacity = 0; title.classList.remove('on'); };
 const later = (ms, fn) => deathTimers.push(setTimeout(fn, ms));
 
-on('bossShow', ({ name }) => {
+on('bossShow', ({ name, total = 4 }) => {
   clearDeath(); shown = true;
   hud.querySelector('.name').textContent = name || 'KERNEL CORE';
   hud.classList.remove('dead', 'exposed', 'hit'); hud.style.display = 'block';
   setHp(1);
-  subEl.textContent = 'BUTTONS 0/2';
+  subEl.textContent = `QUADRANTS 0/${total}`;
 });
 on('bossHide', () => { shown = false; hud.style.display = 'none'; clearDeath(); objText = ''; alertUntil = 0; obj.style.display = 'none'; });
 
-on('bossHit', ({ hp, buttons = 1, total = 2 }) => {
+on('bossHit', ({ hp, buttons = 1, total = 4 }) => {
   setHp(hp);
   restart(hud, 'hit');
-  dmg.querySelector('.big').textContent = '-50%';
-  dmg.querySelector('.small').textContent = buttons >= total ? 'CORE DESTROYED · 2/2 BUTTONS' : `CORE BREACHED · ${buttons}/${total} BUTTONS`;
+  const pct = Math.round(100 / total);
+  dmg.querySelector('.big').textContent = `-${pct}%`;
+  dmg.querySelector('.small').textContent = buttons >= total ? `CORE DESTROYED · ${total}/${total} QUADRANTS` : `QUADRANT CLEARED · ${buttons}/${total}`;
   restart(dmg, 'show');
-  subEl.textContent = buttons >= total ? 'CORE FAILURE' : `BUTTONS ${buttons}/${total}`;
+  subEl.textContent = buttons >= total ? 'CORE FAILURE' : `QUADRANTS ${buttons}/${total}`;
   doFlash(0.95, 0.45);
   hitStop(140);
   S.shake = Math.max(S.shake, 0.95); S.glitch = Math.max(S.glitch, 1.05);
@@ -180,7 +181,7 @@ on('bossDeath', () => {
   emit('musicCut');
   hud.classList.remove('exposed'); hud.classList.add('dead');
   setHp(0); subEl.textContent = 'CORE FAILURE';
-  dmg.querySelector('.big').textContent = '-50%';
+  dmg.querySelector('.big').textContent = '-25%';
   dmg.querySelector('.small').textContent = 'KERNEL CORE DESTROYED';
   restart(dmg, 'show');
   doFlash(1, 0.55);

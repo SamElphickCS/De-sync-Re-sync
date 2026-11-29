@@ -145,7 +145,7 @@ function stepSec(sec) {
 // 1. Load Level 4 (main pack index 3)
 loadLevel(3, 'main');
 assert.equal(boss.stage, 'intro', 'starts in intro stage');
-assert.equal(boss.activeButton, null, 'no buttons in intro');
+assert.equal(boss.buttonPairs.length, 0, 'no button pairs in intro');
 
 // 2. Auto-unfold -> fold_square; sprint straight ahead and confirm player never falls through unfolding floor
 stepSec(0.4);
@@ -170,137 +170,109 @@ S.keys.clear();
 assert.ok(minY >= -0.001, `player never fell below floor during unfold (minY=${minY})`);
 assert.ok(sawExpandedMidFold, 'lowerSolid expands progressively while floor is still unfolding');
 
-// 3. Boss rises and upper partitioned octagon drops from sky + 12 ramps spawned
+// 3. Upper 13-20 ring drops from sky at y = 2.0, zero ramps, zero initial bots, 4 button pairs
 assert.equal(boss.stage, 'fold_arena', 'boss rises directly after floor unfold');
-assert.equal(boss.botCount, 2, 'initial enemies deploy when boss rises');
-assert.equal(boss.activeButton, null, 'no buttons before abilities are used');
+assert.equal(boss.botCount, 0, 'no initial bots spawned at start of fight');
+assert.equal(boss.buttonPairs.length, 4, '4 quadrant button pairs spawned');
 assert.equal(S.solids.filter(s => Boolean(s.oct)).length, 2, 'lower and upper octagon solids present');
-assert.equal(S.solids.filter(s => Boolean(s.ramp)).length, 12, '4 lower and 8 upper ramps present');
+assert.equal(S.solids.some(s => Boolean(s.ramp)), false, 'ramps removed');
 
 // Finish sky-drop & boss rise animation
 stepSec(1.6);
-assert.equal(boss.stage, 'boss_fight', 'enters boss_fight after rise');
-assert.equal(boss.activeButton, null, 'still no button before [1] and [3]');
+assert.equal(boss.stage, 'boss_fight', 'enters boss_fight after drop');
+assert.equal(boss.ringSolid.max.y, 2.0, 'outer ring is 1 block (2.0 m) above lower level');
 
-// Verify [3] alone before [1] does NOT spawn Button 1
-toggleUnderclock();
-stepSec(0.2);
-toggleUnderclock();
-assert.equal(boss.activeButton, null, 'using [3] before [1] does not reveal Button 1');
-
-// 4. Use [1] temporal snap (evade enemies)
-toggleTemporalAnchor();
-S.pos.set(-5.0, 0, -3.0);
-stepSec(0.5);
-toggleTemporalAnchor(); // snap!
-assert.equal(boss.usedTemporal, true, 'temporal snap registered');
-assert.equal(boss.activeButton, null, 'Button 1 still hidden until escaping cage with [3]');
-
-// 5. Wait for boss to cast laser cage
-S.pos.set(-5.5, 0, 0);
-for (let i = 0; i < Math.round(6.0 / STEP); i++) {
-  physStep(STEP);
-  if (boss.activeAttack?.kind === 'cage') break;
-}
-assert.equal(boss.activeAttack?.kind, 'cage', 'boss prioritizes laser cage after [1]');
-
-// Confirm player cannot walk out without [3] and Button 1 stays hidden
-const cageCx = boss.activeAttack.cx;
-const cageCz = boss.activeAttack.cz;
-const cageR = boss.activeAttack.r;
-S.pos.set(cageCx, 0, cageCz);
-S.yaw = -Math.PI / 2; // +X
-S.keys.add('KeyW');
-stepSec(0.6);
-S.keys.clear();
-assert.ok(S.pos.x < cageCx + cageR, 'cage wall blocks player without [3]');
-assert.equal(boss.activeButton, null, 'Button 1 stays hidden while trapped');
-
-// Phase out of the cage with [3] underclock
-toggleUnderclock();
-S.keys.add('KeyW');
-stepSec(0.6);
-S.keys.clear();
-toggleUnderclock();
-assert.equal(boss.escapedCage, true, 'escaping cage with [3] registered');
-assert.ok(boss.activeButton && boss.activeButton.idx === 1, 'Button 1 revealed on main platform');
-assert.equal(boss.activeButton.y, 0, 'Button 1 is on the main platform');
-assert.equal(boss.slingshotActive, false, 'slingshot platform does not spawn before Button 1 is pressed');
-
-// 6. Press Button 1 -> explosion + 50% HP + slingshot box, higher platform & Button 2 spawn
-S.pos.set(boss.activeButton.x, boss.activeButton.y, boss.activeButton.z);
-physStep(STEP);
-assert.equal(boss.buttonsPressed, 1, 'Button 1 recorded');
-assert.equal(hits.length, 1, 'bossHit emitted for Button 1');
-assert.equal(hits[0].hp, 0.5, 'Button 1 reduces boss HP to 50%');
-assert.equal(bossFx.hp, '50%', 'HUD bar reflects 50% HP');
-assert.equal(boss.slingshotActive, true, 'slingshot box and higher platform spawned after Button 1');
-assert.ok(boss.activeButton && boss.activeButton.idx === 2, 'Button 2 spawned');
-assert.ok(boss.activeButton.y > 2.0, 'Button 2 is on the higher platform');
-
-// 7. Verify real [2] slingshot from the climbable box onto the higher platform
-S.pos.set(5.8, 1.15, -4.0);
+// 4. Verify [2] spatial launch from lower deck reaches East upper ring (y = 2.0, x in [13, 20])
+S.pos.set(8.5, 1.0, 0);
 S.vel.set(0, 0, 0);
-S.grounded = true;
 S.lastSnap = -9;
-stepSpatialDesync(); // pin spatial anchor on top of the 1.15m box
-S.pos.set(6.3, 0, -8.0); // drop down behind the box
+stepSpatialDesync(); // pin spatial anchor near lower edge mid-jump
+S.pos.set(5.0, 0, 0); // pull back on lower floor
 S.grounded = true;
-stepSpatialDesync(); // launch slingshot!
+stepSpatialDesync(); // launch!
 
-let landedOnHighPlat = false;
+let landedOnUpper = false;
 for (let i = 0; i < Math.round(1.6 / STEP); i++) {
   physStep(STEP);
-  if (S.grounded && Math.abs(S.pos.y - 2.7) < 0.05 && S.pos.x >= 3.5 && S.pos.x <= 9.5 && S.pos.z >= 2.0 && S.pos.z <= 9.0) {
-    landedOnHighPlat = true;
+  if (S.grounded && Math.abs(S.pos.y - 2.0) < 0.05 && S.pos.x >= 13.0 && S.pos.x <= 20.0) {
+    landedOnUpper = true;
     break;
   }
 }
-assert.ok(landedOnHighPlat, `slingshot from box lands on higher platform (ended at ${S.pos.x.toFixed(2)}, ${S.pos.y.toFixed(2)}, ${S.pos.z.toFixed(2)})`);
-assert.ok(boss.activeButton && boss.activeButton.idx === 2, 'Button 2 waiting on the higher platform');
+assert.ok(landedOnUpper, `spatial launch lands on upper ring (ended at ${S.pos.x.toFixed(2)}, ${S.pos.y.toFixed(2)}, ${S.pos.z.toFixed(2)})`);
 
-// 8. Press Button 2 -> explosion + 0% HP -> automatic win
-S.pos.set(boss.activeButton.x, boss.activeButton.y, boss.activeButton.z);
+// 5. Pressing only one button in a pair does not damage boss; simultaneous [1] echo + player deals 25% & heals
+S.hp = 40;
+const ePair = boss.buttonPairs.find(p => p.id === 'E');
+S.pos.set(ePair.a.x, 2.0, ePair.a.z);
 physStep(STEP);
-assert.equal(boss.buttonsPressed, 2, 'Button 2 recorded');
-assert.equal(hits.length, 2, 'bossHit emitted for Button 2');
-assert.equal(hits[1].hp, 0, 'Button 2 reduces boss HP to 0%');
+assert.equal(boss.pairsLocked, 0, 'single button press alone does not trigger quadrant');
+
+toggleTemporalAnchor();
+S.pos.set(ePair.b.x, 2.0, ePair.b.z);
+S.vel.set(0, 0, 0);
+S.grounded = true;
+physStep(STEP);
+assert.equal(boss.pairsLocked, 1, 'simultaneous [1] echo + player locks East quadrant');
+assert.equal(hits.length, 1, 'bossHit emitted for quadrant 1');
+assert.equal(hits[0].hp, 0.75, 'first quadrant reduces boss HP to 75%');
+assert.equal(bossFx.hp, '75%', 'HUD bar reflects 75% HP');
+assert.equal(S.hp, 100, 'player health restored to full on button pair completion');
+
+// Locked pair cannot be re-triggered
+toggleTemporalAnchor();
+S.pos.set(ePair.a.x, 2.0, ePair.a.z);
+physStep(STEP);
+assert.equal(boss.pairsLocked, 1, 'already locked quadrant cannot be triggered twice');
+
+// 6. Periodic 20 s bot spawns: 2 on current upper quadrant, 4 on lower level, each despawns after 10 s
+toggleTemporalAnchor(); // turn off temporal anchor so echo resets cleanly
+loadLevel(3, 'main');
+stepSec(0.4); // fold_square
+stepSec(3.0); // fold_arena
+stepSec(1.6); // boss_fight
+S.ds.invincibleUntil = S.simTime + 100; // keep stationary test runner alive across multiple 20 s cycles
+S.pos.set(16.5, 2.0, 0);
+S.vel.set(0, 0, 0);
+S.grounded = true;
+stepSec(20.1);
+assert.equal(boss.botCount, 2, 'spawns 2 bots on current upper quadrant after 20 s');
+assert.ok(boss.botZones.every(z => z === 'E'), 'upper quadrant bots spawn on active quadrant');
+stepSec(10.6);
+assert.equal(boss.botCount, 0, 'upper quadrant bots despawn after 10 s');
+
+// Move to lower deck before next 20 s spawn
+S.pos.set(0, 0, 5.0);
+S.vel.set(0, 0, 0);
+S.grounded = true;
+stepSec(9.6);
+assert.equal(boss.botCount, 4, 'spawns 4 bots when player is on lower level');
+assert.ok(boss.botZones.every(z => z === 'lower'), 'lower bots stay in lower zone');
+stepSec(10.6);
+assert.equal(boss.botCount, 0, 'lower bots despawn after 10 s');
+
+// 7. Lock all 4 quadrant pairs -> victory -> automatic win()
+hits.length = 0;
+deaths = 0;
+wins = 0;
+for (const p of boss.buttonPairs) {
+  S.ds.temporalActive = true;
+  S.echo = { t: S.simTime, x: p.a.x, y: 2.0, z: p.a.z, vx: 0, vy: 0, vz: 0 };
+  S.pos.set(p.b.x, 2.0, p.b.z);
+  physStep(STEP);
+}
+assert.equal(boss.pairsLocked, 4, 'all 4 quadrant pairs locked');
+assert.equal(hits.length, 4, '4 bossHit events emitted');
+assert.equal(hits[3].hp, 0, '4th quadrant reduces boss HP to 0%');
 assert.equal(deaths, 1, 'bossDeath emitted');
 assert.equal(bossFx.hp, '0%', 'HUD bar reflects 0% HP');
 assert.equal(boss.stage, 'victory', 'entered victory stage');
 assert.equal(boss.botCount, 0, 'all bots cleared on defeat');
 
-// Wait ~2.05 s for explosion climax -> automatic win()
 stepSec(2.05);
-assert.equal(wins, 1, 'win() triggered automatically after 2nd button explosion');
+assert.equal(wins, 1, 'win() triggered automatically after 4th quadrant explosion');
 assert.equal(S.state, 'won', 'game state transitioned to won');
 assert.equal(cameraOverride.fn, null, 'portal.js skips hidden exit dive on boss win');
-
-// 9. Verify ramp climb and 10 s bot despawn in a fresh Level 4 run
-loadLevel(3, 'main');
-stepSec(0.4); // fold_square
-stepSec(3.0); // fold_arena
-stepSec(1.6); // boss_fight
-assert.equal(boss.botCount, 2, '2 initial bots active at start of boss_fight');
-
-// Walk east onto lower +X ramp centered at (8.2, 0, 0)
-S.pos.set(6.9, 0, 0);
-S.vel.set(0, 0, 0);
-S.grounded = true;
-S.yaw = -Math.PI / 2; // +X
-S.keys.add('KeyW');
-stepSec(0.45);
-S.keys.clear();
-assert.ok(S.pos.x > 7.8 && S.pos.y > 0.3, `player walks smoothly up edge-aligned ramp (x=${S.pos.x.toFixed(2)}, y=${S.pos.y.toFixed(2)})`);
-
-// Move safely onto East upper ring & verify bots despawn after 10 s
-S.pos.set(16.0, 3.0, 0);
-S.vel.set(0, 0, 0);
-S.grounded = true;
-stepSec(9.4); // total boss_fight time ~9.85 s (< 10 s)
-assert.equal(boss.botCount, 2, 'bots remain alive before 10 s lifetime');
-stepSec(0.7); // past 10.0 s + 0.45 s die anim
-assert.equal(boss.botCount, 0, 'bots despawn after 10 s');
 
 clearTimeout(S.winTimer);
 console.log('boss.test.mjs: all assertions passed');

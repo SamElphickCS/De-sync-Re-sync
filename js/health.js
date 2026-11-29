@@ -26,3 +26,10 @@ export function damage(amount, reason = 'HIT') {
   if (S.hp <= 0) { fail(reason); return true; }
   return false;
 }
+
+export function heal(amount = MAX_HP) {
+  if (S.state !== 'play') return;
+  S.hp = Math.min(MAX_HP, S.hp + amount);
+  tone(440, 880, 0.2, 'triangle', 0.08);
+  emit('heal', { amount, hp: S.hp });
+}

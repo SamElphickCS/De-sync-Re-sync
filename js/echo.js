@@ -66,10 +66,10 @@ export function doSnap(opts = {}) {
       const horiz = Math.hypot(dx, dz);
       const dirX = horiz > 0.25 ? dx / horiz : -Math.sin(S.yaw);
       const dirZ = horiz > 0.25 ? dz / horiz : -Math.cos(S.yaw);
-      const vHoriz = 12 + 12 * stretch;
+      const vHoriz = 10 + 10 * stretch;
       let vy = 0;
-      if (dy > 0.18) {
-        vy = Math.min(15.5, (dy - 0.18) * 11.5);
+      if (dy > 0.15) {
+        vy = Math.min(11.1, 1.8 + (dy - 0.15) * 12.0);
       } else if (dy < -0.18) {
         vy = Math.max(-14, (dy + 0.18) * 6.0);
       }
