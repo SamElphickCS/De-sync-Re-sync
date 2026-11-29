@@ -11,7 +11,7 @@ import { $ } from '../util.js';
 import { on } from '../events.js';
 import { STEP, HALF_W } from '../config.js';
 import { addArt, removeArt } from '../art.js';
-import { player } from '../scene.js';
+import { player, camera } from '../scene.js';
 import { damage } from '../health.js';
 import { banner } from '../hud.js';
 import { isInvincible } from '../desync.js';
@@ -108,7 +108,7 @@ function cleanup() {
   if (swordPickup) { removeArt(swordPickup); swordPickup = null; }
   if (swordBeacon) { removeArt(swordBeacon); swordBeacon = null; }
   if (bossArt) { removeArt(bossArt); bossArt = null; }
-  for (const b of bots) removeArt(b.art);
+  for (const b of bots) { removeEgg(b); removeArt(b.art); }
   bots = [];
   for (const u of uplinks) removeArt(u.art);
   uplinks = [];
@@ -249,6 +249,39 @@ function makeOctagonFloorMesh(innerR, outerR, height, colorHex, rimHex) {
   return g;
 }
 
+// A very rare glitch: 1 in EGG_CHANCE spawned robots flashes a face over its head for EGG_TIME seconds, once.
+// Short and rare enough that people will swear they imagined it. Silently disabled if the image is missing.
+// (Testing: set window.__oosEggChance = 1 in the console.)
+const EGG_CHANCE = 1 / 1000, EGG_TIME = 0.2, EGG_IMG = 'media/bot_decal_07.jpg';
+let eggTex = null;
+new THREE.TextureLoader().load(EGG_IMG, t => { t.colorSpace = THREE.SRGBColorSpace; eggTex = t; }, undefined, () => {});
+const eggTmp = new THREE.Vector3();
+
+function tickEgg(b, dt) {
+  const e = b.egg;
+  e.t += dt;
+  const show = Boolean(eggTex) && e.t >= e.at && e.t < e.at + EGG_TIME;
+  if (show && !e.mesh) {
+    const aspect = eggTex.image ? eggTex.image.width / eggTex.image.height : 0.8;
+    e.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.42 * aspect, 0.42), new THREE.MeshBasicMaterial({ map: eggTex }));
+    S.levelGroup.add(e.mesh);
+  }
+  if (e.mesh) {
+    e.mesh.visible = show;
+    if (show) {
+      // over the head, nudged toward the camera so the robot's own head never hides it, facing the camera
+      eggTmp.set(b.x, b.y + 1.52, b.z);
+      e.mesh.position.copy(eggTmp).addScaledVector(eggTmp.sub(camera.position).normalize(), -0.3);
+      e.mesh.quaternion.copy(camera.quaternion);
+    }
+  }
+  if (e.t >= e.at + EGG_TIME) removeEgg(b);
+}
+function removeEgg(b) {
+  if (b.egg && b.egg.mesh) { S.levelGroup.remove(b.egg.mesh); b.egg.mesh.geometry.dispose(); b.egg.mesh.material.dispose(); }
+  b.egg = null;
+}
+
 function spawnBot(x, y, z, hp = 2, minOctR = 0, maxOctR = 4.6) {
   const art = addArt(createEnemyBot());
   art.position.set(x, y, z);
@@ -262,6 +295,7 @@ function spawnBot(x, y, z, hp = 2, minOctR = 0, maxOctR = 4.6) {
     attackTimer: 0, attackCd: 0.9,
     hitTimer: 0, deadTimer: 0, dead: false,
     art,
+    egg: Math.random() < (window.__oosEggChance ?? EGG_CHANCE) ? { at: 0.5 + Math.random() * 2.5, t: 0, mesh: null } : null,
   };
   bots.push(bot);
   return bot;
@@ -272,7 +306,9 @@ function tickBots(dt) {
   for (let i = bots.length - 1; i >= 0; i--) {
     const b = bots[i];
     b.animTime += dt;
+    if (b.egg) tickEgg(b, dt);
     if (b.dead) {
+      if (b.egg) removeEgg(b);
       b.deadTimer += dt;
       b.art.userData.state.anim = 'die';
       b.art.userData.state.animTime = b.deadTimer;
