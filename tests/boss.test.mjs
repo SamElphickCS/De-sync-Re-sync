@@ -202,10 +202,10 @@ for (let i = 0; i < Math.round(1.6 / STEP); i++) {
 }
 assert.ok(landedOnUpper, `spatial launch lands on upper ring (ended at ${S.pos.x.toFixed(2)}, ${S.pos.y.toFixed(2)}, ${S.pos.z.toFixed(2)})`);
 
-// Spatial slingshot enters a 2.0 s cooldown before next pin is allowed
+// Spatial desync enters a 2.0 s cooldown before next pin is allowed
 const cdMsg = stepSpatialDesync();
 assert.match(cdMsg, /RECHARGING/);
-assert.equal(S.ds.spatialStage, 0, 'spatial pin blocked during post-slingshot cooldown');
+assert.equal(S.ds.spatialStage, 0, 'spatial pin blocked during post-spatial-desync cooldown');
 stepSec(2.1);
 stepSpatialDesync();
 assert.equal(S.ds.spatialStage, 1, 'spatial pin allowed again after cooldown expires');
@@ -253,13 +253,13 @@ S.keys.clear();
 assert.ok(reachedB, 'sprinting player reaches button B');
 assert.equal(boss.pairsLocked, 0, 'sprinting straight across does not lock pair');
 
-// Ability [3] underclock (4 Hz ticks) does not extend the button hold window past 0.81 s
+// Ability [3] framerate desync (4 Hz ticks) does not extend the button hold window past 0.81 s
 S.pos.set(ePair.a.x, 2.0, 0); // step off B so its timer expires
 S.vel.set(0, 0, 0);
 S.grounded = true;
 stepSec(0.9);
 toggleUnderclock();
-assert.equal(S.ds.underclockThinWall, true, 'underclock enabled');
+assert.equal(S.ds.underclockThinWall, true, 'framerate desync enabled');
 S.pos.set(ePair.a.x, 2.0, ePair.a.z);
 physStep(UNDERCLOCK_STEP); // pressTimer = 0.81
 S.pos.set(ePair.a.x, 2.0, 0); // move off A
@@ -268,7 +268,7 @@ physStep(UNDERCLOCK_STEP); // +0.50 s (0.31 left)
 physStep(UNDERCLOCK_STEP); // +0.75 s (0.06 left)
 S.pos.set(ePair.b.x, 2.0, ePair.b.z);
 physStep(UNDERCLOCK_STEP); // +1.00 s elapsed: A has timed out
-assert.equal(boss.pairsLocked, 0, 'underclock does not keep button pressed past 0.81 s');
+assert.equal(boss.pairsLocked, 0, 'framerate desync does not keep button pressed past 0.81 s');
 toggleUnderclock(); // restore 120 Hz
 
 // Quick succession (via [1] snap) within 0.81 s still locks pair, deals 25% HP & heals
@@ -359,17 +359,17 @@ assert.ok(S.vel.x > 8.5 && S.vel.y > 8.5 && !S.grounded, 'touching boss launches
 stepSec(1.2);
 assert.ok(S.pos.x > 7.0 && Math.abs(S.pos.x) < 9.0 && Math.abs(S.pos.z) < 9.0, `boss launch lands far inside lower octagon (x=${S.pos.x.toFixed(2)})`);
 
-// Enemies update smoothly via render-frame tickBoss(dt) even while [3] underclock pauses physStep
+// Enemies update smoothly via render-frame tickBoss(dt) even while [3] framerate desync pauses physStep
 S.pos.set(0, 0, 5.0);
 S.vel.set(0, 0, 0);
 S.grounded = true;
 S.ds.invincibleUntil = S.simTime + 30;
 toggleUnderclock();
 for (let i = 0; i < 620 && boss.botCount === 0; i++) tickBoss(1 / 60);
-assert.ok(boss.botCount > 0, 'bots spawn cleanly via frame tick while underclock is active');
+assert.ok(boss.botCount > 0, 'bots spawn cleanly via frame tick while framerate desync is active');
 const botBefore = { ...boss.botList[0] };
 tickBoss(1 / 60);
-assert.ok(Math.hypot(boss.botList[0].x - botBefore.x, boss.botList[0].z - botBefore.z) > 0.01, 'bots move smoothly on render frames without physStep underclock stutter');
+assert.ok(Math.hypot(boss.botList[0].x - botBefore.x, boss.botList[0].z - botBefore.z) > 0.01, 'bots move smoothly on render frames without physStep framerate desync stutter');
 toggleUnderclock();
 S.ds.invincibleUntil = -1;
 

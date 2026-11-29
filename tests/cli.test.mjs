@@ -45,13 +45,13 @@ function makeMockApi() {
       calls.push('spatial');
       state.spatialStage = state.spatialStage === 0 ? 1 : 0;
       state.mode = state.spatialStage ? 'spatial' : 'temporal';
-      return state.spatialStage ? 'SPATIAL PINNED' : 'SPATIAL SLINGSHOT';
+      return state.spatialStage ? 'SPATIAL PINNED' : 'SPATIAL DESYNC';
     },
     toggleUnderclock() {
       calls.push('underclock');
       state.underclockThinWall = !state.underclockThinWall;
       state.mode = state.underclockThinWall ? 'underclock' : 'temporal';
-      return state.underclockThinWall ? 'UNDERCLOCK' : 'TICKRATE RESTORED';
+      return state.underclockThinWall ? 'FRAMERATE DESYNC · 4 Hz BODY · SKIP THIN WALLS' : 'FRAMERATE RESTORED';
     },
     toggleInvincible() {
       calls.push('invincible');
@@ -84,27 +84,30 @@ let r = runner.execute('temporal', api);
 assert.equal(r.ok, true);
 assert.equal(api.calls.at(-1), 'temporal');
 assert.equal(r.state.temporalActive, true);
-for (const lockedCmd of ['spatial', 'underclock', 'invincible', 'rubberband']) {
+for (const lockedCmd of ['spatial', 'framerate', 'invincible', 'rubberband']) {
   const blocked = runner.execute(lockedCmd, api);
   assert.equal(blocked.ok, false);
   assert.match(blocked.error, /ACCESS_DENIED/);
 }
 
-// Level 1: temporal + spatial (+ rubberband) unlocked; underclock + invincible locked
+// Level 1: temporal + spatial (+ rubberband) unlocked; framerate desync + invincible locked
 api.setLevel(1);
 r = runner.execute('spatial', api);
 assert.equal(r.ok, true);
 assert.equal(api.calls.at(-1), 'spatial');
 assert.equal(r.state.spatialStage, 1);
-assert.equal(runner.execute('underclock', api).ok, false);
+assert.equal(runner.execute('framerate', api).ok, false);
 assert.equal(runner.execute('invincible', api).ok, false);
 
-// Level 2: temporal + spatial + underclock unlocked; invincible locked
+// Level 2: temporal + spatial + framerate desync unlocked; invincible locked
 api.setLevel(2);
-r = runner.execute('underclock', api);
+r = runner.execute('framerate', api);
 assert.equal(r.ok, true);
 assert.equal(api.calls.at(-1), 'underclock');
 assert.equal(r.state.underclockThinWall, true);
+r = runner.execute('underclock', api);
+assert.equal(r.ok, true);
+assert.equal(r.state.underclockThinWall, false);
 assert.equal(runner.execute('invincible', api).ok, false);
 
 // Level 3: all 3 unlocked + non-deck invincible works; duplicate stays disabled
@@ -188,7 +191,7 @@ assert.equal(runner.execute('spatial', { ...api, stepSpatialDesync: undefined })
 assert.equal(runner.execute('temporal nope', api).ok, false);
 assert.equal(runner.execute('temporal 99', api).ok, false);
 assert.equal(runner.execute('overload 1.5', api).ok, false);
-assert.equal(runner.execute('underclock 0.01', api).ok, false);
+assert.equal(runner.execute('framerate 0.01', api).ok, false);
 assert.equal(runner.execute('snap bogus', api).ok, false);
 assert.equal(runner.execute('reset extra', api).ok, false);
 assert.equal(runner.execute('doesnotexist', api).ok, false);
@@ -244,7 +247,7 @@ assert.deepEqual(
   [
     ['1', 'temporal', 0, false],
     ['2', 'spatial', 1, false],
-    ['3', 'underclock', 2, false],
+    ['3', 'framerate', 2, false],
     ['4', 'duplicate', 4, true],
   ],
 );

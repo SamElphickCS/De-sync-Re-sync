@@ -29,7 +29,7 @@ function frame(now) {
 
     if (S.state === 'play') {
       S.acc += dt * S.ds.tickScale;
-      // ability 3 (underclock): your body's simulation really drops to a low tick rate. Each tick is one big
+      // ability 3 (framerate desync): your body's simulation really drops to a low tick rate. Each tick is one big
       // step with collision only checked where you land, so a fast enough step skips clean over thin walls.
       const step = S.ds.underclockThinWall ? UNDERCLOCK_STEP : STEP;
       while (S.acc >= step && S.state === 'play' && !S.bossPopup) {

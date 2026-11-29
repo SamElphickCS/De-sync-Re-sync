@@ -129,7 +129,7 @@ export function createTerminal(container, { bus, runner } = {}) {
     if (item.name === 'spatial' && Number(s.spatialCooldownLeft) > 0) {
       return { active: false, text: `COOLDOWN ${Number(s.spatialCooldownLeft).toFixed(1)}s` };
     }
-    if (item.name === 'underclock' && s.underclockThinWall) {
+    if (item.name === 'framerate' && s.underclockThinWall) {
       return { active: true, text: '12HZ_PHASE · [3] OFF' };
     }
     if (item.name === 'invincible' && Number(s.invincibleLeft) > 0) {

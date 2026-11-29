@@ -1,5 +1,5 @@
 // Player movement sounds (audio only): footsteps by surface, landings, take-off rustle, falling air rush.
-// Driven by the per-physics-step 'step' event (so underclock's 4 Hz teleport ticks give one step per tick)
+// Driven by the per-physics-step 'step' event (so framerate desync's 4 Hz teleport ticks give one step per tick)
 // plus tick() for the smooth air-rush loop.
 import { S } from '../state.js';
 import { on } from '../events.js';

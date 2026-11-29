@@ -881,7 +881,7 @@ function startNextAttack() {
 
     sfxCorrupt();
     activeAttack = { kind: 'cage', t: 0, cx, floorY, cz, r, group: g, warnMat, killBeam };
-    banner(is2P() ? 'CYBER CAGE · P2 [3] UNDERCLOCK OUT!' : 'CYBER CAGE · [3] UNDERCLOCK OUT!', 1300);
+    banner(is2P() ? 'CYBER CAGE · P2 [3] FRAMERATE DESYNC OUT!' : 'CYBER CAGE · [3] FRAMERATE DESYNC OUT!', 1300);
     alert(is2P()
       ? '<b>CAGED!</b> Tell <b>Player 2</b> to trigger <b>[3]</b> on the console so you can phase through the blue barrier!'
       : '<b>CAGED!</b> Press <b>[3]</b> to phase through the blue barrier before the floor fires!', 2600);
@@ -891,8 +891,8 @@ function startNextAttack() {
       theme: 'underclock',
       warn: true,
       html: is2P()
-        ? 'You are trapped inside a <b>Cyber Cage</b>!<br>Tell <b>Player 2</b> to trigger <span class="key">[3]</span> <b>Underclock</b> on the console so you can phase straight through the blue barrier before the floor fires, then press <span class="key">[3]</span> again to resync.'
-        : 'You are trapped inside a <b>Cyber Cage</b>!<br>Press <span class="key">[3]</span> <b>Underclock</b> to phase straight through the blue barrier before the floor fires, then press <span class="key">[3]</span> again to resync.',
+        ? 'You are trapped inside a <b>Cyber Cage</b>!<br>Tell <b>Player 2</b> to trigger <span class="key">[3]</span> <b>Framerate Desync</b> on the console so you can phase straight through the blue barrier before the floor fires, then press <span class="key">[3]</span> again to resync.'
+        : 'You are trapped inside a <b>Cyber Cage</b>!<br>Press <span class="key">[3]</span> <b>Framerate Desync</b> to phase straight through the blue barrier before the floor fires, then press <span class="key">[3]</span> again to resync.',
     });
     return;
   }
@@ -1263,8 +1263,8 @@ on('step', ({ dt = STEP } = {}) => {
         title: 'LAUNCH TO THE SECOND LEVEL',
         theme: 'spatial',
         html: is2P()
-          ? 'Have <b>Player 2</b> use <span class="key">[2]</span> <b>Spatial Slingshot</b> on the console to launch you up to the second level!<br>Jump while Player 2 presses <span class="key">[2]</span> to pin your ghost, pull back, then have Player 2 press <span class="key">[2]</span> again to launch onto the upper ring.'
-          : 'Use <span class="key">[2]</span> <b>Spatial Slingshot</b> to jump up to the second level!<br>Jump and press <span class="key">[2]</span> to pin your ghost, pull back, then press <span class="key">[2]</span> again to launch onto the upper ring.',
+          ? 'Have <b>Player 2</b> use <span class="key">[2]</span> <b>Spatial Desync</b> on the console to launch you up to the second level!<br>Jump while Player 2 presses <span class="key">[2]</span> to pin your ghost, pull back, then have Player 2 press <span class="key">[2]</span> again to launch onto the upper ring.'
+          : 'Use <span class="key">[2]</span> <b>Spatial Desync</b> to jump up to the second level!<br>Jump and press <span class="key">[2]</span> to pin your ghost, pull back, then press <span class="key">[2]</span> again to launch onto the upper ring.',
       });
     }
     return;

@@ -23,7 +23,7 @@ export function updateVisuals(dt, t) {
   const { pos, vel, echo } = S;
   const underclock = Boolean(S.ds.underclockThinWall);
 
-  // player (when underclocked the physics itself only ticks at 4 Hz, so the body jumps from tick to tick)
+  // player (during framerate desync the physics itself only ticks at 4 Hz, so the body jumps from tick to tick)
   if (underclock) {
     player.position.copy(pos);
     if (S.grounded) player.position.y += S.groundBumpY;
@@ -46,7 +46,7 @@ export function updateVisuals(dt, t) {
     particlesArt.visible = true;
   }
 
-  // echo (hidden in main levels until a desync ghost is set; smooth full-frame client ghost during underclock)
+  // echo (hidden in main levels until a desync ghost is set; smooth full-frame client ghost during framerate desync)
   const corrupt = echoCorrupt();
   const showGhost = hasActiveGhost();
   ghost.visible = showGhost;

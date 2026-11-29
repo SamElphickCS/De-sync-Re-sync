@@ -49,7 +49,7 @@ export function formatStatus(s) {
   if (s.frozen) mods.push('FROZEN');
   if (s.invincibleLeft > 0) mods.push(`INVINCIBLE(${s.invincibleLeft.toFixed(1)}s)`);
   if (s.extraJumps > 0) mods.push(`OVERLOAD(+${s.extraJumps})`);
-  if (s.tickScale !== undefined && s.tickScale !== 1) mods.push(`UNDERCLOCK(${s.tickScale}x)`);
+  if (s.tickScale !== undefined && s.tickScale !== 1) mods.push(`FRAMERATE_DESYNC(${s.tickScale}x)`);
   if (s.gridSize > 0) mods.push(`GRID(${s.gridSize})`);
   if (s.spatialOffset && (s.mode === 'spatial' || s.spatialOffset.some(v => v !== 0))) mods.push(`OFFSET(${vec(s.spatialOffset)})`);
   if (s.mode === 'rubberband') mods.push(`POWER(${s.rubberbandPower})`);
@@ -108,10 +108,10 @@ export const COMMANDS = [
     code: '0x02',
     unlockIdx: 1,
     group: 'ABILITIES',
-    label: 'SPATIAL_SLING',
+    label: 'SPATIAL_DESYNC',
     fill: 'spatial',
     color: 0xd946ef,
-    desc: 'Pin ghost (4s) / slingshot launch',
+    desc: 'Pin ghost (4s) / spatial desync launch',
     args: [
       { name: 'x', type: 'number', optional: true },
       { name: 'y', type: 'number', default: 0 },
@@ -158,21 +158,21 @@ export const COMMANDS = [
     },
   },
   {
-    name: 'underclock',
-    aliases: ['tick', 'slow'],
+    name: 'framerate',
+    aliases: ['underclock', 'tick', 'slow'],
     key: '3',
     code: '0x03',
     unlockIdx: 2,
     group: 'ABILITIES',
-    label: 'TICK_UNDERCLOCK',
-    fill: 'underclock',
+    label: 'FRAMERATE_DESYNC',
+    fill: 'framerate',
     color: 0x60a5fa,
     desc: '12Hz stutter / phase thin walls',
     args: [{ name: 'scale', type: 'number', optional: true, min: 0.1, max: 2 }],
     run: ([scale], api) => {
       if (scale === undefined && typeof api.toggleUnderclock === 'function') {
         const msg = api.toggleUnderclock();
-        return { text: msg || 'underclock toggled', state: api.getDesyncState() };
+        return { text: msg || 'framerate desync toggled', state: api.getDesyncState() };
       }
       const sc = scale ?? 0.35;
       const cur = api.getDesyncState();
@@ -180,7 +180,7 @@ export const COMMANDS = [
       if (sc !== 1) patch.mode = 'underclock';
       else if (cur.mode === 'underclock') patch.mode = 'temporal';
       const state = api.setDesync(patch);
-      return { text: `underclock tick scale -> ${sc}x`, state };
+      return { text: `framerate desync tick scale -> ${sc}x`, state };
     },
   },
   {

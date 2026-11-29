@@ -220,7 +220,7 @@ export function stepSpatialDesync() {
     return 'SPATIAL PINNED (4s) · PULL BACK · [2] LAUNCH';
   }
   doSnap({ rubberband: true, slingshot: true });
-  return 'SPATIAL SLINGSHOT';
+  return 'SPATIAL DESYNC';
 }
 
 export function toggleUnderclock() {
@@ -237,14 +237,14 @@ export function toggleUnderclock() {
     S.glitch = Math.max(S.glitch, 0.45);
     syncEcho();
     emit('desyncChange', getDesyncState());
-    return 'UNDERCLOCK · 4 Hz BODY · SKIP THIN WALLS';
+    return 'FRAMERATE DESYNC · 4 Hz BODY · SKIP THIN WALLS';
   }
   S.ds.underclockThinWall = false;
   S.underclockNextTick = 0;
   S.ds.mode = 'temporal';
   syncEcho();
   emit('desyncChange', getDesyncState());
-  return 'TICKRATE RESTORED';
+  return 'FRAMERATE RESTORED';
 }
 
 export function toggleInvincible() {

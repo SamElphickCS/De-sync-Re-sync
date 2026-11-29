@@ -38,7 +38,7 @@ on('key', ({ code }) => {
   queueMicrotask(() => { if (sig() === before && S.state === 'play') play('ui.error', { vol: 0.2 }); });
 });
 
-// underclock: frame tick + thin wall pass-through
+// framerate desync: frame tick + thin wall pass-through
 on('step', () => {
   if (!live() || !S.ds.underclockThinWall) { pp = null; return; }
   const now = performance.now();
@@ -78,7 +78,7 @@ export function tick() {
   }
   if (!cur.temporal) stopLoop('echo');
 
-  // [2] spatial slingshot
+  // [2] spatial desync
   if (cur.stage > 0 && p.stage === 0) {
     play('zap.up', { vol: 0.3 });
     play('laser.retro', { vol: 0.18, rate: 1.2 });
@@ -96,7 +96,7 @@ export function tick() {
     loops.pull.setRate(0.8 + k * 1.2, 0.1);
   } else stopLoop('pull');
 
-  // [3] underclock
+  // [3] framerate desync
   if (cur.under && !p.under) {
     play('ui.glitch', { vol: 0.3 });
     play('tone.down', { vol: 0.3, delay: 0.05 });

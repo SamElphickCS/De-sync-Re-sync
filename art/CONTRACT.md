@@ -23,7 +23,7 @@ DESCRIPTION: <1-2 sentences describing silhouette, moving parts, and behavior>
   - Void Dark: `#0B0E14`
   - Client / Temporal Desync: `#00F0FF`
   - Server Ghost / Spatial Desync: `#FF0055`
-  - Hazard / Underclocked: `#FFB800`
+  - Hazard / Framerate Desync: `#FFB800`
   - Safe / Resolved: `#00FF88`
 - **Required Exports & Hooks:**
   - Must export `createAsset(options = {})` returning a `THREE.Group`.

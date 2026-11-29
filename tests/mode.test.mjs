@@ -250,11 +250,11 @@ S.wantSnap = false;
 
 loadLevel(1, 'main');
 emitKey('Digit2', '2');
-assert.equal(S.ds.spatialStage, 1, '1P: [2] pins spatial slingshot');
+assert.equal(S.ds.spatialStage, 1, '1P: [2] pins spatial desync');
 
 loadLevel(2, 'main');
 emitKey('Digit3', '3');
-assert.equal(S.ds.underclockThinWall, true, '1P: [3] toggles underclock');
+assert.equal(S.ds.underclockThinWall, true, '1P: [3] toggles framerate desync');
 
 loadLevel(3, 'main');
 emitKey('Digit4', '4');
@@ -335,12 +335,12 @@ assert.equal(S.ds.temporalActive, false, '2P: console snap completes snap');
 loadLevel(1, 'main');
 r2p = await sendP2('spatial');
 assert.equal(r2p.ok, true);
-assert.equal(S.ds.spatialStage, 1, '2P: console spatial pins slingshot');
+assert.equal(S.ds.spatialStage, 1, '2P: console spatial pins spatial desync');
 
 loadLevel(2, 'main');
-r2p = await sendP2('underclock');
+r2p = await sendP2('framerate');
 assert.equal(r2p.ok, true);
-assert.equal(S.ds.underclockThinWall, true, '2P: console underclock toggles phase');
+assert.equal(S.ds.underclockThinWall, true, '2P: console framerate toggles framerate desync');
 
 loadLevel(3, 'main');
 r2p = await sendP2('invincible');

@@ -199,7 +199,7 @@ export function physStep(dt) {
 
   if (S.grounded) S.ds.airJumpsLeft = S.ds.extraJumps;
   S.coyote = S.grounded ? 0.1 : S.coyote - dt;
-  S.jumpBuffer -= Math.min(dt, STEP);   // a jump pressed during a long (underclocked) tick still counts
+  S.jumpBuffer -= Math.min(dt, STEP);   // a jump pressed during a long (framerate-desynced) tick still counts
   if (!stunned && S.jumpBuffer > 0 && S.coyote > 0) { vel.y = JUMP_V; S.jumpBuffer = 0; S.coyote = 0; sfxJump(); }
   else if (!stunned && S.jumpBuffer > 0 && S.ds.airJumpsLeft > 0) { vel.y = JUMP_V; S.jumpBuffer = 0; S.ds.airJumpsLeft--; sfxJump(); }
   vel.y = Math.max(vel.y - GRAVITY * dt, -30);
