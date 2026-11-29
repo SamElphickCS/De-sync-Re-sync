@@ -15,6 +15,11 @@ export default {
     [-9.6, 9.6, -0.6, 5.0, 31.0, 31.32, 'wood_wall'],
   ],
   props: [
+    // Optional signposts (ignore them if you know what you're doing)
+    { asset: 'info_sign', pos: [3.7, 0, -5.6], options: { theme: 'winter', title: 'FROST SKEW',
+      text: 'Wooden walls ahead! Press 3 to UNDERCLOCK: your body slows while your smooth ghost phases through thin boards.' } },
+    { asset: 'info_sign', pos: [-3.9, 0, 0.0], options: { theme: 'winter', title: 'RESYNC',
+      text: 'Follow your ghost through the boards, then press 3 again to resync. Weave around the pines!' } },
     { asset: 'floor_marking', pos: [0, 0, 0.5], options: { kind: 'arrow', width: 1.4, depth: 2.4 } },
     { asset: 'floor_marking', pos: [-3.8, 0, 12.5], options: { kind: 'arrow', width: 1.2, depth: 2.2 } },
     { asset: 'floor_marking', pos: [3.8, 0, 12.5], options: { kind: 'arrow', width: 1.2, depth: 2.2 } },

@@ -27,6 +27,7 @@ import { createAsset as createPolyCactus } from '../art/assets/poly_cactus.js';
 import { createAsset as createPolyDeadBush } from '../art/assets/poly_dead_bush.js';
 import { createAsset as createPolyWinterTree } from '../art/assets/poly_winter_tree.js';
 import { createAsset as createPolyWoodWall } from '../art/assets/poly_wood_wall.js';
+import { createAsset as createInfoSign } from '../art/assets/info_sign.js';
 
 // Decorative props a level can place via its `props` list (see js/levels/index.js). Visual only unless the
 // prop has a `size` here and the level sets `solid: true`.
@@ -40,6 +41,7 @@ const PROPS = {
   poly_cactus: { create: createPolyCactus },
   poly_dead_bush: { create: createPolyDeadBush },
   poly_winter_tree: { create: createPolyWinterTree, size: [2.2, 5.2, 2.2] },
+  info_sign: { create: createInfoSign },     // optional how-to-play signpost; never solid
 };
 
 function track(...xs) { S.disposables.push(...xs); return xs[0]; }
@@ -64,7 +66,7 @@ function addBox(b, parent = undefined) {
   return art;
 }
 
-const BIOME_VEG = new Set(['poly_tree', 'poly_bush', 'poly_cactus', 'poly_dead_bush', 'poly_winter_tree']);
+const BIOME_VEG = new Set(['poly_tree', 'poly_bush', 'poly_cactus', 'poly_dead_bush', 'poly_winter_tree', 'info_sign']);
 
 function sampleIslandSurface(x, y, z, solids = S.solids) {
   for (const s of solids) {

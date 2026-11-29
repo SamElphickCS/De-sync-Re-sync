@@ -23,6 +23,13 @@ export default {
   ],
   buttons: [{ pos: [-3.5, 0, -6.5], lifts: [0] }],
   props: [
+    // Optional signposts (ignore them if you know what you're doing)
+    { asset: 'info_sign', pos: [4.0, 0, -0.6], options: { theme: 'meadow', title: 'WELCOME',
+      text: 'WASD move · SHIFT sprint\nSPACE jump · MOUSE look\nR restart\nAn ECHO trails you 3.5s behind.' } },
+    { asset: 'info_sign', pos: [0.5, 0, -8.6], rotY: 180, options: { theme: 'meadow', title: 'AMBER BUTTON',
+      text: 'Step on it to bring the far island into reach.\nIt only stays there for a few seconds!' } },
+    { asset: 'info_sign', pos: [4.0, 0, 9.2], options: { theme: 'meadow', title: 'THE TRICK',
+      text: 'Wait here ~3.5s, then sprint back and hit the amber button. Press 1 to show your echo, then 1 or Q to snap back here and jump across!' } },
     { asset: 'floor_marking', pos: [0, 0, 10.0], options: { kind: 'wait_here', width: 1.6, depth: 1.6 } },
     { asset: 'floor_marking', pos: [0, 0, 4.5], options: { kind: 'arrow', width: 1.3, depth: 2.2 } },
     { asset: 'poly_tree', pos: [4.2, 0, -5.8], options: { scale: 1.1, seed: 1 } },

@@ -23,6 +23,7 @@ export function setupInput(canvas) {
     S.keys.add(e.code);
     emit('key', { code: e.code });
     if (S.state === 'end' && e.code === 'KeyR') { hideOverlay(); loadLevel(0); return; }
+    if (S.state === 'menu' && e.code === 'KeyT') { audio(); lock(); hideOverlay(); loadLevel(0, 'test'); return; }   // hidden: sandbox test levels
     if (e.code === 'KeyM' && S.state === 'play') { openMenu(); return; }
     if (S.state !== 'play' && S.state !== 'won') return;
     if (e.code === 'KeyQ' || e.code === 'KeyE') S.wantSnap = true;
@@ -72,7 +73,9 @@ export function setupInput(canvas) {
   $('btnMain')?.addEventListener('click', startPack('main'));
   $('btnTest')?.addEventListener('click', startPack('test'));
 
+  // click anywhere on the start screen to play the main levels; the end screen restarts them
   $('overlay').addEventListener('click', () => {
+    if (S.state === 'menu') { audio(); lock(); hideOverlay(); loadLevel(0, 'main'); return; }
     if (S.state !== 'end') return;
     audio(); lock(); hideOverlay();
     loadLevel(0);

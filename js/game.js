@@ -19,7 +19,7 @@ export function openMenu() {
   clearTimeout(S.winTimer);
   showOverlay(
     'OUT OF SYNC',
-    'Your echo follows a few seconds behind you.<br>Choose <b>MAIN LEVELS</b> for the floating-island campaign or <b>TEST LEVELS</b> for the 9 sandbox puzzles.',
+    'The world doesn\'t rewind. <b>You</b> do.',
     '',
     'menu'
   );
