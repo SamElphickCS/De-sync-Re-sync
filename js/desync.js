@@ -20,6 +20,7 @@ const num = v => (typeof v !== 'boolean' && v !== '' && v != null && Number.isFi
 
 export const SPATIAL_MAX_DIST = 6.0;
 export const SPATIAL_DURATION = 4.0;
+export const SPATIAL_COOLDOWN = 2.0;
 
 export const getDesyncColor = () => DESYNC_COLORS[S.ds.mode] ?? DESYNC_COLORS.temporal;
 export const effectiveDelay = () => Math.max(0, S.ds.delay != null ? S.ds.delay : (S.L ? S.L.delay : 0));
@@ -104,6 +105,7 @@ export function getDesyncState() {
     temporalActive: Boolean(d.temporalActive),
     spatialStage: d.spatialStage,
     spatialLeft: d.spatialStage === 1 ? Math.max(0, +(d.spatialExpiresAt - S.simTime).toFixed(2)) : 0,
+    spatialCooldownLeft: Math.max(0, +(d.spatialCooldownUntil - S.simTime).toFixed(2)),
     underclockThinWall: Boolean(d.underclockThinWall),
     pos: [S.pos.x, S.pos.y, S.pos.z],
     echo: [S.echo.x, S.echo.y, S.echo.z],
@@ -150,7 +152,7 @@ export function triggerSnap(opts) {
 export function resetDesync() {
   Object.assign(S.ds, {
     mode: 'temporal', delay: null, spatialOffset: [0, 0, 0],
-    temporalActive: false, spatialStage: 0, spatialAnchor: [0, 0, 0], spatialExpiresAt: -1, underclockThinWall: false,
+    temporalActive: false, spatialStage: 0, spatialAnchor: [0, 0, 0], spatialExpiresAt: -1, spatialCooldownUntil: -1, underclockThinWall: false,
     rubberbandPower: 14, frozen: false, invincibleUntil: -1, invincibleCooldownUntil: -1,
     extraJumps: 0, airJumpsLeft: 0, tickScale: 1, gridSize: 0,
   });
@@ -169,6 +171,7 @@ export function resetTransientDesync() {
   S.ds.spatialStage = 0;
   S.ds.spatialAnchor = [0, 0, 0];
   S.ds.spatialExpiresAt = -1;
+  S.ds.spatialCooldownUntil = -1;
   S.ds.spatialOffset = [0, 0, 0];
   S.ds.underclockThinWall = false;
   S.ds.invincibleUntil = -1;
@@ -199,6 +202,9 @@ export function toggleTemporalAnchor() {
 }
 
 export function stepSpatialDesync() {
+  if (S.ds.spatialStage === 0 && S.simTime < S.ds.spatialCooldownUntil) {
+    return `SPATIAL RECHARGING (${Math.max(0.1, S.ds.spatialCooldownUntil - S.simTime).toFixed(1)}s)`;
+  }
   S.ds.temporalActive = false;
   S.ds.frozen = false;
   S.ds.underclockThinWall = false;

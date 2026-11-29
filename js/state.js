@@ -18,7 +18,7 @@ export const S = {
   // P2 & P1 desync overrides (managed by js/desync.js)
   ds: {
     mode: 'temporal', delay: null, spatialOffset: [0, 0, 0],
-    temporalActive: false, spatialStage: 0, spatialAnchor: [0, 0, 0], spatialExpiresAt: -1, underclockThinWall: false,
+    temporalActive: false, spatialStage: 0, spatialAnchor: [0, 0, 0], spatialExpiresAt: -1, spatialCooldownUntil: -1, underclockThinWall: false,
     rubberbandPower: 14, frozen: false, invincibleUntil: -1, invincibleCooldownUntil: -1,
     extraJumps: 0, airJumpsLeft: 0, tickScale: 1, gridSize: 0,
   },

@@ -202,6 +202,15 @@ for (let i = 0; i < Math.round(1.6 / STEP); i++) {
 }
 assert.ok(landedOnUpper, `spatial launch lands on upper ring (ended at ${S.pos.x.toFixed(2)}, ${S.pos.y.toFixed(2)}, ${S.pos.z.toFixed(2)})`);
 
+// Spatial slingshot enters a 2.0 s cooldown before next pin is allowed
+const cdMsg = stepSpatialDesync();
+assert.match(cdMsg, /RECHARGING/);
+assert.equal(S.ds.spatialStage, 0, 'spatial pin blocked during post-slingshot cooldown');
+stepSec(2.1);
+stepSpatialDesync();
+assert.equal(S.ds.spatialStage, 1, 'spatial pin allowed again after cooldown expires');
+S.ds.spatialStage = 0;
+
 // Sprinting outward past x = 19.3 on upper ring is stopped by outer laser fence
 S.pos.set(19.3, 2.0, 0);
 S.vel.set(0, 0, 0);

@@ -107,12 +107,15 @@ assert.equal(api.calls.at(-1), 'underclock');
 assert.equal(r.state.underclockThinWall, true);
 assert.equal(runner.execute('invincible', api).ok, false);
 
-// Level 3: all 4 unlocked
+// Level 3: all 3 unlocked + non-deck invincible works; duplicate stays disabled
 api.setLevel(3);
 r = runner.execute('invincible', api);
 assert.equal(r.ok, true);
 assert.equal(api.calls.at(-1), 'invincible');
 assert.equal(r.state.invincibleLeft, 2.5);
+const dupBlocked = runner.execute('duplicate', api);
+assert.equal(dupBlocked.ok, false);
+assert.match(dupBlocked.error, /ACCESS_DENIED/);
 
 // 3. Explicit numeric overrides, alias resolution & other commands
 r = runner.execute('t 4.5', api);
@@ -237,12 +240,12 @@ busB.close();
 const payloads = getPayloads(runner.list());
 const abilities = payloads.filter(p => p.group === 'ABILITIES');
 assert.deepEqual(
-  abilities.map(p => [p.key, p.name, p.unlockIdx]),
+  abilities.map(p => [p.key, p.name, p.unlockIdx, Boolean(p.disabled)]),
   [
-    ['1', 'temporal', 0],
-    ['2', 'spatial', 1],
-    ['3', 'underclock', 2],
-    ['4', 'invincible', 3],
+    ['1', 'temporal', 0, false],
+    ['2', 'spatial', 1, false],
+    ['3', 'underclock', 2, false],
+    ['4', 'duplicate', 4, true],
   ],
 );
 assert.equal(payloads.some(p => p.group === 'SYSTEM' && p.key === '0' && p.label === 'RESYNC' && p.fill === 'reset'), true);
@@ -250,5 +253,6 @@ assert.equal(payloads.some(p => p.fill === 'grav' || p.label === 'GRAVITY'), fal
 assert.equal(isAbilityUnlocked(abilities[0], { levelIdx: 0 }), true);
 assert.equal(isAbilityUnlocked(abilities[1], { levelIdx: 0 }), false);
 assert.equal(isAbilityUnlocked(abilities[1], { levelIdx: 1 }), true);
+assert.equal(isAbilityUnlocked(abilities[3], { levelIdx: 4 }), false);
 
 console.log('cli.test.mjs: all assertions passed');

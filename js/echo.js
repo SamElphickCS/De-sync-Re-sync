@@ -9,7 +9,7 @@ import { flashHud } from './hud.js';
 import { sfxSnap } from './audio.js';
 import { fail } from './game.js';
 import { emit } from './events.js';
-import { isSpatialActive, snapToGrid, syncEcho, getDesyncState, SPATIAL_MAX_DIST } from './desync.js';
+import { isSpatialActive, snapToGrid, syncEcho, getDesyncState, SPATIAL_MAX_DIST, SPATIAL_COOLDOWN } from './desync.js';
 
 export function snapshot() {
   const { pos, vel } = S;
@@ -82,6 +82,7 @@ export function doSnap(opts = {}) {
       }
       S.ds.spatialStage = 0;
       S.ds.spatialExpiresAt = -1;
+      S.ds.spatialCooldownUntil = S.simTime + SPATIAL_COOLDOWN;
       S.ds.spatialOffset = [0, 0, 0];
       S.ds.mode = 'temporal';
       S.history = [{ ...snapshot(), vx: 0, vy: 0, vz: 0 }];

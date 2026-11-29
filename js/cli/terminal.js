@@ -111,6 +111,9 @@ export function createTerminal(container, { bus, runner } = {}) {
   }
 
   function getSlotStatus(item, s) {
+    if (item.disabled) {
+      return { active: false, text: 'DISABLED' };
+    }
     if (!isAbilityUnlocked(item, s)) {
       return { active: false, text: `LOCKED · LVL ${item.unlockIdx + 1}` };
     }
@@ -119,6 +122,9 @@ export function createTerminal(container, { bus, runner } = {}) {
     }
     if (item.name === 'spatial' && s.spatialStage === 1) {
       return { active: true, text: `PINNED ${Number(s.spatialLeft || 0).toFixed(1)}s · [2] LAUNCH` };
+    }
+    if (item.name === 'spatial' && Number(s.spatialCooldownLeft) > 0) {
+      return { active: false, text: `COOLDOWN ${Number(s.spatialCooldownLeft).toFixed(1)}s` };
     }
     if (item.name === 'underclock' && s.underclockThinWall) {
       return { active: true, text: '12HZ_PHASE · [3] OFF' };
@@ -132,9 +138,11 @@ export function createTerminal(container, { bus, runner } = {}) {
   function syncSlots(s, announce = false) {
     for (const { item, btn, statusEl } of slotMap.values()) {
       const unlocked = isAbilityUnlocked(item, s);
-      btn.disabled = !unlocked;
-      btn.classList.toggle('locked', !unlocked);
-      btn.setAttribute('aria-disabled', String(!unlocked));
+      const cooling = item.name === 'spatial' && Number(s.spatialCooldownLeft) > 0;
+      const blocked = !unlocked || cooling;
+      btn.disabled = blocked;
+      btn.classList.toggle('locked', blocked);
+      btn.setAttribute('aria-disabled', String(blocked));
       const { active, text } = getSlotStatus(item, s);
       btn.classList.toggle('active', active);
       statusEl.textContent = text;
@@ -151,6 +159,11 @@ export function createTerminal(container, { bus, runner } = {}) {
 
   function triggerSlot(item) {
     const entry = slotMap.get(item.name);
+    if (item.disabled) {
+      if (entry) pulseSlot(entry.btn, 'denied');
+      log(`ACCESS_DENIED :: [${item.key}] ${item.label} DISABLED`, 'err');
+      return;
+    }
     if (!isAbilityUnlocked(item, lastState)) {
       if (entry) pulseSlot(entry.btn, 'denied');
       log(`ACCESS_DENIED :: [${item.key}] ${item.label} LOCKED (UNLOCKS LVL ${item.unlockIdx + 1})`, 'err');

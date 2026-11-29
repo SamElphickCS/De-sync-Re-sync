@@ -12,6 +12,7 @@ export const hexColor = n => '#' + (Number(n || 0) >>> 0).toString(16).padStart(
 const vec = v => (Array.isArray(v) ? v.map(n => Number(n).toFixed(1)).join(', ') : '0.0, 0.0, 0.0');
 
 export function isAbilityUnlocked(item, state) {
+  if (item?.disabled) return false;
   if (item?.unlockIdx == null) return true;
   const lvl = Number.isFinite(Number(state?.levelIdx)) ? Number(state.levelIdx) : 0;
   return lvl >= item.unlockIdx;
@@ -26,6 +27,7 @@ export function getPayloads(commands = COMMANDS) {
         if (p?.fill) {
           out.push({
             name: cmd.name, key: p.key ?? cmd.key, code: p.code ?? cmd.code, unlockIdx: p.unlockIdx ?? cmd.unlockIdx,
+            disabled: Boolean(p.disabled ?? cmd.disabled),
             group, label: p.label || cmd.name.toUpperCase(), fill: p.fill, color: p.color ?? cmd.color, desc: p.desc || cmd.desc,
           });
         }
@@ -33,6 +35,7 @@ export function getPayloads(commands = COMMANDS) {
     } else if (cmd.fill) {
       out.push({
         name: cmd.name, key: cmd.key, code: cmd.code, unlockIdx: cmd.unlockIdx,
+        disabled: Boolean(cmd.disabled),
         group, label: cmd.label || cmd.name.toUpperCase(), fill: cmd.fill, color: cmd.color, desc: cmd.desc,
       });
     }
@@ -183,12 +186,7 @@ export const COMMANDS = [
   {
     name: 'invincible',
     aliases: ['inv', 'lag'],
-    key: '4',
-    code: '0x04',
     unlockIdx: 3,
-    group: 'ABILITIES',
-    label: 'HITBOX_LAG',
-    fill: 'invincible',
     color: 0x4ade80,
     desc: '2.5s hitbox desync i-frames',
     args: [{ name: 'sec', type: 'number', optional: true, min: 0, max: 30 }],
@@ -205,6 +203,21 @@ export const COMMANDS = [
       const state = api.setDesync(patch);
       return { text: s > 0 ? `hitbox lag invincibility -> ${s}s` : 'hitbox lag invincibility -> OFF', state };
     },
+  },
+  {
+    name: 'duplicate',
+    aliases: ['dup', 'clone'],
+    key: '4',
+    code: '0x04',
+    unlockIdx: 4,
+    disabled: true,
+    group: 'ABILITIES',
+    label: 'DUPLICATION',
+    fill: 'duplicate',
+    color: 0x4ade80,
+    desc: 'Duplicate entity state (unavailable)',
+    args: [],
+    run: () => ({ ok: false, error: 'ACCESS_DENIED :: DUPLICATION DISABLED' }),
   },
   {
     name: 'overload',

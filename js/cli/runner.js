@@ -158,6 +158,15 @@ export function createRunner(initialCommands = COMMANDS) {
     const cmd = resolve(head);
     if (!cmd) return { ok: false, error: `Unknown command "${head}". Type "help".` };
 
+    if (cmd.disabled) {
+      const st = typeof api.getDesyncState === 'function' ? api.getDesyncState() : undefined;
+      return {
+        ok: false,
+        error: `ACCESS_DENIED :: ${cmd.label || cmd.name.toUpperCase()} DISABLED`,
+        state: st,
+      };
+    }
+
     if (cmd.unlockIdx != null && typeof api.getDesyncState === 'function') {
       const st = api.getDesyncState();
       if (!isAbilityUnlocked(cmd, st)) {
