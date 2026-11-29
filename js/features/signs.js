@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { S } from '../state.js';
 import { on } from '../events.js';
 import { camera } from '../scene.js';
+import { play } from '../sfx.js';
 
 const SHOW_ANGLE = THREE.MathUtils.degToRad(9);    // looking within this cone of the board opens it
 const HIDE_ANGLE = THREE.MathUtils.degToRad(16);   // ...and it stays open until you look this far away
@@ -72,6 +73,7 @@ function squeeze(sign) {
 function openSign(sign) {
   clearTimeout(hideTimer);
   open = sign;
+  play('book.open', { vol: 0.16, jitter: 0.05 }); play('ui.maximize', { vol: 0.08 });
   titleEl.textContent = sign.title; bodyEl.textContent = sign.text;
   const n = sign.text.length;
   board.style.setProperty('--bs', (n < 110 ? 8 : n < 170 ? 6.8 : n < 240 ? 5.8 : 5) + 'cqh');
@@ -86,6 +88,7 @@ function openSign(sign) {
 function close(instant = false) {
   if (!open && !instant) return;
   const sign = open; open = null;
+  if (sign && !instant) { play('book.close', { vol: 0.12 }); play('ui.minimize', { vol: 0.07 }); }
   if (instant || !sign) { root.style.visibility = 'hidden'; clearTimeout(hideTimer); return; }
   board.style.transform = squeeze(sign); board.style.opacity = '0';
   clearTimeout(hideTimer); hideTimer = setTimeout(() => { if (!open) root.style.visibility = 'hidden'; }, ZOOM_MS);

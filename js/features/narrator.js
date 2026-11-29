@@ -3,6 +3,7 @@
 // they show the PREVIOUS line). N toggles it.
 import { S } from '../state.js';
 import { on } from '../events.js';
+import { play } from '../sfx.js';
 import { glitchConfig } from '../glitchConfig.js';
 
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -45,6 +46,7 @@ let subTimer = 0;
 function showSub(text, dur) {
   sub.innerHTML = '<b>SYNCY™</b>'; sub.appendChild(document.createTextNode(text));
   sub.style.opacity = 1;
+  play('ui.pluck', { vol: 0.12, jitter: 0.1 });
   clearTimeout(subTimer); subTimer = setTimeout(() => sub.style.opacity = 0, dur * 1000 + 600);
 }
 const glitchText = (txt, p) => txt.replace(/[a-z]/gi, c => Math.random() < p ? '█' : c);

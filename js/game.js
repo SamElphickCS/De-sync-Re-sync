@@ -68,5 +68,5 @@ export function win() {
 export function fail(reason) {
   S.failCount++; S.lastFail = reason;
   emit('fail', { reason });          // listeners (e.g. death replays) run BEFORE the level resets
-  banner(reason, 1000); sfxFail(); loadLevel(S.levelIdx, undefined, Boolean(S.checkpoint)); S.glitch = 1.2; S.shake = 0.5;
+  banner(reason, 1000); sfxFail(reason); loadLevel(S.levelIdx, undefined, Boolean(S.checkpoint)); S.glitch = 1.2; S.shake = 0.5;
 }

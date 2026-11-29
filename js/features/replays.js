@@ -4,6 +4,7 @@ import { S } from '../state.js';
 import { on } from '../events.js';
 import { banner } from '../hud.js';
 import { cameraOverride } from '../visuals.js';
+import { play } from '../sfx.js';
 import { player, ghost, ghostBody } from '../scene.js';
 
 let enabled = false, pending = null, playing = null;
@@ -35,6 +36,7 @@ on('levelStart', () => {
   const span = playing.path[playing.path.length - 1].t - playing.path[0].t;
   playing.dur = Math.min(1.8, Math.max(0.6, span / 2));   // ~2x speed
   S.state = 'replay';
+  play('phaser.down', { vol: 0.3 }); play('ui.scratch', { vol: 0.25, delay: 0.05 });
   tag.style.display = 'block';
   const d = playing.death;
   cameraOverride.fn = cam => {
@@ -45,6 +47,7 @@ on('levelStart', () => {
 });
 
 function stop() {
+  if (playing) play('ui.click', { vol: 0.25 });
   playing = null; cameraOverride.fn = null; tag.style.display = 'none';
   ghostBody.rotation.y = 0;
   if (S.state === 'replay') S.state = 'play';

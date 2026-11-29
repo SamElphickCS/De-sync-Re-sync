@@ -6,6 +6,7 @@ import { on, emit } from '../events.js';
 import { flashHud } from '../hud.js';
 import { overlapsAt } from '../physics.js';
 import { aabb, addExitSign } from '../level.js';
+import { play } from '../sfx.js';
 import { addArt, removeArt } from '../art.js';
 import { createAsset as createExit } from '../../art/assets/exit.js';
 
@@ -64,6 +65,7 @@ function hide() { active = false; restarting = false; el.style.display = 'none';
 function crash() {
   active = true; S.state = 'crashed';
   if (document.exitPointerLock) document.exitPointerLock();
+  play('ui.glitch', { vol: 0.5 }); play('ui.error', { vol: 0.45, delay: 0.08 }); play('ui.error', { vol: 0.3, delay: 0.25, rate: 0.7 });
   show(); emit('crash');
 }
 
@@ -91,6 +93,7 @@ function recover() {
   if (sign) { removeArt(sign); sign = null; }
   S.glitch = 1.3; flashHud();
   S.state = 'play'; S.wantSnap = true;            // snap back to before the crash
+  play('ui.confirm', { vol: 0.35 });
   emit('crashRecovered');
 }
 

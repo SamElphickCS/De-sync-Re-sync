@@ -12,8 +12,12 @@ import * as health from './health.js';
 import * as music from './music.js';
 import * as bossfx from './bossfx.js';
 import * as signs from './signs.js';
+import * as sfxPlayer from './sfx_player.js';
+import * as sfxAbilities from './sfx_abilities.js';
+import * as sfxWorld from './sfx_world.js';
+import * as sfxUi from './sfx_ui.js';
 
-const FEATURES = [replays, crash, cli, portal, devtools, boss, health, music, bossfx, signs];
+const FEATURES = [replays, crash, cli, portal, devtools, boss, health, music, bossfx, signs, sfxPlayer, sfxAbilities, sfxWorld, sfxUi];
 
 export function tickFeatures(dt, t) {
   for (const f of FEATURES) if (f.tick) f.tick(dt, t);
