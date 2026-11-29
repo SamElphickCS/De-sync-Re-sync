@@ -170,19 +170,20 @@ S.keys.clear();
 assert.ok(minY >= -0.001, `player never fell below floor during unfold (minY=${minY})`);
 assert.ok(sawExpandedMidFold, 'lowerSolid expands progressively while floor is still unfolding');
 
-// 3. Upper 13-20 ring drops from sky at y = 2.0, zero ramps, zero initial bots, 4 button pairs
+// 3. Upper 13-20 ring + outer laser fence drop from sky at y = 2.0, zero ramps, zero initial bots, 4 button pairs
 assert.equal(boss.stage, 'fold_arena', 'boss rises directly after floor unfold');
 assert.equal(boss.botCount, 0, 'no initial bots spawned at start of fight');
 assert.equal(boss.buttonPairs.length, 4, '4 quadrant button pairs spawned');
-assert.equal(S.solids.filter(s => Boolean(s.oct)).length, 2, 'lower and upper octagon solids present');
+assert.equal(S.solids.filter(s => Boolean(s.oct)).length, 3, 'lower, upper ring, and outer fence octagon solids present');
 assert.equal(S.solids.some(s => Boolean(s.ramp)), false, 'ramps removed');
 
 // Finish sky-drop & boss rise animation
 stepSec(1.6);
 assert.equal(boss.stage, 'boss_fight', 'enters boss_fight after drop');
 assert.equal(boss.ringSolid.max.y, 2.0, 'outer ring is 1 block (2.0 m) above lower level');
+assert.ok(boss.fenceSolid && boss.fenceSolid.max.y === 4.0, 'outer 1-block-high laser fence active on upper rim');
 
-// 4. Verify [2] spatial launch from lower deck reaches East upper ring (y = 2.0, x in [13, 20])
+// 4. Verify [2] spatial launch from lower deck reaches East upper ring and outer fence blocks flying off
 S.pos.set(8.5, 1.0, 0);
 S.vel.set(0, 0, 0);
 S.lastSnap = -9;
@@ -201,63 +202,95 @@ for (let i = 0; i < Math.round(1.6 / STEP); i++) {
 }
 assert.ok(landedOnUpper, `spatial launch lands on upper ring (ended at ${S.pos.x.toFixed(2)}, ${S.pos.y.toFixed(2)}, ${S.pos.z.toFixed(2)})`);
 
-// 5. Pressing only one button in a pair does not damage boss; simultaneous [1] echo + player deals 25% & heals
+// Sprinting outward past x = 19.3 on upper ring is stopped by outer laser fence
+S.pos.set(19.3, 2.0, 0);
+S.vel.set(0, 0, 0);
+S.grounded = true;
+S.yaw = -Math.PI / 2; // +X
+S.keys.add('KeyW');
+S.keys.add('ShiftLeft');
+stepSec(0.4);
+S.keys.clear();
+assert.ok(S.pos.x < 20.0, `outer laser fence stops player before rim (x=${S.pos.x.toFixed(2)})`);
+
+// 5. Ghost on button A while player on B does NOT trigger; quick succession (via [1]) locks pair, deals 25% & heals
 S.hp = 40;
 const ePair = boss.buttonPairs.find(p => p.id === 'E');
+S.ds.temporalActive = true;
+S.echo = { t: S.simTime, x: ePair.a.x, y: 2.0, z: ePair.a.z, vx: 0, vy: 0, vz: 0 };
+S.pos.set(ePair.b.x, 2.0, ePair.b.z);
+physStep(STEP);
+assert.equal(boss.pairsLocked, 0, 'ghost alone cannot press the paired button');
+
+// Press button A then quickly snap to button B within the 0.45 s window
+stepSec(0.5); // let previous b timer expire
 S.pos.set(ePair.a.x, 2.0, ePair.a.z);
 physStep(STEP);
-assert.equal(boss.pairsLocked, 0, 'single button press alone does not trigger quadrant');
-
-toggleTemporalAnchor();
+stepSec(0.2);
 S.pos.set(ePair.b.x, 2.0, ePair.b.z);
 S.vel.set(0, 0, 0);
 S.grounded = true;
 physStep(STEP);
-assert.equal(boss.pairsLocked, 1, 'simultaneous [1] echo + player locks East quadrant');
+assert.equal(boss.pairsLocked, 1, 'quick-succession [1] snap on button pair locks East quadrant');
 assert.equal(hits.length, 1, 'bossHit emitted for quadrant 1');
 assert.equal(hits[0].hp, 0.75, 'first quadrant reduces boss HP to 75%');
 assert.equal(bossFx.hp, '75%', 'HUD bar reflects 75% HP');
 assert.equal(S.hp, 100, 'player health restored to full on button pair completion');
 
 // Locked pair cannot be re-triggered
-toggleTemporalAnchor();
 S.pos.set(ePair.a.x, 2.0, ePair.a.z);
+physStep(STEP);
+stepSec(0.1);
+S.pos.set(ePair.b.x, 2.0, ePair.b.z);
 physStep(STEP);
 assert.equal(boss.pairsLocked, 1, 'already locked quadrant cannot be triggered twice');
 
-// 6. Periodic 20 s bot spawns: 2 on current upper quadrant, 4 on lower level, each despawns after 10 s
-toggleTemporalAnchor(); // turn off temporal anchor so echo resets cleanly
+// 6. Periodic 10 s bot spawns (2 upper / 4 lower), 5 s despawn, & physical-island-only quadrant purge
+toggleTemporalAnchor(); // reset temporal state cleanly
 loadLevel(3, 'main');
 stepSec(0.4); // fold_square
 stepSec(3.0); // fold_arena
 stepSec(1.6); // boss_fight
-S.ds.invincibleUntil = S.simTime + 100; // keep stationary test runner alive across multiple 20 s cycles
+S.ds.invincibleUntil = S.simTime + 100; // keep stationary test runner alive across spawn/attack cycles
 S.pos.set(16.5, 2.0, 0);
 S.vel.set(0, 0, 0);
 S.grounded = true;
-stepSec(20.1);
-assert.equal(boss.botCount, 2, 'spawns 2 bots on current upper quadrant after 20 s');
+stepSec(10.1);
+assert.equal(boss.botCount, 2, 'spawns 2 bots on current upper quadrant after 10 s');
 assert.ok(boss.botZones.every(z => z === 'E'), 'upper quadrant bots spawn on active quadrant');
-stepSec(10.6);
-assert.equal(boss.botCount, 0, 'upper quadrant bots despawn after 10 s');
+stepSec(5.6);
+assert.equal(boss.botCount, 0, 'upper quadrant bots despawn after 5 s');
 
-// Move to lower deck before next 20 s spawn
+// Move to lower deck before next 10 s spawn
 S.pos.set(0, 0, 5.0);
 S.vel.set(0, 0, 0);
 S.grounded = true;
-stepSec(9.6);
+stepSec(4.6);
 assert.equal(boss.botCount, 4, 'spawns 4 bots when player is on lower level');
 assert.ok(boss.botZones.every(z => z === 'lower'), 'lower bots stay in lower zone');
-stepSec(10.6);
-assert.equal(boss.botCount, 0, 'lower bots despawn after 10 s');
+stepSec(5.6);
+assert.equal(boss.botCount, 0, 'lower bots despawn after 5 s');
+
+// Wait for quadrant attack & confirm cardinal section + non-hit over void gap
+for (let i = 0; i < Math.round(12.0 / STEP); i++) {
+  physStep(STEP);
+  if (boss.activeAttack?.kind === 'quadrant') break;
+}
+assert.equal(boss.activeAttack?.kind, 'quadrant', 'quadrant attack triggers');
+assert.ok(['E', 'W', 'S', 'N'].includes(boss.activeAttack.sec), 'quadrant attack targets cardinal octagon section');
+S.ds.invincibleUntil = -1;
+const preHp = S.hp;
+S.pos.set(11.0, 2.0, 0); // void gap between inner octagon (9) and outer ring (13)
+stepSec(3.3);
+assert.equal(S.hp, preHp, 'quadrant purge does not hit empty void between islands');
 
 // 7. Lock all 4 quadrant pairs -> victory -> automatic win()
 hits.length = 0;
 deaths = 0;
 wins = 0;
 for (const p of boss.buttonPairs) {
-  S.ds.temporalActive = true;
-  S.echo = { t: S.simTime, x: p.a.x, y: 2.0, z: p.a.z, vx: 0, vy: 0, vz: 0 };
+  S.pos.set(p.a.x, 2.0, p.a.z);
+  physStep(STEP);
   S.pos.set(p.b.x, 2.0, p.b.z);
   physStep(STEP);
 }

@@ -2,10 +2,10 @@
 // Stages:
 //   0) intro       — 3x3 cube island, auto-initializes arena
 //   1) fold_square — rings of cubes fold out 90 deg edge-to-edge: 3x3 -> 9x9 trimmed octagon
-//   2) fold_arena  — partitioned upper octagon drops from the sky with 4 temporal button pairs + boss rises
-//   3) boss_fight  — launch up with [2], press each quadrant's button pair together using [1] temporal echo
+//   2) fold_arena  — partitioned upper octagon + outer laser fence drop from the sky with 4 button pairs + boss rises
+//   3) boss_fight  — launch up with [2], press each quadrant's button pair in quick succession via [1] temporal snap
 //                    (each quadrant deals 25% boss HP once and restores full player health) while evading attacks
-//                    and periodic drones (4 on lower level, 2 on your upper quadrant every 20 s, 10 s lifetime) -> win()
+//                    and periodic drones (4 on lower level, 2 on your upper quadrant every 10 s, 5 s lifetime) -> win()
 import * as THREE from 'three';
 import { S } from '../state.js';
 import { $ } from '../util.js';
@@ -18,7 +18,6 @@ import { win } from '../game.js';
 import { banner } from '../hud.js';
 import { sfxSnap, sfxButton, sfxCorrupt } from '../audio.js';
 import { octDist } from '../physics.js';
-import { hasActiveGhost } from '../desync.js';
 import { createAsset as createBlock } from '../../art/assets/level_block.js';
 import { createAsset as createButton } from '../../art/assets/button.js';
 import { createAsset as createBeacon } from '../../art/assets/beacon.js';
@@ -32,8 +31,10 @@ const DT = STEP;
 const VICTORY_WIN_DELAY = 2.0;
 const RING_DROP_HEIGHT = 32;
 const RING_DROP_DUR = 1.25;
-const BOT_LIFETIME = 10.0;
-const BOT_SPAWN_INTERVAL = 20.0;
+const BOT_LIFETIME = 5.0;
+const BOT_SPAWN_INTERVAL = 10.0;
+const PAIR_PRESS_WINDOW = 0.45;
+const QUAD_ROT = { E: 0, N: Math.PI * 0.5, W: Math.PI, S: -Math.PI * 0.5 };
 
 let cfg = null;
 let stage = '';
@@ -50,6 +51,7 @@ let ringOuterR = 20;
 let ringDiagGap = 2.5;
 let lowerSolid = null;
 let ringSolid = null;
+let fenceSolid = null;
 let bossSolid = null;
 let foldingCubes = [];
 let cubeMap = new Map();
@@ -133,6 +135,7 @@ function cleanup() {
   pairsLocked = 0;
   spliceSolid(lowerSolid); lowerSolid = null;
   spliceSolid(ringSolid); ringSolid = null;
+  spliceSolid(fenceSolid); fenceSolid = null;
   spliceSolid(bossSolid); bossSolid = null;
   if (arenaGroup) { disposeGroup(arenaGroup); arenaGroup = null; }
   ringGroup = null;
@@ -304,9 +307,7 @@ function spawnFoldingCell(gx, gz, px, pz, delay, dur = 0.42, octLimit = null) {
   });
 }
 
-function makePartitionedOctagonRing(innerR, outerR, height, cs, diagGap) {
-  const g = new THREE.Group();
-  if (typeof THREE.ExtrudeGeometry !== 'function' || typeof THREE.Shape !== 'function') return g;
+function makeRingSectionShape(innerR, outerR, diagGap) {
   const s = Math.SQRT1_2;
   const t = Math.tan(Math.PI / 8);
   const pts = [
@@ -323,6 +324,76 @@ function makePartitionedOctagonRing(innerR, outerR, height, cs, diagGap) {
   shape.moveTo(pts[0][0], pts[0][1]);
   for (let i = 1; i < pts.length; i++) shape.lineTo(pts[i][0], pts[i][1]);
   shape.closePath();
+  return shape;
+}
+
+function makeLowerWedgeShape(half) {
+  const s = Math.SQRT1_2;
+  const t = Math.tan(Math.PI / 8);
+  const pts = [
+    [0, 0],
+    [half * s, -half * s],
+    [half, -half * t],
+    [half, half * t],
+    [half * s, half * s],
+  ];
+  const shape = new THREE.Shape();
+  shape.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) shape.lineTo(pts[i][0], pts[i][1]);
+  shape.closePath();
+  return shape;
+}
+
+function makeOuterLaserFence(outerR, height, diagGap) {
+  const g = new THREE.Group();
+  const s = Math.SQRT1_2;
+  const t = Math.tan(Math.PI / 8);
+  const rimPts = [
+    [(outerR + diagGap) * s, -(outerR - diagGap) * s],
+    [outerR, -outerR * t],
+    [outerR, outerR * t],
+    [(outerR + diagGap) * s, (outerR - diagGap) * s],
+  ];
+  const laserMat = new THREE.MeshBasicMaterial({ color: 0x00b4ff, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
+  const paneMat = new THREE.MeshBasicMaterial({ color: 0x00b4ff, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false });
+  const postMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+  const postGeo = new THREE.BoxGeometry(0.08, height, 0.08);
+  for (let k = 0; k < 4; k++) {
+    const secFence = new THREE.Group();
+    secFence.rotation.y = k * Math.PI * 0.5;
+    for (let i = 0; i < rimPts.length - 1; i++) {
+      const [ax, az] = rimPts[i], [bx, bz] = rimPts[i + 1];
+      const len = Math.hypot(bx - ax, bz - az);
+      const seg = new THREE.Group();
+      seg.position.set((ax + bx) * 0.5, 0, (az + bz) * 0.5);
+      seg.rotation.y = Math.atan2(-(bz - az), bx - ax);
+      const barGeo = new THREE.BoxGeometry(len, 0.055, 0.055);
+      for (const yBar of [0.35, 0.85, 1.35, 1.85]) {
+        const bar = new THREE.Mesh(barGeo, laserMat);
+        bar.position.y = yBar;
+        seg.add(bar);
+      }
+      const pane = new THREE.Mesh(new THREE.BoxGeometry(len, height - 0.1, 0.03), paneMat);
+      pane.position.y = height * 0.5;
+      seg.add(pane);
+      secFence.add(seg);
+      const post = new THREE.Mesh(postGeo, postMat);
+      post.position.set(ax, height * 0.5, az);
+      secFence.add(post);
+    }
+    const lastPt = rimPts[rimPts.length - 1];
+    const endPost = new THREE.Mesh(postGeo, postMat);
+    endPost.position.set(lastPt[0], height * 0.5, lastPt[1]);
+    secFence.add(endPost);
+    g.add(secFence);
+  }
+  return g;
+}
+
+function makePartitionedOctagonRing(innerR, outerR, height, cs, diagGap) {
+  const g = new THREE.Group();
+  if (typeof THREE.ExtrudeGeometry !== 'function' || typeof THREE.Shape !== 'function') return g;
+  const shape = makeRingSectionShape(innerR, outerR, diagGap);
 
   const [capMat, sideMat] = getFloorMaterials();
   for (let k = 0; k < 4; k++) {
@@ -504,7 +575,7 @@ function tickBots(dt) {
           b.animTime = 0;
           b.art.userData.state.anim = 'attack';
         } else if (sameDeck || dist > 1.2) {
-          const spd = 4.1;
+          const spd = 2.6;
           const step = Math.min(spd * dt, Math.max(0, dist - 1.1));
           const [nx, nz] = clampBotToZone(b.x + (dx / dist) * step, b.z + (dz / dist) * step, b.zone);
           if (b.zone !== 'lower' || Math.hypot(nx, nz) >= 2.6) {
@@ -564,12 +635,12 @@ function makePairButton(x, z, worldY) {
   const beacon = addArt(createBeacon({ color: 'amber' }), ringGroup);
   beacon.position.set(x, 0, z);
   S.beams.push(beacon);
-  return { x, y: worldY, z, art, beacon, wasDown: false };
+  return { x, y: worldY, z, art, beacon, pressTimer: 0 };
 }
 
 function spawnQuadrantButtonPairs() {
   const midR = (ringInnerR + ringOuterR) * 0.5;
-  const sep = 4.0;
+  const sep = 5.5;
   const defs = [
     { id: 'E', coords: [[midR, -sep], [midR, sep]] },
     { id: 'W', coords: [[-midR, -sep], [-midR, sep]] },
@@ -656,6 +727,7 @@ function transitionToBossArena() {
   ringTargetY = ringY;
   ringLanded = false;
   ringGroup = makePartitionedOctagonRing(ringInnerR, ringOuterR, ch, cs, ringDiagGap);
+  ringGroup.add(makeOuterLaserFence(ringOuterR, ch, ringDiagGap));
   ringGroup.position.y = ringY + RING_DROP_HEIGHT;
   arenaGroup.add(ringGroup);
 
@@ -665,6 +737,14 @@ function transitionToBossArena() {
     oct: { cx: 0, cz: 0, innerR: ringInnerR, outerR: ringOuterR, diagGap: ringDiagGap },
   };
   S.solids.push(ringSolid);
+
+  fenceSolid = {
+    min: new THREE.Vector3(-(ringOuterR + 0.5), ringY, -(ringOuterR + 0.5)),
+    max: new THREE.Vector3(ringOuterR + 0.5, ringY + ch, ringOuterR + 0.5),
+    oct: { cx: 0, cz: 0, innerR: ringOuterR - 0.15, outerR: ringOuterR + 0.45, diagGap: ringDiagGap },
+    noCamera: true,
+  };
+  S.solids.push(fenceSolid);
 
   spawnQuadrantButtonPairs();
   botSpawnTimer = BOT_SPAWN_INTERVAL;
@@ -680,7 +760,7 @@ function transitionToBossArena() {
 
   sfxSnap();
   S.glitch = 0.9;
-  const msg = '<b>Launch with [2]</b> onto the upper rings and press each quadrant\'s button pair together using <b>[1]</b> temporal echo! Each quadrant deals 25% damage and heals you.';
+  const msg = '<b>Launch with [2]</b> onto the upper rings and press both buttons of each quadrant in quick succession using <b>[1]</b> temporal snap! Each quadrant deals 25% damage and heals you.';
   $('hint').innerHTML = msg;
   objective(msg);
   S.bossStatus = '<span class="open">KERNEL CORE ONLINE · QUADRANTS 0/4</span>';
@@ -715,7 +795,7 @@ function startNextAttack() {
       [cx - r - th * 0.5, cx + r + th * 0.5, floorY, floorY + h, cz + r - th * 0.5, cz + r + th * 0.5],
     ];
     const g = new THREE.Group();
-    const laserMat = new THREE.MeshBasicMaterial({ color: 0xff0055, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
+    const laserMat = new THREE.MeshBasicMaterial({ color: 0x2299ff, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
     const warnMat = new THREE.MeshBasicMaterial({ color: 0xff0055, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false });
     const beamGeo = new THREE.BoxGeometry(1, 1, 1), BEAM = 0.045, GAP = 0.42;
     const beam = (x, y, z, sx, sy, sz) => { const m = new THREE.Mesh(beamGeo, laserMat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); g.add(m); };
@@ -744,31 +824,49 @@ function startNextAttack() {
     sfxCorrupt();
     activeAttack = { kind: 'cage', t: 0, cx, floorY, cz, r, group: g, warnMat, killBeam };
     banner('CYBER CAGE · [3] UNDERCLOCK OUT!', 1300);
-    alert('<b>CAGED!</b> Press <b>[3]</b> to phase through the laser walls before it fires!', 2600);
+    alert('<b>CAGED!</b> Press <b>[3]</b> to phase through the blue barrier before the floor fires!', 2600);
     return;
   }
 
   if (kind === 'quadrant') {
     setBossAnim('quadrant');
-    const sx = pos.x >= 0 ? 1 : -1;
-    const sz = pos.z >= 0 ? 1 : -1;
+    const sec = getRingSection(pos.x, pos.z);
+    const ch = cfg.cubeHeight;
     const g = new THREE.Group();
-    const warnMat = new THREE.MeshBasicMaterial({ color: 0xff0055, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false });
-    const blastMat = new THREE.MeshBasicMaterial({ color: 0xff0055, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
-    const size = Math.max(half, ringOuterR) + 0.5;
-    const warn = new THREE.Mesh(new THREE.PlaneGeometry(size, size), warnMat);
-    warn.rotation.x = -Math.PI * 0.5;
-    warn.position.set(sx * size * 0.5, 0.06, sz * size * 0.5);
-    g.add(warn);
-    const blast = new THREE.Mesh(new THREE.BoxGeometry(size, 14, size), blastMat);
-    blast.position.set(sx * size * 0.5, 6.5, sz * size * 0.5);
-    g.add(blast);
+    const secGroup = new THREE.Group();
+    secGroup.rotation.y = QUAD_ROT[sec];
+    g.add(secGroup);
+    const warnMat = new THREE.MeshBasicMaterial({
+      color: 0xff0055, transparent: true, opacity: 0.35, side: THREE.DoubleSide,
+      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
+    });
+    const blastMat = new THREE.MeshBasicMaterial({
+      color: 0xff0055, transparent: true, opacity: 0, side: THREE.DoubleSide,
+      depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    if (typeof THREE.ExtrudeGeometry === 'function' && typeof THREE.Shape === 'function') {
+      const addIslandFx = (shape, baseY) => {
+        const wGeo = new THREE.ExtrudeGeometry(shape, { depth: ch + 0.08, bevelEnabled: false });
+        wGeo.rotateX(Math.PI * 0.5);
+        const wMesh = new THREE.Mesh(wGeo, warnMat);
+        wMesh.position.y = baseY + 0.04;
+        secGroup.add(wMesh);
+
+        const bGeo = new THREE.ExtrudeGeometry(shape, { depth: 3.2, bevelEnabled: false });
+        bGeo.rotateX(Math.PI * 0.5);
+        const bMesh = new THREE.Mesh(bGeo, blastMat);
+        bMesh.position.y = baseY + 3.2;
+        secGroup.add(bMesh);
+      };
+      addIslandFx(makeLowerWedgeShape(half), 0);
+      addIslandFx(makeRingSectionShape(ringInnerR, ringOuterR, ringDiagGap), ringTargetY);
+    }
     arenaGroup.add(g);
 
     sfxCorrupt();
-    activeAttack = { kind: 'quadrant', t: 0, sx, sz, group: g, warnMat, blastMat };
+    activeAttack = { kind: 'quadrant', t: 0, sec, group: g, warnMat, blastMat };
     banner('QUADRANT PURGE · MOVE OUT!', 1300);
-    alert('<b>QUADRANT PURGE!</b> Get out of the red zone!', 2800);
+    alert('<b>QUADRANT PURGE!</b> Leave the flashing red island!', 2800);
     return;
   }
 
@@ -821,11 +919,17 @@ function tickAttacks(dt) {
     const t = activeAttack.t;
     bossCharge = Math.min(1, t / 2.8);
     if (t < 2.8) {
-      activeAttack.warnMat.opacity = 0.25 + 0.28 * Math.abs(Math.sin(t * 10));
+      activeAttack.warnMat.opacity = 0.22 + 0.48 * Math.abs(Math.sin(t * 12));
     } else if (t < 3.25) {
+      activeAttack.warnMat.opacity = 0.85;
       activeAttack.blastMat.opacity = 0.65;
-      const inQuad = pos.x * activeAttack.sx >= -0.05 && pos.z * activeAttack.sz >= -0.05;
-      if (inQuad && damage(40, 'OBLITERATED')) return;
+      const inSec = getRingSection(pos.x, pos.z) === activeAttack.sec;
+      const d = octDist(pos.x, pos.z);
+      const diagDiff = Math.abs(Math.abs(pos.x) - Math.abs(pos.z)) * Math.SQRT1_2;
+      const onLower = d <= squareHalf() + HALF_W && pos.y >= -0.5 && pos.y < ringTargetY - 0.1;
+      const onUpper = d + HALF_W > ringInnerR && d - HALF_W < ringOuterR &&
+        diagDiff + HALF_W > ringDiagGap && pos.y >= ringTargetY - 0.5 && pos.y <= ringTargetY + 3.5;
+      if (inSec && (onLower || onUpper) && damage(40, 'OBLITERATED')) return;
     } else {
       clearActiveAttack();
       setBossAnim('idle');
@@ -859,21 +963,22 @@ function tickAttacks(dt) {
   }
 }
 
-const onBtn = (px, py, pz, b) => Math.hypot(px - b.x, pz - b.z) < 1.25 && Math.abs(py - ringTargetY) < 1.15;
+const onBtn = (px, py, pz, b) => Math.hypot(px - b.x, pz - b.z) < 1.15 && Math.abs(py - ringTargetY) < 1.15;
 
-function tickButtonPairs() {
-  const { pos, echo } = S;
-  const ghost = hasActiveGhost();
+function tickButtonPairs(dt) {
+  const { pos } = S;
   for (const pair of buttonPairs) {
     if (pair.locked) continue;
-    const aDown = onBtn(pos.x, pos.y, pos.z, pair.a) || (ghost && onBtn(echo.x, echo.y, echo.z, pair.a));
-    const bDown = onBtn(pos.x, pos.y, pos.z, pair.b) || (ghost && onBtn(echo.x, echo.y, echo.z, pair.b));
-    if ((aDown && !pair.a.wasDown) || (bDown && !pair.b.wasDown)) sfxButton();
-    pair.a.wasDown = aDown;
-    pair.b.wasDown = bDown;
-    pair.a.art.userData.state.pressed = aDown;
-    pair.b.art.userData.state.pressed = bDown;
-    if (!aDown || !bDown) continue;
+    for (const btn of [pair.a, pair.b]) {
+      const wasDown = btn.pressTimer > 0;
+      btn.pressTimer = Math.max(0, btn.pressTimer - dt);
+      if (onBtn(pos.x, pos.y, pos.z, btn)) {
+        btn.pressTimer = PAIR_PRESS_WINDOW;
+        if (!wasDown) sfxButton();
+      }
+      btn.art.userData.state.pressed = btn.pressTimer > 0;
+    }
+    if (pair.a.pressTimer <= 0 || pair.b.pressTimer <= 0) continue;
 
     pair.locked = true;
     pair.a.art.userData.state.pressed = true;
@@ -894,7 +999,7 @@ function tickButtonPairs() {
     if (pairsLocked < 4) {
       setBossAnim('hit');
       banner('QUADRANT CLEARED · -25% HP · FULL HEALTH!', 1700);
-      const msg = `<b>Quadrant ${pairsLocked}/4 cleared!</b> Launch to the remaining rings and press each pair together with <b>[1]</b>!`;
+      const msg = `<b>Quadrant ${pairsLocked}/4 cleared!</b> Press both buttons of the remaining quadrants in quick succession using <b>[1]</b>!`;
       $('hint').innerHTML = msg;
       objective(msg);
       S.bossStatus = `<span class="open">QUADRANTS ${pairsLocked}/4 CLEARED</span>`;
@@ -1012,7 +1117,7 @@ on('step', () => {
 
   if (stage === 'boss_fight') {
     bossAnimTime += DT;
-    tickButtonPairs();
+    tickButtonPairs(DT);
     if (stage !== 'boss_fight') return;
     botSpawnTimer -= DT;
     if (botSpawnTimer <= 0) {
@@ -1079,7 +1184,8 @@ window.__oosBoss = {
   get buttonPairs() { return buttonPairs.map(p => ({ id: p.id, locked: p.locked, a: { x: p.a.x, y: p.a.y, z: p.a.z }, b: { x: p.b.x, y: p.b.y, z: p.b.z } })); },
   get lowerSolid() { return lowerSolid; },
   get ringSolid() { return ringSolid; },
-  get activeAttack() { return activeAttack ? { kind: activeAttack.kind, cx: activeAttack.cx, cz: activeAttack.cz, r: activeAttack.r, t: activeAttack.t } : null; },
+  get fenceSolid() { return fenceSolid; },
+  get activeAttack() { return activeAttack ? { kind: activeAttack.kind, cx: activeAttack.cx, cz: activeAttack.cz, r: activeAttack.r, t: activeAttack.t, sec: activeAttack.sec } : null; },
   get botCount() { return bots.length; },
   get botZones() { return bots.map(b => b.zone); },
 };
