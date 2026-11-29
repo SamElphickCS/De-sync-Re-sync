@@ -10,8 +10,9 @@ import * as portal from './portal.js';
 import * as devtools from './devtools.js';
 import * as boss from './boss.js';
 import * as health from './health.js';
+import * as music from './music.js';
 
-const FEATURES = [taunts, replays, crash, cli, portal, devtools, boss, health];
+const FEATURES = [taunts, replays, crash, cli, portal, devtools, boss, health, music];
 
 export function tickFeatures(dt, t) {
   for (const f of FEATURES) if (f.tick) f.tick(dt, t);

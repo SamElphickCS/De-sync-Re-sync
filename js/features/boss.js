@@ -1025,6 +1025,15 @@ on('step', () => {
   }
 });
 
+// 0 = silent, 1 = duel, 2 = boss fight, 3 = finale / last pair (read by features/music.js)
+export function musicIntensity() {
+  if (!cfg) return 0;
+  if (stage === 'duel') return 1;
+  if (stage === 'fold_arena' || stage === 'boss_fight') return lockedPairs >= 3 ? 3 : 2;
+  if (stage === 'finale_lower' || stage === 'finale_bridge' || stage === 'boss_down') return 3;
+  return 0;   // intro, unfolding, victory
+}
+
 export function tick(dt, t) {
   if (!cfg) return;
   if (swordArt) {
