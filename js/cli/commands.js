@@ -11,16 +11,30 @@
 export const hexColor = n => '#' + (Number(n || 0) >>> 0).toString(16).padStart(6, '0');
 const vec = v => (Array.isArray(v) ? v.map(n => Number(n).toFixed(1)).join(', ') : '0.0, 0.0, 0.0');
 
+export function isAbilityUnlocked(item, state) {
+  if (item?.unlockIdx == null) return true;
+  const lvl = Number.isFinite(Number(state?.levelIdx)) ? Number(state.levelIdx) : 0;
+  return lvl >= item.unlockIdx;
+}
+
 export function getPayloads(commands = COMMANDS) {
   const out = [];
   for (const cmd of commands) {
     const group = cmd.group || 'EXPLOITS';
     if (Array.isArray(cmd.presets)) {
       for (const p of cmd.presets) {
-        if (p?.fill) out.push({ group, label: p.label || cmd.name.toUpperCase(), fill: p.fill, color: p.color ?? cmd.color, desc: p.desc || cmd.desc });
+        if (p?.fill) {
+          out.push({
+            name: cmd.name, key: p.key ?? cmd.key, code: p.code ?? cmd.code, unlockIdx: p.unlockIdx ?? cmd.unlockIdx,
+            group, label: p.label || cmd.name.toUpperCase(), fill: p.fill, color: p.color ?? cmd.color, desc: p.desc || cmd.desc,
+          });
+        }
       }
     } else if (cmd.fill) {
-      out.push({ group, label: cmd.label || cmd.name.toUpperCase(), fill: cmd.fill, color: cmd.color, desc: cmd.desc });
+      out.push({
+        name: cmd.name, key: cmd.key, code: cmd.code, unlockIdx: cmd.unlockIdx,
+        group, label: cmd.label || cmd.name.toUpperCase(), fill: cmd.fill, color: cmd.color, desc: cmd.desc,
+      });
     }
   }
   return out;
@@ -55,10 +69,6 @@ export const COMMANDS = [
   },
   {
     name: 'status',
-    group: 'TRIGGERS',
-    label: 'SCAN_STATUS',
-    fill: 'status',
-    color: 0x00ff66,
     desc: 'Display live desync mode, delay, positions and active modifiers',
     args: [],
     run: (_args, api) => {
@@ -69,31 +79,49 @@ export const COMMANDS = [
   {
     name: 'temporal',
     aliases: ['t', 'echo'],
-    group: 'EXPLOITS',
-    label: 'TIME_LAG',
-    fill: 'temporal 2',
+    key: '1',
+    code: '0x01',
+    unlockIdx: 0,
+    group: 'ABILITIES',
+    label: 'TEMPORAL_DESYNC',
+    fill: 'temporal',
     color: 0x00f0ff,
-    desc: 'Set temporal ghost delay in seconds',
-    args: [{ name: 'delay', type: 'number', default: 2, min: 0, max: 15 }],
+    desc: 'Reveal 3.5s ghost / snap back',
+    args: [{ name: 'delay', type: 'number', optional: true, min: 0, max: 15 }],
     run: ([delay], api) => {
-      const state = api.setDesync({ mode: 'temporal', delay });
-      return { text: `temporal echo delay -> ${delay}s`, state };
+      if (delay === undefined && typeof api.toggleTemporalAnchor === 'function') {
+        const msg = api.toggleTemporalAnchor();
+        return { text: msg || 'temporal toggled', state: api.getDesyncState() };
+      }
+      const d = delay ?? 2;
+      const state = api.setDesync({ mode: 'temporal', delay: d });
+      return { text: `temporal echo delay -> ${d}s`, state };
     },
   },
   {
     name: 'spatial',
     aliases: ['sp', 'offset'],
-    group: 'EXPLOITS',
-    label: 'SHIFT_POS',
-    fill: 'spatial 3 0 0',
+    key: '2',
+    code: '0x02',
+    unlockIdx: 1,
+    group: 'ABILITIES',
+    label: 'SPATIAL_SLING',
+    fill: 'spatial',
     color: 0xd946ef,
-    desc: 'Set fixed spatial offset for echo',
+    desc: 'Pin ghost (4s) / slingshot launch',
     args: [
-      { name: 'x', type: 'number' },
+      { name: 'x', type: 'number', optional: true },
       { name: 'y', type: 'number', default: 0 },
       { name: 'z', type: 'number', default: 0 },
     ],
     run: ([x, y, z], api) => {
+      if (x === undefined) {
+        if (typeof api.stepSpatialDesync === 'function') {
+          const msg = api.stepSpatialDesync();
+          return { text: msg || 'spatial stepped', state: api.getDesyncState() };
+        }
+        return { ok: false, error: 'Missing required argument <x>' };
+      }
       const state = api.setDesync({ mode: 'spatial', spatialOffset: [x, y, z] });
       return { text: `spatial offset -> (${x}, ${y}, ${z})`, state };
     },
@@ -101,9 +129,7 @@ export const COMMANDS = [
   {
     name: 'rubberband',
     aliases: ['rb', 'launch'],
-    group: 'EXPLOITS',
-    label: 'RUBBER_BAND',
-    fill: 'rubberband 14',
+    unlockIdx: 1,
     color: 0xff7a00,
     desc: 'Switch to rubberband launch mode with given power',
     args: [{ name: 'power', type: 'number', default: 14, min: 1, max: 60 }],
@@ -115,9 +141,6 @@ export const COMMANDS = [
   {
     name: 'freeze',
     aliases: ['fr', 'record'],
-    group: 'EXPLOITS',
-    label: 'FREEZE_REC',
-    fill: 'freeze',
     color: 0xffe600,
     desc: 'Toggle fixed-record freeze on ghost',
     args: [],
@@ -132,29 +155,60 @@ export const COMMANDS = [
     },
   },
   {
+    name: 'underclock',
+    aliases: ['tick', 'slow'],
+    key: '3',
+    code: '0x03',
+    unlockIdx: 2,
+    group: 'ABILITIES',
+    label: 'TICK_UNDERCLOCK',
+    fill: 'underclock',
+    color: 0x60a5fa,
+    desc: '12Hz stutter / phase thin walls',
+    args: [{ name: 'scale', type: 'number', optional: true, min: 0.1, max: 2 }],
+    run: ([scale], api) => {
+      if (scale === undefined && typeof api.toggleUnderclock === 'function') {
+        const msg = api.toggleUnderclock();
+        return { text: msg || 'underclock toggled', state: api.getDesyncState() };
+      }
+      const sc = scale ?? 0.35;
+      const cur = api.getDesyncState();
+      const patch = { tickScale: sc };
+      if (sc !== 1) patch.mode = 'underclock';
+      else if (cur.mode === 'underclock') patch.mode = 'temporal';
+      const state = api.setDesync(patch);
+      return { text: `underclock tick scale -> ${sc}x`, state };
+    },
+  },
+  {
     name: 'invincible',
     aliases: ['inv', 'lag'],
-    group: 'EXPLOITS',
+    key: '4',
+    code: '0x04',
+    unlockIdx: 3,
+    group: 'ABILITIES',
     label: 'HITBOX_LAG',
-    fill: 'invincible 2',
+    fill: 'invincible',
     color: 0x4ade80,
-    desc: 'Grant brief hitbox lag invincibility in seconds',
-    args: [{ name: 'sec', type: 'number', default: 2, min: 0, max: 30 }],
+    desc: '2.5s hitbox desync i-frames',
+    args: [{ name: 'sec', type: 'number', optional: true, min: 0, max: 30 }],
     run: ([sec], api) => {
+      if (sec === undefined && typeof api.toggleInvincible === 'function') {
+        const msg = api.toggleInvincible();
+        return { text: msg || 'invincible toggled', state: api.getDesyncState() };
+      }
+      const s = sec ?? 2;
       const cur = api.getDesyncState();
-      const patch = { invincibleSec: sec };
-      if (sec > 0) patch.mode = 'invincible';
+      const patch = { invincibleSec: s };
+      if (s > 0) patch.mode = 'invincible';
       else if (cur.mode === 'invincible') patch.mode = 'temporal';
       const state = api.setDesync(patch);
-      return { text: sec > 0 ? `hitbox lag invincibility -> ${sec}s` : 'hitbox lag invincibility -> OFF', state };
+      return { text: s > 0 ? `hitbox lag invincibility -> ${s}s` : 'hitbox lag invincibility -> OFF', state };
     },
   },
   {
     name: 'overload',
     aliases: ['dj', 'doublejump'],
-    group: 'EXPLOITS',
-    label: 'OVERLOAD_DJ',
-    fill: 'overload 1',
     color: 0xa3e635,
     desc: 'Grant extra air jumps (double/multi jump)',
     args: [{ name: 'jumps', type: 'int', default: 1, min: 0, max: 10 }],
@@ -168,29 +222,8 @@ export const COMMANDS = [
     },
   },
   {
-    name: 'underclock',
-    aliases: ['tick', 'slow'],
-    group: 'EXPLOITS',
-    label: 'UNDERCLOCK',
-    fill: 'underclock 0.35',
-    color: 0x60a5fa,
-    desc: 'Scale physics tick rate (0.1 - 2.0)',
-    args: [{ name: 'scale', type: 'number', default: 0.35, min: 0.1, max: 2 }],
-    run: ([scale], api) => {
-      const cur = api.getDesyncState();
-      const patch = { tickScale: scale };
-      if (scale !== 1) patch.mode = 'underclock';
-      else if (cur.mode === 'underclock') patch.mode = 'temporal';
-      const state = api.setDesync(patch);
-      return { text: `underclock tick scale -> ${scale}x`, state };
-    },
-  },
-  {
     name: 'grid',
     aliases: ['snapgrid'],
-    group: 'EXPLOITS',
-    label: 'GRID_SNAP',
-    fill: 'grid 2',
     color: 0xf472b6,
     desc: 'Snap echo to grid increments (0 disables)',
     args: [{ name: 'size', type: 'number', default: 2, min: 0, max: 20 }],
@@ -206,11 +239,6 @@ export const COMMANDS = [
   {
     name: 'snap',
     aliases: ['tp'],
-    group: 'TRIGGERS',
-    presets: [
-      { label: 'FORCE_SNAP', fill: 'snap', color: 0x00ff66, desc: 'Force P1 snap to echo' },
-      { label: 'RUBBER_LAUNCH', fill: 'snap rb', color: 0xff7a00, desc: 'Launch P1 toward echo with rubberband physics' },
-    ],
     desc: "Trigger snap to ghost (pass 'rb' for rubberband launch)",
     args: [{ name: 'mode', type: 'string', optional: true }],
     run: ([mode], api) => {
@@ -227,7 +255,8 @@ export const COMMANDS = [
   {
     name: 'reset',
     aliases: ['sync'],
-    group: 'TRIGGERS',
+    key: '0',
+    group: 'SYSTEM',
     label: 'RESYNC',
     fill: 'reset',
     color: 0x00f0ff,

@@ -4,11 +4,17 @@ if (typeof history !== 'undefined' && typeof location !== 'undefined' && locatio
   history.replaceState(null, '', location.pathname);
 }
 import { on } from '../events.js';
-import { DESYNC_COLORS, getDesyncState, setDesync, triggerSnap, resetDesync } from '../desync.js';
+import {
+  DESYNC_COLORS, getDesyncState, setDesync, triggerSnap, resetDesync,
+  toggleTemporalAnchor, stepSpatialDesync, toggleUnderclock, toggleInvincible,
+} from '../desync.js';
 import { createBus, isRelayMode } from '../cli/bus.js';
 import { createRunner } from '../cli/runner.js';
 
-const desyncApi = { DESYNC_COLORS, getDesyncState, setDesync, triggerSnap, resetDesync };
+const desyncApi = {
+  DESYNC_COLORS, getDesyncState, setDesync, triggerSnap, resetDesync,
+  toggleTemporalAnchor, stepSpatialDesync, toggleUnderclock, toggleInvincible,
+};
 const runner = createRunner();
 const bus = createBus();
 

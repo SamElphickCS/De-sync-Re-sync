@@ -1,12 +1,12 @@
-// Standalone hacker-styled P2 Desync Terminal UI with data-driven autofill payload deck.
-import { getPayloads, hexColor } from './commands.js';
+// Standalone hacker-styled P2 Desync Terminal UI with level-gated hotkey matrix.
+import { getPayloads, hexColor, isAbilityUnlocked } from './commands.js';
 import { createHistory, tokenize } from './runner.js';
 
 const MAX_LINES = 200;
 const BOOT_BANNER = [
   '┌─[ OOS://BREACH_TERM v2.6 ]─────────────────────────────┐',
-  '│ OPERATOR: P2_GHOST  //  LINK: BROADCAST_0x02  //  LIVE │',
-  '│ CLICK PAYLOAD TO INJECT  ·  OR TYPE CMD  ·  "help"     │',
+  '│ OPERATOR: P2_SERVER  //  LINK: BROADCAST_0x02  // LIVE │',
+  '│ HOTKEYS: [1-4] EXEC EXPLOIT  ·  [0] RESYNC  ·  "help"  │',
   '└────────────────────────────────────────────────────────┘',
 ].join('\n');
 
@@ -23,10 +23,12 @@ export function createTerminal(container, { bus, runner } = {}) {
   const clientId = 't-' + Math.random().toString(36).slice(2, 8);
   const history = createHistory();
   let ackTimer = null;
-  let typeTimer = null;
-  let pendingFill = null;
-  let autoFire = true;
   let pktSeq = 0x4f20;
+  let lastState = { levelIdx: 0 };
+  let linkedOnce = false;
+  const prevUnlocked = new Set();
+  const slotMap = new Map();
+  const slotByKey = new Map();
 
   const nextTag = () => `[0x${(pktSeq++).toString(16).toUpperCase().padStart(4, '0')}]`;
 
@@ -48,17 +50,17 @@ export function createTerminal(container, { bus, runner } = {}) {
       </div>
     </div>
     <div class="cli-log" role="log" aria-live="polite"></div>
-    <section class="cli-deck" aria-label="Payload deck">
+    <section class="cli-deck" aria-label="Server exploit bus">
       <div class="cli-deck-head">
-        <span data-role="deckTitle">──[ PAYLOAD_DECK :: CLICK TO EXEC ]──</span>
-        <button type="button" class="cli-toggle on" data-role="autofire">[AUTO-FIRE: ON]</button>
+        <span>──[ SERVER_EXPLOIT_BUS :: PRESS [1-4] OR CLICK ]──</span>
+        <button type="button" class="cli-resync" data-role="resync" title="Restore temporal sync [0]">[0] RESYNC</button>
       </div>
-      <div class="cli-deck-rows" data-role="deckRows"></div>
+      <div class="cli-hotkey-grid" data-role="deckRows"></div>
     </section>
     <form class="cli-form" autocomplete="off">
       <span class="cli-ps1">root@desync-0x2:~#</span>
       <input class="cli-input" type="text" spellcheck="false" autocomplete="off"
-             placeholder="click payload above or type command..." />
+             placeholder="press [1-4] / [0] or type command..." />
       <button type="submit" class="cli-exec">[EXEC ↵]</button>
     </form>
   `;
@@ -71,9 +73,8 @@ export function createTerminal(container, { bus, runner } = {}) {
   const coordsEl = container.querySelector('[data-role="coords"]');
   const modsEl = container.querySelector('[data-role="mods"]');
   const logEl = container.querySelector('.cli-log');
-  const deckTitleEl = container.querySelector('[data-role="deckTitle"]');
   const deckRowsEl = container.querySelector('[data-role="deckRows"]');
-  const autoBtn = container.querySelector('[data-role="autofire"]');
+  const resyncBtn = container.querySelector('[data-role="resync"]');
   const form = container.querySelector('.cli-form');
   const input = container.querySelector('.cli-input');
 
@@ -102,84 +103,114 @@ export function createTerminal(container, { bus, runner } = {}) {
 
   function clear() { logEl.textContent = ''; }
 
-  function cancelTypeOut(finish = false) {
-    if (!typeTimer) return;
-    clearInterval(typeTimer);
-    typeTimer = null;
-    if (finish && pendingFill != null) input.value = pendingFill;
-    pendingFill = null;
+  function pulseSlot(btn, cls) {
+    btn.classList.remove(cls);
+    void btn.offsetWidth;
+    btn.classList.add(cls);
+    setTimeout(() => btn.classList.remove(cls), 220);
   }
 
-  function selectArgs(text) {
-    const sp = text.indexOf(' ');
-    if (sp >= 0 && sp < text.length - 1) input.setSelectionRange(sp + 1, text.length);
-    else input.setSelectionRange(text.length, text.length);
+  function getSlotStatus(item, s) {
+    if (!isAbilityUnlocked(item, s)) {
+      return { active: false, text: `LOCKED · LVL ${item.unlockIdx + 1}` };
+    }
+    if (item.name === 'temporal' && (s.temporalActive || s.frozen)) {
+      return { active: true, text: 'GHOST_LIVE · [1] SNAP' };
+    }
+    if (item.name === 'spatial' && s.spatialStage === 1) {
+      return { active: true, text: `PINNED ${Number(s.spatialLeft || 0).toFixed(1)}s · [2] LAUNCH` };
+    }
+    if (item.name === 'underclock' && s.underclockThinWall) {
+      return { active: true, text: '12HZ_PHASE · [3] OFF' };
+    }
+    if (item.name === 'invincible' && Number(s.invincibleLeft) > 0) {
+      return { active: true, text: `I-FRAMES ${Number(s.invincibleLeft).toFixed(1)}s · [4] OFF` };
+    }
+    return { active: false, text: 'READY' };
   }
 
-  function stagePayload(fill, immediate = false) {
-    cancelTypeOut(false);
-    input.focus();
-    if (immediate || autoFire) {
-      input.value = fill;
-      submitLine();
+  function syncSlots(s, announce = false) {
+    for (const { item, btn, statusEl } of slotMap.values()) {
+      const unlocked = isAbilityUnlocked(item, s);
+      btn.disabled = !unlocked;
+      btn.classList.toggle('locked', !unlocked);
+      btn.setAttribute('aria-disabled', String(!unlocked));
+      const { active, text } = getSlotStatus(item, s);
+      btn.classList.toggle('active', active);
+      statusEl.textContent = text;
+      if (unlocked) {
+        if (announce && !prevUnlocked.has(item.name)) {
+          log(`CLEARANCE_UPGRADED :: UNLOCKED [${item.key}] ${item.label} (${item.code || '0x00'})`, 'ok');
+        }
+        prevUnlocked.add(item.name);
+      } else {
+        prevUnlocked.delete(item.name);
+      }
+    }
+  }
+
+  function triggerSlot(item) {
+    const entry = slotMap.get(item.name);
+    if (!isAbilityUnlocked(item, lastState)) {
+      if (entry) pulseSlot(entry.btn, 'denied');
+      log(`ACCESS_DENIED :: [${item.key}] ${item.label} LOCKED (UNLOCKS LVL ${item.unlockIdx + 1})`, 'err');
       return;
     }
-    pendingFill = fill;
-    let i = 0;
-    input.value = '';
-    typeTimer = setInterval(() => {
-      i++;
-      input.value = fill.slice(0, i);
-      if (i >= fill.length) {
-        clearInterval(typeTimer);
-        typeTimer = null;
-        pendingFill = null;
-        selectArgs(fill);
-      }
-    }, 6);
+    if (entry) pulseSlot(entry.btn, 'firing');
+    flash();
+    submitCommand(item.fill);
   }
 
   function renderDeck() {
-    const grouped = new Map();
-    for (const p of getPayloads(runner.list())) {
-      if (!grouped.has(p.group)) grouped.set(p.group, []);
-      grouped.get(p.group).push(p);
-    }
+    slotMap.clear();
+    slotByKey.clear();
     deckRowsEl.textContent = '';
-    for (const [group, items] of grouped) {
-      const row = document.createElement('div');
-      row.className = 'cli-deck-group';
-      const lbl = document.createElement('span');
-      lbl.className = 'cli-deck-label';
-      lbl.textContent = `${group}:`;
-      row.appendChild(lbl);
-      const wrap = document.createElement('div');
-      wrap.className = 'cli-chips';
-      for (const item of items) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'cli-chip';
-        btn.textContent = `[${item.label}]`;
-        btn.title = `${item.fill}${item.desc ? ' — ' + item.desc : ''}`;
-        if (item.color != null) btn.style.setProperty('--chip-col', hexColor(item.color));
-        btn.addEventListener('click', () => stagePayload(item.fill, false));
-        btn.addEventListener('dblclick', () => { if (!autoFire) stagePayload(item.fill, true); });
-        wrap.appendChild(btn);
-      }
-      row.appendChild(wrap);
-      deckRowsEl.appendChild(row);
+    for (const item of getPayloads(runner.list()).filter(p => p.group === 'ABILITIES')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cli-slot';
+      btn.title = `[${item.key}] ${item.fill}${item.desc ? ' — ' + item.desc : ''}`;
+      if (item.color != null) btn.style.setProperty('--chip-col', hexColor(item.color));
+
+      const top = document.createElement('span');
+      top.className = 'cli-slot-top';
+      const keyEl = document.createElement('span');
+      keyEl.className = 'cli-key';
+      keyEl.textContent = `[${item.key}]`;
+      const codeEl = document.createElement('span');
+      codeEl.className = 'cli-code';
+      codeEl.textContent = item.code || '';
+      const statusEl = document.createElement('span');
+      statusEl.className = 'cli-status';
+      statusEl.dataset.role = 'status';
+      statusEl.textContent = 'READY';
+      top.append(keyEl, codeEl, statusEl);
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'cli-slot-name';
+      nameEl.textContent = item.label;
+
+      const descEl = document.createElement('span');
+      descEl.className = 'cli-slot-desc';
+      descEl.textContent = item.desc || '';
+
+      btn.append(top, nameEl, descEl);
+      btn.addEventListener('click', () => triggerSlot(item));
+      deckRowsEl.appendChild(btn);
+
+      slotMap.set(item.name, { item, btn, statusEl });
+      if (item.key) slotByKey.set(String(item.key), item);
     }
   }
 
-  autoBtn.addEventListener('click', () => {
-    autoFire = !autoFire;
-    autoBtn.textContent = `[AUTO-FIRE: ${autoFire ? 'ON' : 'OFF'}]`;
-    autoBtn.classList.toggle('on', autoFire);
-    deckTitleEl.textContent = autoFire ? '──[ PAYLOAD_DECK :: CLICK TO EXEC ]──' : '──[ PAYLOAD_DECK :: CLICK TO AUTOFILL ]──';
+  resyncBtn.addEventListener('click', () => {
+    flash();
+    submitCommand('reset');
   });
 
   function updateState(s) {
     if (!s || typeof s !== 'object' || Array.isArray(s)) return;
+    lastState = s;
     setLinked(true);
     container.style.setProperty('--cli-accent', hexColor(s.color ?? 0x00ff66));
     const mode = String(s.mode || 'temporal').replace(INLINE_CTRL_RE, '').slice(0, 24) || 'temporal';
@@ -212,6 +243,9 @@ export function createTerminal(container, { bus, runner } = {}) {
     const rb = Number(s.rubberbandPower ?? 0);
     if (mode === 'rubberband') pills.push(`RB ${Number.isFinite(rb) ? rb : 0}`);
     modsEl.textContent = pills.join(' · ');
+
+    syncSlots(s, linkedOnce);
+    linkedOnce = true;
   }
 
   const unsub = bus.onMessage(msg => {
@@ -225,10 +259,8 @@ export function createTerminal(container, { bus, runner } = {}) {
     }
   });
 
-  function submitLine() {
-    cancelTypeOut(true);
-    const line = input.value.trim();
-    input.value = '';
+  function submitCommand(rawLine) {
+    const line = String(rawLine || '').trim();
     if (!line) return;
     flash();
     history.push(line);
@@ -252,16 +284,18 @@ export function createTerminal(container, { bus, runner } = {}) {
     bus.send({ type: 'cmd', from: clientId, line });
   }
 
+  function submitLine() {
+    const line = input.value.trim();
+    input.value = '';
+    submitCommand(line);
+  }
+
   form.addEventListener('submit', e => {
     e.preventDefault();
     submitLine();
   });
 
   input.addEventListener('keydown', e => {
-    if (typeTimer) {
-      if (e.key === 'Enter') cancelTypeOut(true);
-      else if (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete') cancelTypeOut(false);
-    }
     if (e.key === 'ArrowUp') {
       e.preventDefault();
       input.value = history.prev(input.value);
@@ -278,11 +312,29 @@ export function createTerminal(container, { bus, runner } = {}) {
     }
   });
 
+  const onKeyDown = e => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (document.activeElement === input && input.value !== '') return;
+    if (e.key === '0') {
+      e.preventDefault();
+      flash();
+      submitCommand('reset');
+      return;
+    }
+    const item = slotByKey.get(e.key);
+    if (item) {
+      e.preventDefault();
+      triggerSlot(item);
+    }
+  };
+  window.addEventListener('keydown', onKeyDown);
+
   container.addEventListener('click', e => {
     if (!e.target.closest('button') && !window.getSelection()?.toString()) input.focus();
   });
 
   renderDeck();
+  syncSlots(lastState);
   log(BOOT_BANNER, 'banner', true);
 
   return {
@@ -291,7 +343,7 @@ export function createTerminal(container, { bus, runner } = {}) {
     clear,
     updateState,
     destroy() {
-      cancelTypeOut(false);
+      window.removeEventListener('keydown', onKeyDown);
       clearTimeout(ackTimer);
       unsub();
     },
