@@ -17,6 +17,7 @@ import { damage } from '../health.js';
 import { win } from '../game.js';
 import { banner } from '../hud.js';
 import { sfxSnap, sfxButton, sfxCorrupt } from '../audio.js';
+import { octDist } from '../physics.js';
 import { createAsset as createBlock } from '../../art/assets/level_block.js';
 import { createAsset as createButton } from '../../art/assets/button.js';
 import { createAsset as createBeacon } from '../../art/assets/beacon.js';
@@ -29,6 +30,7 @@ import { createAsset as createEnemyBot } from '../../art/assets/enemy_bot.js';
 import { createAsset as createCyberSword } from '../../art/assets/cyber_sword.js';
 
 const DT = STEP;
+const OCT_RSCALE = 1 / Math.cos(Math.PI / 8);
 const FLOOR_BUTTON_POS = [0, 0, -7.0];
 const SLINGSHOT_BOX = [5.7, 7.3, 0, 1.15, -4.5, -3.5];
 const SLINGSHOT_PLAT = [3.5, 9.5, 2.1, 2.7, 2.0, 9.0];
@@ -43,7 +45,9 @@ let victoryWon = false;
 
 // Arena containers & solids
 let arenaGroup = null;
+let ringGroup = null;
 let lowerSolid = null;
+let ringSolid = null;
 let bossSolid = null;
 let foldingCubes = [];
 let cubeMap = new Map();
@@ -146,8 +150,10 @@ function cleanup() {
   slingshotSolids = [];
   if (slingshotGroup) { disposeGroup(slingshotGroup); slingshotGroup = null; }
   spliceSolid(lowerSolid); lowerSolid = null;
+  spliceSolid(ringSolid); ringSolid = null;
   spliceSolid(bossSolid); bossSolid = null;
   if (arenaGroup) { disposeGroup(arenaGroup); arenaGroup = null; }
+  ringGroup = null;
   foldingCubes = [];
   cubeMap.clear();
   cfg = null;
@@ -188,7 +194,8 @@ function addStaticCube(gx, gz, yTop = 0, parent = arenaGroup) {
   return art;
 }
 
-// Clones a cube in the exact parent slot and rotates 90 deg around its top edge into the target slot.
+// Clones a cube in the exact parent slot and rotates 90 deg around its top edge into the target slot,
+// pre-rotated -90 deg inside `cell` so it lands upright with the same top floor grid texture as the 3x3!
 function spawnFoldingCube({
   px, pz, tx, tz, yTop = 0, width = cfg.cubeSize, height = cfg.cubeHeight, depth = cfg.cubeSize,
   stepDist = cfg.cubeSize, delay = 0, dur = 0.45, parent = arenaGroup, onDone = null,
@@ -201,13 +208,87 @@ function spawnFoldingCube({
   hinge.visible = delay <= 0;
   parent.add(hinge);
 
-  const art = addArt(createBlock({ width, height, depth, surface: 'circuit' }), hinge);
-  art.position.set(-ex * stepDist * 0.5, -height, -ez * stepDist * 0.5);
-
   const axis = new THREE.Vector3(-ez, 0, ex).normalize();
+  const cell = new THREE.Group();
+  cell.position.set(-ex * stepDist * 0.5, -height * 0.5, -ez * stepDist * 0.5);
+  cell.quaternion.setFromAxisAngle(axis, -Math.PI * 0.5);
+  hinge.add(cell);
+
+  const art = addArt(createBlock({ width, height, depth, surface: 'circuit' }), cell);
+  art.position.set(0, -height * 0.5, 0);
+
   const fc = { hinge, art, axis, t: -delay, dur, done: false, onDone };
   foldingCubes.push(fc);
   return fc;
+}
+
+function makeOctagonRingMesh(innerR, outerR, height, cs) {
+  const g = new THREE.Group();
+  if (typeof THREE.ExtrudeGeometry !== 'function' || typeof THREE.Shape !== 'function') return g;
+  const shape = new THREE.Shape();
+  const oRad = outerR * OCT_RSCALE;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    const x = Math.cos(a) * oRad, y = Math.sin(a) * oRad;
+    if (i === 0) shape.moveTo(x, y); else shape.lineTo(x, y);
+  }
+  shape.closePath();
+
+  const hole = new THREE.Path();
+  const iRad = innerR * OCT_RSCALE;
+  for (let i = 7; i >= 0; i--) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    const x = Math.cos(a) * iRad, y = Math.sin(a) * iRad;
+    if (i === 7) hole.moveTo(x, y); else hole.lineTo(x, y);
+  }
+  hole.closePath();
+  shape.holes.push(hole);
+
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false });
+  geo.rotateX(Math.PI * 0.5);
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0x0e1420,
+    roughness: 0.42,
+    metalness: 0.72,
+    flatShading: true,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = mesh.receiveShadow = true;
+  g.add(mesh);
+
+  const rimMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+  const addRim = (rad, yOff) => {
+    const pts = [];
+    for (let i = 0; i <= 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      pts.push(new THREE.Vector3(Math.cos(a) * rad, yOff, Math.sin(a) * rad));
+    }
+    g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), rimMat));
+  };
+  addRim(outerR * OCT_RSCALE, 0.03);
+  addRim(innerR * OCT_RSCALE, 0.03);
+  addRim(outerR * OCT_RSCALE, -height - 0.02);
+  addRim(innerR * OCT_RSCALE, -height - 0.02);
+
+  // Subtle 2m unit grid lines on top so block scale matches the central 7x7
+  const gridPts = [];
+  const step = 0.5;
+  for (let c = -outerR + cs; c <= outerR - cs; c += cs) {
+    for (let p = -outerR; p < outerR; p += step) {
+      const m = p + step * 0.5;
+      const dX = octDist(c, m);
+      if (dX >= innerR + 0.08 && dX <= outerR - 0.08) gridPts.push(c, 0.02, p, c, 0.02, p + step);
+      const dZ = octDist(m, c);
+      if (dZ >= innerR + 0.08 && dZ <= outerR - 0.08) gridPts.push(p, 0.02, c, p + step, 0.02, c);
+    }
+  }
+  if (gridPts.length > 0) {
+    const gridGeo = new THREE.BufferGeometry();
+    gridGeo.setAttribute('position', new THREE.Float32BufferAttribute(gridPts, 3));
+    const gridMat = new THREE.LineBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.28 });
+    g.add(new THREE.LineSegments(gridGeo, gridMat));
+  }
+  return g;
 }
 
 function tickFoldingCubes(dt) {
@@ -518,6 +599,24 @@ function transitionToUnfold() {
 function transitionToBossArena() {
   stage = 'fold_arena';
   stageTimer = 0;
+
+  // Upper octagon ring: 3 blocks above the inner 7x7, inner diameter 11 blocks, outer diameter 15 blocks
+  const cs = cfg.cubeSize;
+  const ch = cfg.cubeHeight;
+  const ringY = (cfg.ringHeightBlocks ?? 3) * ch;
+  const ringInnerR = ((cfg.ringInnerDiam ?? 11) * 0.5) * cs;
+  const ringOuterR = ((cfg.ringOuterDiam ?? 15) * 0.5) * cs;
+  ringGroup = makeOctagonRingMesh(ringInnerR, ringOuterR, ch, cs);
+  ringGroup.position.y = ringY;
+  ringGroup.scale.set(0.35, 0.35, 0.35);
+  arenaGroup.add(ringGroup);
+
+  ringSolid = {
+    min: new THREE.Vector3(-ringOuterR, ringY - ch, -ringOuterR),
+    max: new THREE.Vector3(ringOuterR, ringY, ringOuterR),
+    oct: { cx: 0, cz: 0, innerR: ringInnerR, outerR: ringOuterR },
+  };
+  S.solids.push(ringSolid);
 
   bossArt = addArt(createBossMech());
   bossArt.position.set(0, 0, 0);
@@ -880,7 +979,14 @@ on('step', () => {
 
   if (stage === 'fold_arena') {
     bossAnimTime += DT;
+    const p = Math.min(1, stageTimer / 1.15);
+    const ease = p * p * (3 - 2 * p);
+    if (ringGroup) {
+      const sc = 0.35 + 0.65 * ease;
+      ringGroup.scale.set(sc, sc, sc);
+    }
     if (stageTimer >= 1.5) {
+      if (ringGroup) ringGroup.scale.set(1, 1, 1);
       stage = 'boss_fight';
       stageTimer = 0;
       setBossAnim('idle');
@@ -910,7 +1016,7 @@ on('step', () => {
 // Read-only view of the fight for cosmetic features (arena decor / mood / vfx). Never mutate through this.
 // stage: '' | 'intro' | 'fold_square' | 'fold_arena' | 'boss_fight' | 'victory'
 export function bossView() {
-  return { active: !!cfg, stage, lockedPairs: buttonsPressed, ringActive: false, bossPos: bossArt ? bossArt.position : null };
+  return { active: !!cfg, stage, lockedPairs: buttonsPressed, ringActive: Boolean(ringGroup), bossPos: bossArt ? bossArt.position : null };
 }
 
 // 0 = silent, 2 = boss fight, 3 = final button phase (read by features/music.js)
