@@ -222,16 +222,16 @@ S.pos.set(ePair.b.x, 2.0, ePair.b.z);
 physStep(STEP);
 assert.equal(boss.pairsLocked, 0, 'ghost alone cannot press the paired button');
 
-// Press button A then quickly snap to button B within the 0.45 s window
-stepSec(0.5); // let previous b timer expire
+// Press button A then quickly snap to button B within the 1.45 s leniency window (1.0 s delay still works)
+stepSec(1.6); // let previous b timer expire
 S.pos.set(ePair.a.x, 2.0, ePair.a.z);
 physStep(STEP);
-stepSec(0.2);
+stepSec(1.0);
 S.pos.set(ePair.b.x, 2.0, ePair.b.z);
 S.vel.set(0, 0, 0);
 S.grounded = true;
 physStep(STEP);
-assert.equal(boss.pairsLocked, 1, 'quick-succession [1] snap on button pair locks East quadrant');
+assert.equal(boss.pairsLocked, 1, '1.0 s leniency window locks East quadrant');
 assert.equal(hits.length, 1, 'bossHit emitted for quadrant 1');
 assert.equal(hits[0].hp, 0.75, 'first quadrant reduces boss HP to 75%');
 assert.equal(bossFx.hp, '75%', 'HUD bar reflects 75% HP');
@@ -245,7 +245,7 @@ S.pos.set(ePair.b.x, 2.0, ePair.b.z);
 physStep(STEP);
 assert.equal(boss.pairsLocked, 1, 'already locked quadrant cannot be triggered twice');
 
-// 6. Periodic 10 s bot spawns (2 upper / 4 lower), 5 s despawn, & physical-island-only quadrant purge
+// 6. Periodic 10 s bot spawns (2 upper / 4 lower), 5 s despawn, 2-quadrant + gap purge & damage stun
 toggleTemporalAnchor(); // reset temporal state cleanly
 loadLevel(3, 'main');
 stepSec(0.4); // fold_square
@@ -271,18 +271,31 @@ assert.ok(boss.botZones.every(z => z === 'lower'), 'lower bots stay in lower zon
 stepSec(5.6);
 assert.equal(boss.botCount, 0, 'lower bots despawn after 5 s');
 
-// Wait for quadrant attack & confirm cardinal section + non-hit over void gap
-for (let i = 0; i < Math.round(12.0 / STEP); i++) {
+// Wait for rare 2-quadrant attack while in SE corner (+X, +Z), test longer 4.5 s warn, void gap miss, bridging gap hit + stun
+S.pos.set(6.0, 0, 6.0);
+for (let i = 0; i < Math.round(35.0 / STEP); i++) {
   physStep(STEP);
   if (boss.activeAttack?.kind === 'quadrant') break;
 }
 assert.equal(boss.activeAttack?.kind, 'quadrant', 'quadrant attack triggers');
-assert.ok(['E', 'W', 'S', 'N'].includes(boss.activeAttack.sec), 'quadrant attack targets cardinal octagon section');
+assert.deepEqual(boss.activeAttack.secs, ['E', 'S'], 'quadrant purge covers two adjacent quadrants around player');
 S.ds.invincibleUntil = -1;
 const preHp = S.hp;
-S.pos.set(11.0, 2.0, 0); // void gap between inner octagon (9) and outer ring (13)
-stepSec(3.3);
-assert.equal(S.hp, preHp, 'quadrant purge does not hit empty void between islands');
+S.pos.set(11.0, 2.0, 0); // inner void gap (radius 11 between 9 and 13) -> untouched at t < 4.5 s warn and blast
+stepSec(4.4);
+assert.equal(boss.activeAttack?.kind, 'quadrant', 'longer 4.5 s warning stays active past 4.4 s');
+S.pos.set(11.5, 2.0, 11.5); // bridging diagonal gap between East and South upper ring sections (octDist ~16.26)
+stepSec(0.3);
+assert.ok(S.hp < preHp, 'quadrant purge hits bridging gap between two targeted ring sections');
+assert.ok(S.stunUntil > S.simTime, 'taking damage applies brief stun');
+const stunStartX = S.pos.x;
+S.yaw = -Math.PI / 2;
+S.keys.add('KeyW');
+stepSec(0.15);
+S.keys.clear();
+assert.ok(Math.abs(S.pos.x - stunStartX) < 0.25, 'player movement halted during brief damage stun');
+stepSec(0.35);
+assert.ok(S.simTime >= S.stunUntil, 'damage stun clears cleanly after brief duration');
 
 // 7. Lock all 4 quadrant pairs -> victory -> automatic win()
 hits.length = 0;

@@ -175,11 +175,14 @@ export function physStep(dt) {
   const { pos, vel, keys, L } = S;
 
   const fx = -Math.sin(S.yaw), fz = -Math.cos(S.yaw), rx = Math.cos(S.yaw), rz = -Math.sin(S.yaw);
+  const stunned = S.simTime < (S.stunUntil ?? -1);
   let ix = 0, iz = 0;
-  if (keys.has('KeyW')) { ix += fx; iz += fz; }
-  if (keys.has('KeyS')) { ix -= fx; iz -= fz; }
-  if (keys.has('KeyD')) { ix += rx; iz += rz; }
-  if (keys.has('KeyA')) { ix -= rx; iz -= rz; }
+  if (!stunned) {
+    if (keys.has('KeyW')) { ix += fx; iz += fz; }
+    if (keys.has('KeyS')) { ix -= fx; iz -= fz; }
+    if (keys.has('KeyD')) { ix += rx; iz += rz; }
+    if (keys.has('KeyA')) { ix -= rx; iz -= rz; }
+  }
   const len = Math.hypot(ix, iz); if (len > 0) { ix /= len; iz /= len; }
   const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? SPRINT : WALK;
   const launching = S.simTime < S.launchUntil;
@@ -197,8 +200,8 @@ export function physStep(dt) {
   if (S.grounded) S.ds.airJumpsLeft = S.ds.extraJumps;
   S.coyote = S.grounded ? 0.1 : S.coyote - dt;
   S.jumpBuffer -= dt;
-  if (S.jumpBuffer > 0 && S.coyote > 0) { vel.y = JUMP_V; S.jumpBuffer = 0; S.coyote = 0; sfxJump(); }
-  else if (S.jumpBuffer > 0 && S.ds.airJumpsLeft > 0) { vel.y = JUMP_V; S.jumpBuffer = 0; S.ds.airJumpsLeft--; sfxJump(); }
+  if (!stunned && S.jumpBuffer > 0 && S.coyote > 0) { vel.y = JUMP_V; S.jumpBuffer = 0; S.coyote = 0; sfxJump(); }
+  else if (!stunned && S.jumpBuffer > 0 && S.ds.airJumpsLeft > 0) { vel.y = JUMP_V; S.jumpBuffer = 0; S.ds.airJumpsLeft--; sfxJump(); }
   vel.y = Math.max(vel.y - GRAVITY * dt, -30);
 
   depenetrate();
