@@ -440,6 +440,7 @@ function tickFoldingCubes(dt) {
     fc.hinge.quaternion.setFromAxisAngle(fc.axis, ease * Math.PI * 0.5);
     if (p >= 1) {
       fc.done = true;
+      emit('bossTile', { x: fc.hinge.position.x, z: fc.hinge.position.z });
       if (fc.onDone) fc.onDone();
     }
   }
@@ -494,6 +495,7 @@ function spawnBot(x, y, z, hp = 2, zone = 'lower') {
     egg: null,
   };
   bots.push(bot);
+  emit('bossBot', { kind: 'spawn', x, y, z });
   return bot;
 }
 
@@ -550,6 +552,7 @@ function tickBots(dt) {
         b.dead = true;
         b.deadTimer = 0;
         spawnBurst(b.x, b.y + 0.9, b.z, 0.45);
+        emit('bossBot', { kind: 'die', x: b.x, y: b.y, z: b.z });
       }
     }
     if (b.dead) {
@@ -591,6 +594,7 @@ function tickBots(dt) {
         b.attackCd = Math.max(0, b.attackCd - dt);
         if (sameDeck && dist < 1.55 && b.attackCd <= 0) {
           b.attackTimer = dt;
+          emit('bossBot', { kind: 'attack', x: b.x, y: b.y, z: b.z });
           b.animTime = 0;
           b.art.userData.state.anim = 'attack';
         } else if (sameDeck || dist > 1.2) {
@@ -746,6 +750,7 @@ function transitionToBossArena() {
   ringTargetY = ringY;
   ringLanded = false;
   ringGroup = makePartitionedOctagonRing(ringInnerR, ringOuterR, ch, cs, ringDiagGap);
+  emit('bossRing', { kind: 'drop' });
   ringGroup.add(makeOuterLaserFence(ringOuterR, ch, ringDiagGap));
   ringGroup.position.y = ringY + RING_DROP_HEIGHT;
   arenaGroup.add(ringGroup);
@@ -1004,8 +1009,9 @@ function tickButtonPairs(dt) {
       btn.pressTimer = Math.max(0, btn.pressTimer - dt);
       if (onBtn(pos.x, pos.y, pos.z, btn)) {
         btn.pressTimer = PAIR_PRESS_WINDOW;
-        if (!wasDown) sfxButton();
+        if (!wasDown) { sfxButton(); emit('bossButton', { kind: 'lit', x: btn.x, y: btn.y, z: btn.z }); }
       }
+      if (wasDown && btn.pressTimer <= 0) emit('bossButton', { kind: 'timeout', x: btn.x, y: btn.y, z: btn.z });
       btn.art.userData.state.pressed = btn.pressTimer > 0;
     }
     if (pair.a.pressTimer <= 0 || pair.b.pressTimer <= 0) continue;
@@ -1019,6 +1025,7 @@ function tickButtonPairs(dt) {
     pairsLocked++;
     const hp = Math.max(0, (4 - pairsLocked) / 4);
     heal(MAX_HP);
+    emit('bossButton', { kind: 'lock', x: (pair.a.x + pair.b.x) / 2, y: pair.a.y, z: (pair.a.z + pair.b.z) / 2 });
     spawnBossExplosion(pair.a, true);
     spawnBossExplosion(pair.b, false);
     sfxSnap();
@@ -1068,6 +1075,7 @@ function tickBossContact(dt) {
   S.launchUntil = S.simTime + 0.45;
   bossLaunchCd = 0.45;
   S.shake = Math.max(S.shake, 0.25);
+  emit('bossLaunch', { x: pos.x, y: pos.y, z: pos.z });
   spawnBurst(pos.x, pos.y + 0.9, pos.z, 0.45);
   sfxSnap();
 }
@@ -1154,6 +1162,7 @@ on('step', () => {
       ringGroup.position.y = ringTargetY + RING_DROP_HEIGHT * (1 - ease);
       if (p >= 1 && !ringLanded) {
         ringLanded = true;
+        emit('bossRing', { kind: 'land' });
         S.shake = Math.max(S.shake, 0.3);
         sfxSnap();
       }
@@ -1240,5 +1249,6 @@ window.__oosBoss = {
   get fenceSolid() { return fenceSolid; },
   get activeAttack() { return activeAttack ? { kind: activeAttack.kind, cx: activeAttack.cx, cz: activeAttack.cz, r: activeAttack.r, t: activeAttack.t, sec: activeAttack.sec, secs: activeAttack.secs } : null; },
   get botCount() { return bots.length; },
+  get botList() { return bots.map(b => ({ x: b.x, y: b.y, z: b.z, dead: b.dead })); },
   get botZones() { return bots.map(b => b.zone); },
 };

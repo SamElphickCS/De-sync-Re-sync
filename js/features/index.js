@@ -16,8 +16,9 @@ import * as sfxPlayer from './sfx_player.js';
 import * as sfxAbilities from './sfx_abilities.js';
 import * as sfxWorld from './sfx_world.js';
 import * as sfxUi from './sfx_ui.js';
+import * as sfxBoss from './sfx_boss.js';
 
-const FEATURES = [replays, crash, cli, portal, devtools, boss, health, music, bossfx, signs, sfxPlayer, sfxAbilities, sfxWorld, sfxUi];
+const FEATURES = [replays, crash, cli, portal, devtools, boss, health, music, bossfx, signs, sfxPlayer, sfxAbilities, sfxWorld, sfxUi, sfxBoss];
 
 export function tickFeatures(dt, t) {
   for (const f of FEATURES) if (f.tick) f.tick(dt, t);
