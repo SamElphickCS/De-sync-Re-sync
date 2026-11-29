@@ -61,7 +61,7 @@ document.head.appendChild(style);
 
 const hud = document.createElement('div'); hud.id = 'bossHud';
 hud.innerHTML = '<div class="name">KERNEL CORE</div><div class="bar"><div class="trail"></div><div class="fill"></div>' +
-  [1, 2, 3, 4].map(i => `<div class="tick" style="left:${i * 20}%"></div>`).join('') + '</div><div class="sub"></div>';
+  '<div class="tick" style="left:50%"></div></div><div class="sub"></div>';
 const dmg = document.createElement('div'); dmg.id = 'bossDmg'; dmg.innerHTML = '<div class="big"></div><div class="small"></div>';
 const flash = document.createElement('div'); flash.id = 'bossFlash';
 const deathFx = document.createElement('div'); deathFx.id = 'bossDeathFx';
@@ -142,21 +142,33 @@ on('bossShow', ({ name }) => {
   hud.querySelector('.name').textContent = name || 'KERNEL CORE';
   hud.classList.remove('dead', 'exposed', 'hit'); hud.style.display = 'block';
   setHp(1);
-  subEl.textContent = 'PAIRS 0/4';
+  subEl.textContent = 'BUTTONS 0/2';
 });
 on('bossHide', () => { shown = false; hud.style.display = 'none'; clearDeath(); objText = ''; alertUntil = 0; obj.style.display = 'none'; });
 
-on('bossHit', ({ hp, pairs }) => {
+on('bossHit', ({ hp, buttons = 1, total = 2 }) => {
   setHp(hp);
   restart(hud, 'hit');
-  dmg.querySelector('.big').textContent = '-20%';
-  dmg.querySelector('.small').textContent = pairs >= 4 ? 'CORE COLLAPSING · FINISH IT' : `CORE BREACHED · ${pairs}/4 PAIRS`;
+  dmg.querySelector('.big').textContent = '-50%';
+  dmg.querySelector('.small').textContent = buttons >= total ? 'CORE DESTROYED · 2/2 BUTTONS' : `CORE BREACHED · ${buttons}/${total} BUTTONS`;
   restart(dmg, 'show');
-  subEl.textContent = pairs >= 4 ? 'CORE COLLAPSING' : `PAIRS ${pairs}/4`;
-  doFlash(0.9, 0.45);
+  subEl.textContent = buttons >= total ? 'CORE FAILURE' : `BUTTONS ${buttons}/${total}`;
+  doFlash(0.95, 0.45);
   hitStop(140);
-  S.shake = Math.max(S.shake, 0.85); S.glitch = Math.max(S.glitch, 1.0);
-  roar(1 + pairs * 0.15);
+  S.shake = Math.max(S.shake, 0.95); S.glitch = Math.max(S.glitch, 1.05);
+  roar(1.2);
+  boom(1.4);
+  if (buttons < total) {
+    for (let i = 0; i < 5; i++) {
+      later(70 + i * 90, () => {
+        if (!S.levelGroup) return;
+        const a = Math.random() * Math.PI * 2, r = 0.6 + Math.random() * 2.4;
+        const burst = addArt(createBurst()); burst.position.set(Math.cos(a) * r, 1 + Math.random() * 5.5, Math.sin(a) * r);
+        S.afterimages.push({ art: burst, life: 0.6, max: 0.6, kind: 'burst' });
+        boom(0.75);
+      });
+    }
+  }
 });
 
 on('bossVulnerable', () => {
@@ -168,31 +180,31 @@ on('bossDeath', () => {
   emit('musicCut');
   hud.classList.remove('exposed'); hud.classList.add('dead');
   setHp(0); subEl.textContent = 'CORE FAILURE';
-  dmg.querySelector('.big').textContent = 'CRITICAL';
+  dmg.querySelector('.big').textContent = '-50%';
   dmg.querySelector('.small').textContent = 'KERNEL CORE DESTROYED';
   restart(dmg, 'show');
-  doFlash(1, 0.6);
-  hitStop(350);
+  doFlash(1, 0.55);
+  hitStop(220);
   roar(1.6); shriek();
   deathFx.classList.add('on');
 
-  // chain of explosions around the core, getting bigger and faster
-  const N = 16;
+  // chain of explosions around the core, finishing before win() triggers at ~2.0 s
+  const N = 12;
   for (let i = 0; i < N; i++) {
     const k = i / N;
-    later(250 + k * k * 2600 + i * 40, () => {
+    later(120 + k * k * 1300 + i * 20, () => {
       if (!S.levelGroup) return;
       const a = Math.random() * Math.PI * 2, r = 0.5 + Math.random() * 3.5;
       const burst = addArt(createBurst()); burst.position.set(Math.cos(a) * r, Math.random() * 7, Math.sin(a) * r);
       S.afterimages.push({ art: burst, life: 0.6, max: 0.6, kind: 'burst' });
-      boom(0.6 + k * 0.8);
-      S.shake = Math.max(S.shake, 0.4 + k * 1.0); S.glitch = Math.max(S.glitch, 0.8 + k * 0.5);
-      if (i % 4 === 3) doFlash(0.35 + k * 0.4, 0.25);
+      boom(0.65 + k * 0.8);
+      S.shake = Math.max(S.shake, 0.45 + k * 0.95); S.glitch = Math.max(S.glitch, 0.8 + k * 0.5);
+      if (i % 4 === 3) doFlash(0.35 + k * 0.4, 0.2);
     });
   }
   // the final blast
-  later(3400, () => {
-    doFlash(1, 1.4);
+  later(1650, () => {
+    doFlash(1, 0.9);
     boom(2.4); boom(1.6, 0.12);
     S.shake = 1.4; S.glitch = 1.3;
     for (let i = 0; i < 6; i++) {
@@ -200,11 +212,11 @@ on('bossDeath', () => {
       burst.position.set(Math.cos(a) * 2, 2 + i, Math.sin(a) * 2);
       S.afterimages.push({ art: burst, life: 0.6, max: 0.6, kind: 'burst' });
     }
-    deathFx.classList.remove('on'); deathFx.style.transition = 'opacity 1.2s'; deathFx.style.opacity = 0.9;
+    deathFx.classList.remove('on'); deathFx.style.transition = 'opacity 0.9s'; deathFx.style.opacity = 0.85;
     title.classList.add('on');
   });
-  later(4600, () => { deathFx.style.opacity = 0; hud.style.display = 'none'; });
-  later(6200, () => { title.classList.remove('on'); });
+  later(2600, () => { deathFx.style.opacity = 0; hud.style.display = 'none'; });
+  later(3800, () => { title.classList.remove('on'); });
 });
 
 // ---------------- objective panel ----------------

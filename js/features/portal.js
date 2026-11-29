@@ -76,6 +76,7 @@ function applyCamera(cam, s) {
 }
 
 on('win', () => {
+  if (S.exitMesh?.visible === false) return;
   if (S.exitMesh?.userData?.state) S.exitMesh.userData.state.activated = true;
   fadeOut = 0;
   pendingFade = false;
