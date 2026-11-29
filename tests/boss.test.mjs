@@ -123,7 +123,7 @@ const { loadLevel } = await import('../js/game.js');
 const { physStep } = await import('../js/physics.js');
 const { toggleTemporalAnchor, stepSpatialDesync, toggleUnderclock } = await import('../js/desync.js');
 const { cameraOverride } = await import('../js/visuals.js');
-await import('../js/features/boss.js');
+const { tick: tickBoss } = await import('../js/features/boss.js');
 await import('../js/features/bossfx.js');
 await import('../js/features/portal.js');
 
@@ -355,9 +355,23 @@ S.pos.set(2.35, 0, 0);
 S.vel.set(0, 0, 0);
 S.grounded = true;
 physStep(STEP);
-assert.ok(S.vel.x > 5.0 && S.vel.y > 5.0 && !S.grounded, 'touching boss launches player outward and upward');
+assert.ok(S.vel.x > 8.5 && S.vel.y > 8.5 && !S.grounded, 'touching boss launches player far outward and upward');
 stepSec(1.2);
-assert.ok(Math.abs(S.pos.x) < 9.0 && Math.abs(S.pos.z) < 9.0, 'boss launch lands safely inside lower octagon');
+assert.ok(S.pos.x > 7.0 && Math.abs(S.pos.x) < 9.0 && Math.abs(S.pos.z) < 9.0, `boss launch lands far inside lower octagon (x=${S.pos.x.toFixed(2)})`);
+
+// Enemies update smoothly via render-frame tickBoss(dt) even while [3] underclock pauses physStep
+S.pos.set(0, 0, 5.0);
+S.vel.set(0, 0, 0);
+S.grounded = true;
+S.ds.invincibleUntil = S.simTime + 30;
+toggleUnderclock();
+for (let i = 0; i < 620 && boss.botCount === 0; i++) tickBoss(1 / 60);
+assert.ok(boss.botCount > 0, 'bots spawn cleanly via frame tick while underclock is active');
+const botBefore = { ...boss.botList[0] };
+tickBoss(1 / 60);
+assert.ok(Math.hypot(boss.botList[0].x - botBefore.x, boss.botList[0].z - botBefore.z) > 0.01, 'bots move smoothly on render frames without physStep underclock stutter');
+toggleUnderclock();
+S.ds.invincibleUntil = -1;
 
 // 7. Lock all 4 quadrant pairs -> victory -> automatic win()
 hits.length = 0;

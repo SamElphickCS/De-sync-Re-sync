@@ -69,6 +69,7 @@ let bossCharge = 0;
 let bossLaunchCd = 0;
 let bots = [];
 let botSpawnTimer = BOT_SPAWN_INTERVAL;
+let frameDriven = false;
 
 // Progression & interactables
 let buttonPairs = [];
@@ -1070,14 +1071,31 @@ function tickBossContact(dt) {
   const r = Math.hypot(pos.x, pos.z);
   const rx = r > 0.05 ? pos.x / r : 0;
   const rz = r > 0.05 ? pos.z / r : 1;
-  S.vel.set(rx * 6.0, 7.6, rz * 6.0);
+  S.vel.set(rx * 9.2, 9.2, rz * 9.2);
   S.grounded = false;
-  S.launchUntil = S.simTime + 0.45;
-  bossLaunchCd = 0.45;
-  S.shake = Math.max(S.shake, 0.25);
+  S.launchUntil = S.simTime + 0.50;
+  bossLaunchCd = 0.55;
+  S.shake = Math.max(S.shake, 0.35);
   emit('bossLaunch', { x: pos.x, y: pos.y, z: pos.z });
   spawnBurst(pos.x, pos.y + 0.9, pos.z, 0.45);
   sfxSnap();
+}
+
+function tickBossWorld(dt) {
+  if (stage === 'fold_arena' || stage === 'victory') {
+    bossAnimTime += dt;
+    return;
+  }
+  if (stage !== 'boss_fight') return;
+  bossAnimTime += dt;
+  botSpawnTimer -= dt;
+  if (botSpawnTimer <= 0) {
+    botSpawnTimer = BOT_SPAWN_INTERVAL;
+    spawnPeriodicBots();
+  }
+  tickBots(dt);
+  if (S.state !== 'play') return;
+  tickAttacks(dt);
 }
 
 on('levelStart', ({ level }) => {
@@ -1154,7 +1172,7 @@ on('step', ({ dt = STEP } = {}) => {
   }
 
   if (stage === 'fold_arena') {
-    bossAnimTime += dt;
+    if (!frameDriven) tickBossWorld(dt);
     tickBossContact(dt);
     const p = Math.min(1, stageTimer / RING_DROP_DUR);
     const ease = 1 - Math.pow(1 - p, 3);
@@ -1177,23 +1195,15 @@ on('step', ({ dt = STEP } = {}) => {
   }
 
   if (stage === 'boss_fight') {
-    bossAnimTime += dt;
     tickBossContact(dt);
     tickButtonPairs(dt);
     if (stage !== 'boss_fight') return;
-    botSpawnTimer -= dt;
-    if (botSpawnTimer <= 0) {
-      botSpawnTimer = BOT_SPAWN_INTERVAL;
-      spawnPeriodicBots();
-    }
-    tickBots(dt);
-    if (S.state !== 'play') return;
-    tickAttacks(dt);
+    if (!frameDriven) tickBossWorld(dt);
     return;
   }
 
   if (stage === 'victory') {
-    bossAnimTime += dt;
+    if (!frameDriven) tickBossWorld(dt);
     if (!victoryWon && stageTimer >= VICTORY_WIN_DELAY) {
       victoryWon = true;
       win();
@@ -1215,7 +1225,9 @@ export function musicIntensity() {
 }
 
 export function tick(dt) {
+  frameDriven = true;
   if (!cfg) return;
+  if (S.state === 'play') tickBossWorld(dt * S.ds.tickScale);
   if (bossArt) {
     const aim = Math.atan2(S.pos.x, S.pos.z);
     if (bossAnim === 'hit' && bossAnimTime > 0.55 && stage === 'boss_fight') setBossAnim('idle');
