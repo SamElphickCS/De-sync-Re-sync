@@ -46,6 +46,16 @@ style.textContent = `
     font-family:ui-monospace,Menlo,Consolas,monospace; font-size:clamp(34px,7vw,84px); font-weight:800; letter-spacing:.3em;
     color:#fff; text-shadow:0 0 24px #ff0055, 6px 0 #ff0055, -6px 0 #00f0ff; transition:opacity .6s; }
   #bossTitle.on { opacity:1; animation:titleglitch .18s steps(2) 6; }
+  #bossObj { position:fixed; left:50%; transform:translateX(-50%); top:16px; width:min(640px, calc(100% - 32px)); z-index:30;
+    pointer-events:none; display:none; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:14px; line-height:1.5;
+    color:#e8fbff; text-align:center; background:rgba(11,14,20,.8); border:1px solid rgba(0,240,255,.45);
+    border-left:4px solid #00f0ff; padding:8px 14px; box-sizing:border-box; }
+  #bossObj .lbl { display:block; color:#00f0ff; letter-spacing:.3em; font-size:10px; margin-bottom:2px; }
+  #bossObj b { color:#00f0ff; }
+  #bossObj.alert { border-color:rgba(255,0,85,.6); border-left-color:#ff0055; }
+  #bossObj.alert .lbl, #bossObj.alert b { color:#ff0055; }
+  #bossObj.new { animation:objin .35s ease-out 1; }
+  @keyframes objin { from { opacity:0; margin-top:-8px } to { opacity:1; margin-top:0 } }
   @keyframes titleglitch { 0%{transform:translate(6px,0) skewX(8deg)} 50%{transform:translate(-8px,2px) skewX(-6deg)} 100%{transform:none} }`;
 document.head.appendChild(style);
 
@@ -56,7 +66,8 @@ const dmg = document.createElement('div'); dmg.id = 'bossDmg'; dmg.innerHTML = '
 const flash = document.createElement('div'); flash.id = 'bossFlash';
 const deathFx = document.createElement('div'); deathFx.id = 'bossDeathFx';
 const title = document.createElement('div'); title.id = 'bossTitle'; title.textContent = 'KERNEL PURGED';
-document.body.append(hud, dmg, flash, deathFx, title);
+const obj = document.createElement('div'); obj.id = 'bossObj';
+document.body.append(hud, dmg, flash, deathFx, title, obj);
 const fillEl = hud.querySelector('.fill'), trailEl = hud.querySelector('.trail'), subEl = hud.querySelector('.sub');
 
 const restart = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
@@ -131,9 +142,9 @@ on('bossShow', ({ name }) => {
   hud.querySelector('.name').textContent = name || 'KERNEL CORE';
   hud.classList.remove('dead', 'exposed', 'hit'); hud.style.display = 'block';
   setHp(1);
-  subEl.textContent = 'LOCK A BUTTON PAIR · YOU + YOUR [1] ECHO ON BOTH PADS';
+  subEl.textContent = 'PAIRS 0/4';
 });
-on('bossHide', () => { shown = false; hud.style.display = 'none'; clearDeath(); });
+on('bossHide', () => { shown = false; hud.style.display = 'none'; clearDeath(); objText = ''; alertUntil = 0; obj.style.display = 'none'; });
 
 on('bossHit', ({ hp, pairs }) => {
   setHp(hp);
@@ -141,7 +152,7 @@ on('bossHit', ({ hp, pairs }) => {
   dmg.querySelector('.big').textContent = '-20%';
   dmg.querySelector('.small').textContent = pairs >= 4 ? 'CORE COLLAPSING · FINISH IT' : `CORE BREACHED · ${pairs}/4 PAIRS`;
   restart(dmg, 'show');
-  subEl.textContent = pairs >= 4 ? 'CORE COLLAPSING...' : `PAIRS ${pairs}/4 · LOCK THE NEXT PAIR`;
+  subEl.textContent = pairs >= 4 ? 'CORE COLLAPSING' : `PAIRS ${pairs}/4`;
   doFlash(0.9, 0.45);
   hitStop(140);
   S.shake = Math.max(S.shake, 0.85); S.glitch = Math.max(S.glitch, 1.0);
@@ -150,7 +161,7 @@ on('bossHit', ({ hp, pairs }) => {
 
 on('bossVulnerable', () => {
   hud.classList.add('exposed');
-  subEl.textContent = 'CORE EXPOSED · STRIKE IT WITH YOUR SWORD [CLICK / F]';
+  subEl.textContent = 'CORE EXPOSED · STRIKE IT';
 });
 
 on('bossDeath', () => {
@@ -196,5 +207,46 @@ on('bossDeath', () => {
   later(6200, () => { title.classList.remove('on'); });
 });
 
+// ---------------- objective panel ----------------
+let objText = '', alertUntil = 0;
+function chime(warn) {
+  const { ctx } = getAudio(); if (!ctx) return;
+  const notes = warn ? [880, 660] : [660, 990];
+  notes.forEach((f, i) => {
+    const t = ctx.currentTime + i * 0.09, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = warn ? 'square' : 'triangle'; o.frequency.setValueAtTime(f, t);
+    g.gain.setValueAtTime(warn ? 0.06 : 0.08, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.16);
+  });
+}
+function renderObj(html, isAlert) {
+  if (!html) { obj.style.display = 'none'; return; }
+  obj.innerHTML = `<span class="lbl">${isAlert ? '! WARNING' : '> OBJECTIVE'}</span>${html}`;
+  obj.classList.toggle('alert', isAlert);
+  obj.style.display = 'block';
+  restart(obj, 'new');
+  chime(isAlert);
+}
+on('bossObjective', ({ text }) => {
+  if (text === objText) return;
+  objText = text;
+  if (performance.now() >= alertUntil) renderObj(objText, false);
+});
+on('bossAlertClear', () => {
+  if (performance.now() < alertUntil) { alertUntil = 0; renderObj(objText, false); }
+});
+on('bossAlert', ({ text, ms }) => {
+  alertUntil = performance.now() + ms;
+  renderObj(text, true);
+  setTimeout(() => { if (performance.now() >= alertUntil - 20) renderObj(objText, false); }, ms);
+});
+
+export function tick() {
+  obj.style.top = shown && hud.style.display !== 'none' ? '84px' : '16px';     // sit under the boss bar once it's up
+  if (S.state === 'menu' || S.state === 'end') obj.style.display = 'none';
+  else if (objText && obj.style.display === 'none' && performance.now() >= alertUntil) obj.style.display = 'block';
+}
+
 // test hook
-window.__oosBossFx = { get shown() { return shown; }, get hp() { return fillEl.style.width; }, get sub() { return subEl.textContent; } };
+window.__oosBossFx = { get shown() { return shown; }, get hp() { return fillEl.style.width; }, get sub() { return subEl.textContent; },
+  get objective() { return obj.style.display === 'none' ? '' : obj.textContent; } };

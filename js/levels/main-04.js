@@ -15,7 +15,7 @@ export default {
     kind: 'cyber_cube_arena',
     cubeSize: 2.0,
     cubeHeight: 2.0,
-    squareRings: 4,       // 3x3 island unfolds by 3 rings -> 9x9 (18 m) lower deck
+    squareRings: 5,       // 3x3 island unfolds by 4 rings -> 11x11 (22 m) central platform
     ringInnerR: 7.5,      // upper ring: inner diameter 15 m
     ringOuterR: 12.5,     //             outer diameter 25 m
     ringY: 2.6,           // top of the ring: reachable with the [2] spatial slingshot (peaks ~3.6-3.9 m)

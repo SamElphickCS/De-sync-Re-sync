@@ -44,6 +44,20 @@ let lowerSolid = null;
 let ringSolid = null;
 let railSolid = null;
 let ringMats = [], ringFade = 1;   // ring goes see-through when it's between the camera and the player
+let ringDropT = -1;                 // >= 0 while the ring is falling out of the sky
+const ringActive = () => Boolean(ringSolid);
+const squareHalf = () => cfg.cubeSize * ((cfg.squareRings ?? 4) + 0.5);
+// on-screen instructions (features/bossfx.js shows them): the current objective, and short urgent alerts
+const objective = text => emit('bossObjective', { text });
+const alert = (text, ms = 2600) => emit('bossAlert', { text, ms });
+function pairObjective() {
+  const n = lockedPairs;
+  if (n < 2) return `<b>Lock button pair ${n + 1}/4</b> on the floor: press <b>[1]</b> once so your echo starts following you, ` +
+    'stand on one amber pad, then walk to its partner pad and <b>wait</b>. When your echo steps onto the first pad, the pair locks and hurts the core.';
+  if (!ringActive()) return '<b>The ring is dropping in from the sky!</b> Get clear of its edge.';
+  return `<b>Lock pair ${n + 1}/4 on the ring.</b> Get up with <b>[2]</b>: press to pin, step back, press again to slingshot. ` +
+    'Then the same trick: <b>[1]</b> echo on one amber pad, you on its partner.';
+}
 let bossSolid = null;
 let foldingCubes = [];
 let cubeMap = new Map();
@@ -98,6 +112,7 @@ function disposeGroup(g) {
 }
 
 function clearActiveAttack() {
+  emit('bossAlertClear');          // an attack's warning lasts exactly as long as the attack
   clearCageSolids();
   if (activeAttack) {
     if (activeAttack.group) disposeGroup(activeAttack.group);
@@ -127,6 +142,7 @@ function cleanup() {
   spliceSolid(ringSolid); ringSolid = null;
   spliceSolid(railSolid); railSolid = null;
   ringMats = []; ringFade = 1;
+  ringDropT = -1;
   spliceSolid(bossSolid); bossSolid = null;
   if (arenaGroup) { disposeGroup(arenaGroup); arenaGroup = null; }
   ringGroup = null;
@@ -330,6 +346,7 @@ function tickBots(dt) {
       if (b.deadTimer >= 0.45) {
         removeArt(b.art);
         bots.splice(i, 1);
+        if (stage === 'duel' && bots.length) objective(`Destroy the rogue robots: <b>${bots.length} left</b> (<b>CLICK / F</b>).`);
       }
       continue;
     }
@@ -432,6 +449,7 @@ function resolveSwordStrike() {
       S.exitLocked = false;
       S.bossStatus = '<span class="open">KERNEL PURGED · ENTER PORTAL</span>';
       $('hint').innerHTML = '<b>BOSS DEFEATED!</b> Step into the exit portal ahead.';
+      objective('<b>Kernel purged.</b> Step into the <b>exit portal</b>.');
       banner('CORE PURGED · EXIT OPEN', 1600);
     }
     return;
@@ -482,6 +500,7 @@ function transitionTo5x5() {          // (name kept for history) unfolds the 3x3
   sfxSnap();
   $('hint').innerHTML = 'Arena expanding... Prepare for combat! Use <b>CLICK / F</b> to swing your sword.';
   S.bossStatus = '<span class="locked">ARENA UNFOLDING</span>';
+  objective('The arena is unfolding... get ready to fight.');
 }
 
 function transitionToBossArena() {
@@ -493,6 +512,7 @@ function transitionToBossArena() {
   // Upper octagon ring: starts high in the sky and slams down onto its spot (see the 'fold_arena' step)
   ringGroup = new THREE.Group();
   ringGroup.position.y = ringY + RING_DROP;
+  ringGroup.visible = false;              // stays out of the sky until the 2nd pair is locked
   arenaGroup.add(ringGroup);
   const ringMesh = makeOctagonFloorMesh(ringInnerR, ringOuterR, th, 0x101828, 0x00f0ff);
   ringMesh.position.y = -0.03;            // a hair below its collision top: no z-fighting when it lowers onto the floor
@@ -503,20 +523,22 @@ function transitionToBossArena() {
   ringMats = []; ringFade = 1;
   for (const m of [ringMesh, railMesh]) m.traverse(o => { if (o.material) ringMats.push(o.material); });
 
-  // 4 pairs of simultaneous temporal buttons on the 4 cardinal sides of the upper octagon ring
+  // 4 pairs of simultaneous temporal buttons: the first two on the floor (inside the ring's hole),
+  // the last two on the ring, which only drops in once pair 2 is locked
   const midR = (ringInnerR + ringOuterR) / 2, tang = midR * 0.39;
   const pairDefs = [
-    { name: 'NORTH', pts: [[-tang, 0, -midR], [tang, 0, -midR]] },
-    { name: 'EAST', pts: [[midR, 0, -tang], [midR, 0, tang]] },
-    { name: 'SOUTH', pts: [[tang, 0, midR], [-tang, 0, midR]] },
-    { name: 'WEST', pts: [[-midR, 0, tang], [-midR, 0, -tang]] },
+    { name: 'NORTH', onRing: false, pts: [[-3, 0, -6], [3, 0, -6]] },
+    { name: 'SOUTH', onRing: false, pts: [[3, 0, 6], [-3, 0, 6]] },
+    { name: 'EAST', onRing: true, pts: [[midR, 0, -tang], [midR, 0, tang]] },
+    { name: 'WEST', onRing: true, pts: [[-midR, 0, tang], [-midR, 0, -tang]] },
   ];
   for (const pd of pairDefs) {
-    const pair = { name: pd.name, locked: false, buttons: [] };
+    const pair = { name: pd.name, onRing: pd.onRing, locked: false, buttons: [] };
+    const parent = pd.onRing ? ringGroup : arenaGroup;
     for (const [x, y, z] of pd.pts) {
-      const art = addArt(createEchoPad(), ringGroup);
+      const art = addArt(createEchoPad(), parent);
       art.position.set(x, y, z);
-      const beacon = addArt(createBeacon({ color: 'amber' }), ringGroup);
+      const beacon = addArt(createBeacon({ color: 'amber' }), parent);
       beacon.position.set(x, y, z);
       S.beams.push(beacon);
       pair.buttons.push({ x, y, z, art, beacon, playerLitUntil: -1, echoLitUntil: -1 });
@@ -536,7 +558,8 @@ function transitionToBossArena() {
 
   sfxSnap();
   S.glitch = 0.9;
-  $('hint').innerHTML = '<b>BOSS ARENA!</b> Use <b>[2] SPATIAL</b> to slingshot up onto the ring. Lock all <b>4 button pairs</b> with <b>[1] TEMPORAL</b> (you on one pad, your echo on the other). Escape cages with <b>[3]</b>.';
+  $('hint').innerHTML = pairObjective();
+  objective(pairObjective());
   S.bossStatus = '<span class="locked">KERNEL CORE ONLINE · PAIRS 0/4</span>';
   emit('bossShow', { name: 'KERNEL CORE' });
 }
@@ -549,7 +572,7 @@ function startNextAttack() {
 
   if (kind === 'cage') {
     setBossAnim('cage');
-    const floorY = pos.y >= cfg.ringY * 0.6 ? ringGroup.position.y : 0;
+    const floorY = ringActive() && pos.y >= cfg.ringY * 0.6 ? ringGroup.position.y : 0;
     let cx = pos.x, cz = pos.z;
     if (floorY === 0 && Math.hypot(cx, cz) < 3.4) {
       const len = Math.hypot(cx, cz) || 1;
@@ -595,6 +618,7 @@ function startNextAttack() {
     sfxCorrupt();
     activeAttack = { kind: 'cage', t: 0, cx, floorY, cz, r, group: g, warnMat, killBeam };
     banner('CYBER CAGE · [3] UNDERCLOCK OUT!', 1300);
+    alert('<b>CAGED!</b> Press <b>[3]</b> to phase through the laser walls before it fires!', 2600);
     return;
   }
 
@@ -614,7 +638,7 @@ function startNextAttack() {
       g.add(m);
     };
     addWarn(0.06);
-    addWarn(ringGroup.position.y + 0.06);
+    if (ringActive()) addWarn(ringGroup.position.y + 0.06);
 
     const blast = new THREE.Mesh(new THREE.BoxGeometry(size, 14, size), blastMat);
     blast.position.set(sx * size * 0.5, 6.5, sz * size * 0.5);
@@ -624,6 +648,7 @@ function startNextAttack() {
     sfxCorrupt();
     activeAttack = { kind: 'quadrant', t: 0, sx, sz, group: g, warnMat, blastMat };
     banner('QUADRANT PURGE · [2] SPATIAL SLINGSHOT!', 1300);
+    alert('<b>QUADRANT PURGE!</b> Get out of the red zone: run, or <b>[2]</b> slingshot away!', 2800);
     return;
   }
 
@@ -637,7 +662,8 @@ function startNextAttack() {
       m.position.set(len * 0.5, y, 0);
       return m;
     };
-    g.add(mkBar(0.72), mkBar(ringGroup.position.y + 0.72));
+    g.add(mkBar(0.72));
+    if (ringActive()) g.add(mkBar(ringGroup.position.y + 0.72));
     const startAngle = Math.atan2(pos.z, pos.x) - 1.2;
     g.rotation.y = -startAngle;
     arenaGroup.add(g);
@@ -645,6 +671,7 @@ function startNextAttack() {
     sfxCorrupt();
     activeAttack = { kind: 'laser', t: 0, startAngle, angle: startAngle, len, group: g, beamMat };
     banner('SWEEP LASER · JUMP OR [4] I-FRAMES!', 1200);
+    alert('<b>SWEEPING LASER!</b> <b>Jump</b> over it, or press <b>[4]</b> for i-frames!', 3000);
     return;
   }
 
@@ -652,16 +679,22 @@ function startNextAttack() {
   setBossAnim('summon');
   if (bots.length < 2) {
     const baseAngle = Math.atan2(pos.z, pos.x);
-    const ringY = ringGroup.position.y;
+    const onRing = ringActive() && pos.y >= cfg.ringY * 0.6;
     for (const off of [-0.45, 0.45]) {
       if (bots.length >= 2) break;
       const a = baseAngle + off;
-      const midR = (cfg.ringInnerR + cfg.ringOuterR) / 2;
-      spawnBot(Math.cos(a) * midR, ringY, Math.sin(a) * midR, 1, cfg.ringInnerR + 0.4, cfg.ringOuterR - 0.5);
+      if (onRing) {
+        const midR = (cfg.ringInnerR + cfg.ringOuterR) / 2;
+        spawnBot(Math.cos(a) * midR, ringGroup.position.y, Math.sin(a) * midR, 1, cfg.ringInnerR + 0.4, cfg.ringOuterR - 0.5);
+      } else {
+        const r = Math.min(squareHalf() - 1.5, Math.max(4.5, Math.hypot(pos.x, pos.z) + 2.5));   // near you, never inside the boss
+        spawnBot(Math.cos(a) * r, 0, Math.sin(a) * r, 1, 0, squareHalf() - 0.6);
+      }
     }
   }
   activeAttack = { kind: 'summon', t: 0 };
   banner('SECURITY DRONES DEPLOYED!', 1100);
+  alert('<b>DRONES!</b> Cut them down with your sword (<b>CLICK / F</b>).', 2200);
 }
 
 function tickAttacks(dt) {
@@ -724,7 +757,7 @@ function tickAttacks(dt) {
       if (proj > 0 && proj < activeAttack.len) {
         const perp = Math.abs(pos.x * bz - pos.z * bx);
         const yLowerHit = Math.abs((pos.y + 0.7) - 0.72) < 0.65;
-        const yUpperHit = Math.abs((pos.y + 0.7) - (ringGroup.position.y + 0.72)) < 0.65;
+        const yUpperHit = ringActive() && Math.abs((pos.y + 0.7) - (ringGroup.position.y + 0.72)) < 0.65;
         if (perp < 0.42 && (yLowerHit || yUpperHit) && damage(25, 'LASERED')) return;
       }
     } else {
@@ -744,14 +777,47 @@ function tickAttacks(dt) {
 
 
 
+function startRingDrop() {
+  ringDropT = 0;
+  ringGroup.visible = true;
+  tone(900, 120, 1.6, 'sawtooth', 0.07);            // falling whistle
+  objective(pairObjective());
+  alert('<b>THE RING IS COMING DOWN!</b>', RING_DROP_TIME * 1000);
+}
+
+function tickRingDrop() {
+  if (ringDropT < 0) return;
+  ringDropT += DT;
+  const p = Math.min(1, ringDropT / RING_DROP_TIME);
+  ringGroup.position.y = cfg.ringY + RING_DROP * Math.pow(1 - p, 3);   // fast fall, eases into its slot
+  if (p < 1) return;
+  ringDropT = -1;
+  const { ringInnerR, ringOuterR, ringY } = cfg, th = cfg.ringThickness ?? 0.6;
+  ringSolid = {
+    min: new THREE.Vector3(-ringOuterR, ringY - th, -ringOuterR),
+    max: new THREE.Vector3(ringOuterR, ringY, ringOuterR),
+    oct: { cx: 0, cz: 0, innerR: ringInnerR, outerR: ringOuterR },
+  };
+  S.solids.push(ringSolid);
+  railSolid = {
+    min: new THREE.Vector3(-ringOuterR, ringY, -ringOuterR),
+    max: new THREE.Vector3(ringOuterR, ringY + RAIL_H, ringOuterR),
+    oct: { cx: 0, cz: 0, innerR: ringOuterR - RAIL_T, outerR: ringOuterR },
+  };
+  S.solids.push(railSolid);
+  S.shake = Math.max(S.shake, 0.9); S.glitch = Math.max(S.glitch, 0.8);
+  sfxCorrupt(); tone(70, 30, 0.6, 'sawtooth', 0.14);
+  objective(pairObjective());
+}
+
 function tickButtonPairs() {
   const { pos, echo } = S;
-  const ringY = ringGroup.position.y;
   const temporal = Boolean(S.ds.temporalActive || S.ds.frozen);
   let litPartnerNotice = false;
 
   for (const pair of buttonPairs) {
-    if (pair.locked) continue;
+    if (pair.locked || (pair.onRing && !ringActive())) continue;
+    const ringY = pair.onRing ? ringGroup.position.y : 0;     // the pads' floor height
     for (const btn of pair.buttons) {
       const pHit = Math.hypot(pos.x - btn.x, pos.z - btn.z) < 1.15 && Math.abs(pos.y - ringY) < 1.1;
       const eHit = temporal && Math.hypot(echo.x - btn.x, echo.z - btn.z) < 1.15 && Math.abs(echo.y - ringY) < 1.1;
@@ -788,6 +854,8 @@ function tickButtonPairs() {
         uplinks.push({ art, t: 0 });
       }
       banner(`PAIR LOCKED (${lockedPairs}/4)`, 1100);
+      if (lockedPairs === 2) startRingDrop();
+      else if (lockedPairs < 4) objective(pairObjective());
 
       if (lockedPairs >= 4) {
         // Begin finale: clear attacks & minions, boss collapses, upper octagon lowers!
@@ -803,6 +871,7 @@ function tickButtonPairs() {
         stageTimer = 0;
         S.bossStatus = '<span class="open">ALL PAIRS LOCKED · ARENA LOWERING</span>';
         $('hint').innerHTML = '<b>CORE COLLAPSING!</b> The upper ring is lowering...';
+        objective('<b>All 4 pairs locked!</b> The core is collapsing and the ring is lowering...');
         return;
       }
     }
@@ -846,6 +915,7 @@ on('levelStart', ({ level }) => {
   swordBeacon.position.set(0, 0, 1.2);
   S.beams.push(swordBeacon);
   S.bossStatus = '<span class="open">STAGE 1 · CLAIM SWORD</span>';
+  objective('Walk forward and grab the <b>cyber sword</b>.');
 });
 
 on('step', () => {
@@ -889,6 +959,7 @@ on('step', () => {
       stageTimer = 0;
       $('hint').innerHTML = '<b>3 ROGUE UNITS DEPLOYED!</b> Destroy them all with your sword (<b>CLICK / F</b>) to summon the boss.';
       S.bossStatus = '<span class="locked">STAGE 2 · 3 ROGUE UNITS</span>';
+      objective('Destroy the <b>3 rogue robots</b>: <b>CLICK / F</b> to swing your sword.');
     }
     return;
   }
@@ -904,26 +975,7 @@ on('step', () => {
 
   if (stage === 'fold_arena') {
     bossAnimTime += DT;
-    const p = Math.min(1, stageTimer / RING_DROP_TIME);
-    if (ringGroup) ringGroup.position.y = cfg.ringY + RING_DROP * Math.pow(1 - p, 3);   // fast fall, eases into the slot
-    if (p >= 1 && !ringSolid) {
-      const { ringInnerR, ringOuterR, ringY } = cfg, th = cfg.ringThickness ?? 0.6;
-      ringSolid = {
-        min: new THREE.Vector3(-ringOuterR, ringY - th, -ringOuterR),
-        max: new THREE.Vector3(ringOuterR, ringY, ringOuterR),
-        oct: { cx: 0, cz: 0, innerR: ringInnerR, outerR: ringOuterR },
-      };
-      S.solids.push(ringSolid);
-      railSolid = {
-        min: new THREE.Vector3(-ringOuterR, ringY, -ringOuterR),
-        max: new THREE.Vector3(ringOuterR, ringY + RAIL_H, ringOuterR),
-        oct: { cx: 0, cz: 0, innerR: ringOuterR - RAIL_T, outerR: ringOuterR },
-      };
-      S.solids.push(railSolid);
-      S.shake = Math.max(S.shake, 0.9); S.glitch = Math.max(S.glitch, 0.8);
-      sfxCorrupt(); tone(70, 30, 0.6, 'sawtooth', 0.14);
-    }
-    if (stageTimer >= RING_DROP_TIME + 0.45) {
+    if (stageTimer >= 1.5) {
       stage = 'boss_fight';
       stageTimer = 0;
       setBossAnim('idle');
@@ -931,8 +983,10 @@ on('step', () => {
     return;
   }
 
+
   if (stage === 'boss_fight') {
     bossAnimTime += DT;
+    tickRingDrop();
     tickButtonPairs();
     if (stage !== 'boss_fight') return;
     tickBots(DT);
@@ -961,6 +1015,7 @@ on('step', () => {
       sfxSnap(); S.shake = Math.max(S.shake, 0.6);
       S.bossStatus = '<span class="open">BOSS DOWN · STRIKE WITH SWORD!</span>';
       $('hint').innerHTML = '<b>BOSS DOWN!</b> Run to the core and finish it with your cyber sword (<b>CLICK / F</b>)!';
+      objective('<b>The core is exposed!</b> Run in and <b>strike it</b> with your sword (<b>CLICK / F</b>).');
     }
     return;
   }
