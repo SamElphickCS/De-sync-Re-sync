@@ -1,5 +1,5 @@
-// Boss-fight music: media/boss_music.mp3 (Clash Royale OST "Sudden Death", (c) Supercell; used with permission,
-// see media/CREDITS.md). Also accepts .ogg / .m4a / .wav at the same path. With no file present the fight is silent.
+// Boss-fight music: media/boss_music.mp3 ("Apoplexy" by Bee Hunter; used with permission, see media/CREDITS.md).
+// Also accepts .ogg / .m4a / .wav at the same path. With no file present the fight is silent.
 // Plays (looped) during the KERNEL PANIC fight; volume follows features/boss.js musicIntensity():
 //   1 duel · 2 boss fight · 3 finale. Fades out when the fight ends or the game pauses. B toggles music.
 import { S } from '../state.js';
