@@ -1,0 +1,311 @@
+{
+ "step.grass": [
+  "step_grass_01.ogg",
+  "step_grass_02.ogg",
+  "step_grass_03.ogg",
+  "step_grass_04.ogg",
+  "step_grass_05.ogg",
+  "step_grass_06.ogg",
+  "step_grass_07.ogg",
+  "step_grass_08.ogg",
+  "step_grass_09.ogg",
+  "step_grass_10.ogg"
+ ],
+ "step.sand": [
+  "step_sand_01.ogg",
+  "step_sand_02.ogg",
+  "step_sand_03.ogg",
+  "step_sand_04.ogg",
+  "step_sand_05.ogg",
+  "step_sand_06.ogg"
+ ],
+ "step.stone": [
+  "step_stone_01.ogg",
+  "step_stone_02.ogg",
+  "step_stone_03.ogg",
+  "step_stone_04.ogg",
+  "step_stone_05.ogg",
+  "step_stone_06.ogg"
+ ],
+ "step.snow": [
+  "step_snow_01.flac",
+  "step_snow_02.flac",
+  "step_snow_03.flac",
+  "step_snow_04.flac",
+  "step_snow_05.flac",
+  "step_snow_06.flac"
+ ],
+ "cloth": [
+  "cloth_01.ogg",
+  "cloth_02.ogg",
+  "cloth_03.ogg",
+  "cloth_04.ogg"
+ ],
+ "impact.soft": [
+  "impact_soft_01.ogg",
+  "impact_soft_02.ogg",
+  "impact_soft_03.ogg",
+  "impact_soft_04.ogg"
+ ],
+ "impact.heavy": [
+  "impact_heavy_01.ogg",
+  "impact_heavy_02.ogg",
+  "impact_heavy_03.ogg",
+  "impact_heavy_04.ogg"
+ ],
+ "impact.metal": [
+  "impact_metal_01.ogg",
+  "impact_metal_02.ogg",
+  "impact_metal_03.ogg",
+  "impact_metal_04.ogg",
+  "impact_metal_05.ogg"
+ ],
+ "impact.metalDebris": [
+  "impact_metalDebris_01.ogg",
+  "impact_metalDebris_02.ogg",
+  "impact_metalDebris_03.ogg",
+  "impact_metalDebris_04.ogg"
+ ],
+ "impact.wood": [
+  "impact_wood_01.ogg",
+  "impact_wood_02.ogg",
+  "impact_wood_03.ogg"
+ ],
+ "break.wood": [
+  "break_wood_01.ogg",
+  "break_wood_02.ogg"
+ ],
+ "break.glass": [
+  "break_glass_01.ogg",
+  "break_glass_02.ogg"
+ ],
+ "explosion": [
+  "explosion_01.ogg",
+  "explosion_02.ogg",
+  "explosion_03.ogg",
+  "explosion_04.ogg",
+  "explosion_05.ogg"
+ ],
+ "explosion.low": [
+  "explosion_low_01.ogg",
+  "explosion_low_02.ogg"
+ ],
+ "forcefield": [
+  "forcefield_01.ogg",
+  "forcefield_02.ogg",
+  "forcefield_03.ogg",
+  "forcefield_04.ogg",
+  "forcefield_05.ogg"
+ ],
+ "laser.small": [
+  "laser_small_01.ogg",
+  "laser_small_02.ogg",
+  "laser_small_03.ogg",
+  "laser_small_04.ogg",
+  "laser_small_05.ogg"
+ ],
+ "laser.large": [
+  "laser_large_01.ogg",
+  "laser_large_02.ogg",
+  "laser_large_03.ogg"
+ ],
+ "laser.retro": [
+  "laser_retro_01.ogg",
+  "laser_retro_02.ogg",
+  "laser_retro_03.ogg"
+ ],
+ "door.scifiOpen": [
+  "door_scifiOpen_01.ogg",
+  "door_scifiOpen_02.ogg",
+  "door_scifiOpen_03.ogg"
+ ],
+ "door.scifiClose": [
+  "door_scifiClose_01.ogg",
+  "door_scifiClose_02.ogg",
+  "door_scifiClose_03.ogg"
+ ],
+ "door.woodOpen": [
+  "door_woodOpen_01.ogg",
+  "door_woodOpen_02.ogg"
+ ],
+ "door.woodClose": [
+  "door_woodClose_01.ogg",
+  "door_woodClose_02.ogg"
+ ],
+ "creak": [
+  "creak_01.ogg",
+  "creak_02.ogg",
+  "creak_03.ogg"
+ ],
+ "metal.click": [
+  "metal_click_01.ogg",
+  "metal_click_02.ogg"
+ ],
+ "computer": [
+  "computer_01.ogg",
+  "computer_02.ogg"
+ ],
+ "engine.hum": [
+  "engine_hum_01.ogg"
+ ],
+ "engine.low": [
+  "engine_low_01.ogg"
+ ],
+ "thruster": [
+  "thruster_01.ogg",
+  "thruster_02.ogg"
+ ],
+ "slime": [
+  "slime_01.ogg"
+ ],
+ "phase.jump": [
+  "phase_jump_01.mp3",
+  "phase_jump_02.mp3",
+  "phase_jump_03.mp3",
+  "phase_jump_04.mp3",
+  "phase_jump_05.mp3"
+ ],
+ "phaser.up": [
+  "phaser_up_01.mp3",
+  "phaser_up_02.mp3",
+  "phaser_up_03.mp3"
+ ],
+ "phaser.down": [
+  "phaser_down_01.mp3",
+  "phaser_down_02.mp3",
+  "phaser_down_03.mp3"
+ ],
+ "powerup": [
+  "powerup_01.mp3",
+  "powerup_02.mp3",
+  "powerup_03.mp3",
+  "powerup_04.mp3"
+ ],
+ "zap": [
+  "zap_01.mp3",
+  "zap_02.mp3",
+  "zap_03.mp3"
+ ],
+ "zap.up": [
+  "zap_up_01.mp3"
+ ],
+ "zap.down": [
+  "zap_down_01.mp3"
+ ],
+ "tone.up": [
+  "tone_up_01.mp3"
+ ],
+ "tone.down": [
+  "tone_down_01.mp3",
+  "tone_down_02.mp3"
+ ],
+ "tone.two": [
+  "tone_two_01.mp3",
+  "tone_two_02.mp3"
+ ],
+ "tone.three": [
+  "tone_three_01.mp3",
+  "tone_three_02.mp3"
+ ],
+ "pep": [
+  "pep_01.mp3",
+  "pep_02.mp3",
+  "pep_03.mp3"
+ ],
+ "ui.click": [
+  "ui_click_01.ogg",
+  "ui_click_02.ogg",
+  "ui_click_03.ogg"
+ ],
+ "ui.select": [
+  "ui_select_01.ogg",
+  "ui_select_02.ogg",
+  "ui_select_03.ogg"
+ ],
+ "ui.confirm": [
+  "ui_confirm_01.ogg",
+  "ui_confirm_02.ogg"
+ ],
+ "ui.error": [
+  "ui_error_01.ogg",
+  "ui_error_02.ogg"
+ ],
+ "ui.glitch": [
+  "ui_glitch_01.ogg",
+  "ui_glitch_02.ogg",
+  "ui_glitch_03.ogg",
+  "ui_glitch_04.ogg"
+ ],
+ "ui.open": [
+  "ui_open_01.ogg",
+  "ui_open_02.ogg"
+ ],
+ "ui.close": [
+  "ui_close_01.ogg",
+  "ui_close_02.ogg"
+ ],
+ "ui.maximize": [
+  "ui_maximize_01.ogg",
+  "ui_maximize_02.ogg",
+  "ui_maximize_03.ogg"
+ ],
+ "ui.minimize": [
+  "ui_minimize_01.ogg",
+  "ui_minimize_02.ogg",
+  "ui_minimize_03.ogg"
+ ],
+ "ui.switch": [
+  "ui_switch_01.ogg",
+  "ui_switch_02.ogg",
+  "ui_switch_03.ogg"
+ ],
+ "ui.toggle": [
+  "ui_toggle_01.ogg",
+  "ui_toggle_02.ogg"
+ ],
+ "ui.tick": [
+  "ui_tick_01.ogg",
+  "ui_tick_02.ogg"
+ ],
+ "ui.back": [
+  "ui_back_01.ogg"
+ ],
+ "ui.drop": [
+  "ui_drop_01.ogg",
+  "ui_drop_02.ogg"
+ ],
+ "ui.scratch": [
+  "ui_scratch_01.ogg",
+  "ui_scratch_02.ogg"
+ ],
+ "ui.bong": [
+  "ui_bong_01.ogg"
+ ],
+ "ui.question": [
+  "ui_question_01.ogg"
+ ],
+ "ui.pluck": [
+  "ui_pluck_01.ogg",
+  "ui_pluck_02.ogg"
+ ],
+ "book.open": [
+  "book_open_01.ogg"
+ ],
+ "book.close": [
+  "book_close_01.ogg"
+ ],
+ "book.flip": [
+  "book_flip_01.ogg",
+  "book_flip_02.ogg"
+ ],
+ "knife.draw": [
+  "knife_draw_01.ogg",
+  "knife_draw_02.ogg"
+ ],
+ "chop": [
+  "chop_01.ogg"
+ ],
+ "amb.wind": [
+  "amb_wind_01.ogg"
+ ]
+}
