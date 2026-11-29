@@ -1,9 +1,22 @@
 // DOM HUD: banners, bars, door timers, overlay.
 import { S } from './state.js';
 import { $ } from './util.js';
+import { on } from './events.js';
 import { echoCorrupt } from './echo.js';
 import { glitchConfig } from './glitchConfig.js';
 import { SPATIAL_DURATION } from './desync.js';
+
+const stageEl = document.createElement('div');
+stageEl.id = 'stageTag';
+($('hud') || document.body).appendChild(stageEl);
+let pendingStage = '';
+let stageTimer = 0;
+
+on('levelStart', ({ level }) => {
+  pendingStage = level ? level.name : '';
+  stageEl.classList.remove('show');
+  clearTimeout(stageTimer);
+});
 
 export function banner() {
   const b = $('banner');
@@ -17,6 +30,16 @@ export function flashHud() {
 
 export function updateHUD() {
   const L = S.L; if (!L) return;
+  if (S.state === 'play' && pendingStage) {
+    stageEl.textContent = pendingStage;
+    pendingStage = '';
+    stageEl.classList.add('show');
+    clearTimeout(stageTimer);
+    stageTimer = setTimeout(() => stageEl.classList.remove('show'), 2600);
+  } else if (S.state === 'menu') {
+    stageEl.classList.remove('show');
+    clearTimeout(stageTimer);
+  }
   const bufEl = $('buffer');
   const showSpatial = S.state === 'play' && S.ds.spatialStage === 1;
   if (bufEl) bufEl.style.display = showSpatial ? 'block' : 'none';
@@ -24,7 +47,6 @@ export function updateHUD() {
     const left = Math.max(0, S.ds.spatialExpiresAt - S.simTime);
     const pct = Math.max(0, Math.min(100, (left / SPATIAL_DURATION) * 100));
     $('barfill').style.width = pct + '%';
-    $('bufLabel').textContent = `SPATIAL · ${left.toFixed(1)}s`;
   }
   $('echoWarn').classList.toggle('on', S.state === 'play' && echoCorrupt());
 }
