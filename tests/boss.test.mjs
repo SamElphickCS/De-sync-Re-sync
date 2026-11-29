@@ -117,7 +117,7 @@ Object.assign(globalThis, {
 });
 
 const { S } = await import('../js/state.js');
-const { STEP } = await import('../js/config.js');
+const { STEP, UNDERCLOCK_STEP } = await import('../js/config.js');
 const { on } = await import('../js/events.js');
 const { loadLevel } = await import('../js/game.js');
 const { physStep } = await import('../js/physics.js');
@@ -222,16 +222,38 @@ S.pos.set(ePair.b.x, 2.0, ePair.b.z);
 physStep(STEP);
 assert.equal(boss.pairsLocked, 0, 'ghost alone cannot press the paired button');
 
-// Press button A then quickly snap to button B within the 1.45 s leniency window (1.0 s delay still works)
-stepSec(1.6); // let previous b timer expire
+// Ability [3] underclock (4 Hz ticks) does not extend the button hold window past 0.9 s
+S.pos.set(ePair.a.x, 2.0, 0); // step off B so its timer expires
+S.vel.set(0, 0, 0);
+S.grounded = true;
+stepSec(1.0);
+toggleUnderclock();
+assert.equal(S.ds.underclockThinWall, true, 'underclock enabled');
+S.pos.set(ePair.a.x, 2.0, ePair.a.z);
+physStep(UNDERCLOCK_STEP); // pressTimer = 0.90
+S.pos.set(ePair.a.x, 2.0, 0); // move off A
+physStep(UNDERCLOCK_STEP); // +0.25 s (0.65 left)
+physStep(UNDERCLOCK_STEP); // +0.50 s (0.40 left)
+physStep(UNDERCLOCK_STEP); // +0.75 s (0.15 left)
+S.pos.set(ePair.b.x, 2.0, ePair.b.z);
+physStep(UNDERCLOCK_STEP); // +1.00 s elapsed: A has timed out
+assert.equal(boss.pairsLocked, 0, 'underclock does not keep button pressed past 0.9 s');
+toggleUnderclock(); // restore 120 Hz
+
+// Quick succession (via [1] snap) within 0.9 s still locks pair, deals 25% HP & heals
+S.pos.set(ePair.a.x, 2.0, 0);
+S.vel.set(0, 0, 0);
+S.grounded = true;
+stepSec(1.0);
 S.pos.set(ePair.a.x, 2.0, ePair.a.z);
 physStep(STEP);
-stepSec(1.0);
+S.pos.set(ePair.a.x, 2.0, 0); // step off A so its 0.9 s timer starts counting down
+stepSec(0.7);
 S.pos.set(ePair.b.x, 2.0, ePair.b.z);
 S.vel.set(0, 0, 0);
 S.grounded = true;
 physStep(STEP);
-assert.equal(boss.pairsLocked, 1, '1.0 s leniency window locks East quadrant');
+assert.equal(boss.pairsLocked, 1, 'quick succession within 0.9 s locks East quadrant');
 assert.equal(hits.length, 1, 'bossHit emitted for quadrant 1');
 assert.equal(hits[0].hp, 0.75, 'first quadrant reduces boss HP to 75%');
 assert.equal(bossFx.hp, '75%', 'HUD bar reflects 75% HP');

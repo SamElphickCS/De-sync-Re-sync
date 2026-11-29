@@ -27,13 +27,12 @@ import { createAsset as createSlamImpact } from '../../art/assets/slam_impact.js
 import { createAsset as createBossMech } from '../../art/assets/boss_mech.js';
 import { createAsset as createEnemyBot } from '../../art/assets/enemy_bot.js';
 
-const DT = STEP;
 const VICTORY_WIN_DELAY = 2.0;
 const RING_DROP_HEIGHT = 32;
 const RING_DROP_DUR = 1.25;
 const BOT_LIFETIME = 5.0;
 const BOT_SPAWN_INTERVAL = 10.0;
-const PAIR_PRESS_WINDOW = 1.45;
+const PAIR_PRESS_WINDOW = 0.9;
 const QUAD_WARN_DUR = 4.5;
 const QUAD_ROT = { E: 0, N: Math.PI * 0.5, W: Math.PI, S: -Math.PI * 0.5 };
 const GAP_ROT = { SE: 0, NE: Math.PI * 0.5, NW: Math.PI, SW: -Math.PI * 0.5 };
@@ -1111,12 +1110,12 @@ on('levelStart', ({ level }) => {
   objective('Stand by — the arena is unfolding...');
 });
 
-on('step', () => {
+on('step', ({ dt = STEP } = {}) => {
   if (!cfg || S.state !== 'play') return;
   const { pos } = S;
-  stageTimer += DT;
+  stageTimer += dt;
 
-  tickFoldingCubes(DT);
+  tickFoldingCubes(dt);
 
   if (stage === 'intro') {
     if (stageTimer >= 0.35) transitionToUnfold();
@@ -1155,8 +1154,8 @@ on('step', () => {
   }
 
   if (stage === 'fold_arena') {
-    bossAnimTime += DT;
-    tickBossContact(DT);
+    bossAnimTime += dt;
+    tickBossContact(dt);
     const p = Math.min(1, stageTimer / RING_DROP_DUR);
     const ease = 1 - Math.pow(1 - p, 3);
     if (ringGroup) {
@@ -1178,23 +1177,23 @@ on('step', () => {
   }
 
   if (stage === 'boss_fight') {
-    bossAnimTime += DT;
-    tickBossContact(DT);
-    tickButtonPairs(DT);
+    bossAnimTime += dt;
+    tickBossContact(dt);
+    tickButtonPairs(dt);
     if (stage !== 'boss_fight') return;
-    botSpawnTimer -= DT;
+    botSpawnTimer -= dt;
     if (botSpawnTimer <= 0) {
       botSpawnTimer = BOT_SPAWN_INTERVAL;
       spawnPeriodicBots();
     }
-    tickBots(DT);
+    tickBots(dt);
     if (S.state !== 'play') return;
-    tickAttacks(DT);
+    tickAttacks(dt);
     return;
   }
 
   if (stage === 'victory') {
-    bossAnimTime += DT;
+    bossAnimTime += dt;
     if (!victoryWon && stageTimer >= VICTORY_WIN_DELAY) {
       victoryWon = true;
       win();

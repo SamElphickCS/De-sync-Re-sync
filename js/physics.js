@@ -291,7 +291,7 @@ export function physStep(dt) {
   }
   for (const s of S.spikes) if (overlaps(s) && !isInvincible()) { fail('SPIKED'); return; }
 
-  emit('step');                       // per-physics-step hook for features (e.g. crash triggers)
+  emit('step', { dt });              // per-physics-step hook for features (e.g. crash triggers)
   if (S.state !== 'play') return;
 
   if (L.checkpoints && S.grounded) {
