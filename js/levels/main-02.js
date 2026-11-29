@@ -9,11 +9,9 @@ export default {
     [-6.5, 6.5, -3.0, 1.0, 21, 35, 'island_desert'],
   ],
   props: [
-    // Optional signposts (ignore them if you know what you're doing)
+    // One optional signpost (look at it to read it full-screen; ignore it if you know what you're doing)
     { asset: 'info_sign', pos: [-3.9, 0, 6.0], options: { theme: 'desert', title: 'SLINGSHOT',
-      text: 'Too wide to jump! Jump at the front mark and press 2 mid-air to pin your ghost up high (4s, 6m max).' } },
-    { asset: 'info_sign', pos: [3.9, 0, 9.8], options: { theme: 'desert', title: 'PULL BACK',
-      text: 'Pull back 4-5m, then press 2 or Q to slingshot across the chasm!' } },
+      text: 'Too wide to jump! Jump at the front mark and press 2 mid-air to pin your ghost up high (4s, 6m max). Pull back 4-5m, then press 2 or Q to slingshot across the chasm!' } },
     { asset: 'floor_marking', pos: [0, 0, 9.0], options: { kind: 'wait_here', width: 1.6, depth: 1.6 } },
     { asset: 'floor_marking', pos: [0, 1.0, 22.8], options: { kind: 'caution', width: 8.0, depth: 1.2 } },
 

@@ -97,6 +97,7 @@ export function createAsset(options = {}) {
     snow.position.set(0, POST_H + BOARD_H - 0.15 + 0.06, 0); group.add(snow);
   }
 
+  group.userData.sign = { title: options.title || '', text: options.text || '', theme };   // read by js/features/signs.js
   const s = options.scale || 1; group.scale.setScalar(s);
   group.userData.bounds = [BOARD_W * s, (POST_H + BOARD_H) * s, 0.3 * s];
   return group;
