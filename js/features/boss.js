@@ -25,6 +25,7 @@ import { createAsset as createUplink } from '../../art/assets/uplink_beam.js';
 import { createAsset as createBurst } from '../../art/assets/snap_burst.js';
 import { createAsset as createSlamImpact } from '../../art/assets/slam_impact.js';
 import { createAsset as createBossMech } from '../../art/assets/boss_mech.js';
+import { createBossLaser } from './boss_laser.js';
 import { createAsset as createEnemyBot } from '../../art/assets/enemy_bot.js';
 
 const VICTORY_WIN_DELAY = 2.0;
@@ -63,6 +64,25 @@ const alert = (text, ms = 2600) => emit('bossAlert', { text, ms });
 
 // Enemies & boss
 let bossArt = null;
+let bossCore = null;          // the mech's glowing reactor core (the laser fires from it)
+const LASER_CHARGE = 1.4, LASER_FIRE = 7.0, LASER_END = 0.5;   // seconds
+const LASER_W_MAX = 0.85, LASER_W_ACC = 1.6;                  // homing turn rate (rad/s) and turn acceleration (rad/s²)
+const LASER_HIT_R = 1.35;                                      // impact radius on the ring (m)
+const LASER_GRACE = 1.6;                                       // s without homing or damage after a hit
+const LASER_LOST = 1.5;                                        // s the beam loses you after a temporal snap
+
+// Snapping back to your echo desyncs you from the laser's tracking: it loses its lock and keeps sweeping the
+// wrong way at full speed for a moment. That's the intended counter to the homing laser.
+on('snap', () => {
+  const a = activeAttack;
+  if (!a || a.kind !== 'laser' || a.t < LASER_CHARGE || a.t >= LASER_CHARGE + LASER_FIRE) return;
+  const pa = Math.atan2(S.pos.z, S.pos.x);
+  const away = Math.atan2(Math.sin(a.angle - pa), Math.cos(a.angle - pa)) >= 0 ? 1 : -1;
+  a.omega = away * LASER_W_MAX;
+  a.graceUntil = a.t + LASER_LOST;
+  emit('bossLaserLost');
+});
+const laserFrom = new THREE.Vector3(), laserTo = new THREE.Vector3();
 let bossAnim = 'idle';
 let bossAnimTime = 0;
 let bossCharge = 0;
@@ -122,6 +142,7 @@ function clearActiveAttack() {
   emit('bossAlertClear');
   clearCageSolids();
   if (activeAttack) {
+    if (activeAttack.laser) { activeAttack.laser.dispose(); activeAttack.group = null; }
     if (activeAttack.group) disposeGroup(activeAttack.group);
     activeAttack = null;
   }
@@ -130,7 +151,7 @@ function clearActiveAttack() {
 
 function cleanup() {
   clearActiveAttack();
-  if (bossArt) { removeArt(bossArt); bossArt = null; }
+  if (bossArt) { removeArt(bossArt); bossArt = null; bossCore = null; }
   for (const b of bots) { removeEgg(b); removeArt(b.art); }
   bots = [];
   for (const u of uplinks) removeArt(u.art);
@@ -783,6 +804,8 @@ function transitionToBossArena() {
 
   bossArt = addArt(createBossMech());
   bossArt.position.set(0, 0, 0);
+  bossCore = null;
+  bossArt.traverse(o => { if (!bossCore && o.geometry && o.geometry.type === 'IcosahedronGeometry' && Math.abs((o.geometry.parameters.radius ?? 0) - 0.48) < 1e-3) bossCore = o; });
   setBossAnim('rise');
   bossSolid = {
     min: new THREE.Vector3(-2.1, 0, -2.1),
@@ -917,19 +940,23 @@ function startNextAttack() {
     return;
   }
 
+  // HOMING CORE LASER: fires from the reactor core in the mech's chest down onto the upper ring and hunts you
+  // around it. It is faster than you can run, so the way out is [1]: start your echo, let the beam close in,
+  // then snap back to your echo (which the beam has already swept past) while it brakes and turns around.
   setBossAnim('laser');
-  const g = new THREE.Group();
-  const beamMat = new THREE.MeshBasicMaterial({ color: 0xff0055, transparent: true, opacity: 0.35, depthWrite: false });
-  const len = half + 1.0;
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(len, 0.22, 0.22), beamMat);
-  bar.position.set(len * 0.5, 0.72, 0);
-  g.add(bar);
-  const startAngle = Math.atan2(pos.z, pos.x) - 1.2;
-  g.rotation.y = -startAngle;
-  arenaGroup.add(g);
-
+  const laser = createBossLaser();
+  arenaGroup.add(laser.group);
+  const startAngle = Math.atan2(pos.z, pos.x) + (Math.random() < 0.5 ? -1 : 1) * 1.7;   // lands well to one side of you
   sfxCorrupt();
-  activeAttack = { kind: 'laser', t: 0, startAngle, angle: startAngle, len, group: g, beamMat };
+  activeAttack = { kind: 'laser', t: 0, angle: startAngle, omega: 0, r: (ringInnerR + ringOuterR) * 0.5, laser, group: laser.group,
+    hx: 0, hz: 0, aimYaw: null };
+  showPopupOnce('laser', {
+    tag: '! WARNING // HOMING CORE LASER',
+    title: 'OUTSMART THE LASER',
+    theme: 'temporal',
+    warn: true,
+    html: 'The core fires a <b>homing laser</b> that hunts you round the ring faster than you can run.<br>Press <span class="key">[1]</span> to start your echo, and when the beam is on your heels press <span class="key">[1]</span> again: snapping back <b>breaks its lock</b> and it sweeps the wrong way.',
+  });
 }
 
 function tickAttacks(dt) {
@@ -987,23 +1014,42 @@ function tickAttacks(dt) {
   }
 
   if (activeAttack.kind === 'laser') {
-    const t = activeAttack.t;
-    if (t < 1.0) {
-      activeAttack.beamMat.opacity = 0.25 + 0.2 * Math.sin(t * 18);
-    } else if (t < 3.2) {
-      activeAttack.beamMat.opacity = 0.92;
-      const sweepP = (t - 1.0) / 2.2;
-      activeAttack.angle = activeAttack.startAngle + sweepP * 2.55;
-      activeAttack.group.rotation.y = -activeAttack.angle;
+    const a = activeAttack, t = a.t;
+    // homing: the impact point chases your angle round the ring with a capped turn rate and turn acceleration,
+    // so it's faster than a sprint (≈14 m/s on the ring) but overshoots and needs ~1 s to turn round after a snap
+    // after it hits you it loses its lock for a moment and carries on past (one hit per pass, never a stun-lock)
+    if (t >= LASER_CHARGE && t < LASER_CHARGE + LASER_FIRE && !(t < (a.graceUntil ?? -1))) {
+      let diff = Math.atan2(pos.z, pos.x) - a.angle; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      const want = Math.max(-LASER_W_MAX, Math.min(LASER_W_MAX, diff * 2.4));
+      a.omega += Math.max(-LASER_W_ACC * dt, Math.min(LASER_W_ACC * dt, want - a.omega));
+      a.angle += a.omega * dt;
+    }
+    // it stays on the ring (octagonal annulus) and drifts across its width toward you
+    const c = Math.cos(a.angle), sn = Math.sin(a.angle), od = octDist(c, sn) || 1;
+    const rMin = (ringInnerR + 0.7) / od, rMax = (ringOuterR - 0.7) / od;
+    const rWant = Math.max(rMin, Math.min(rMax, Math.hypot(pos.x, pos.z)));
+    if (t >= LASER_CHARGE) a.r += Math.max(-6 * dt, Math.min(6 * dt, rWant - a.r));
+    a.r = Math.max(rMin, Math.min(rMax, a.r));
+    a.hx = c * a.r; a.hz = sn * a.r;
+    a.aimYaw = Math.atan2(a.hx, a.hz);
 
-      const bx = Math.cos(activeAttack.angle), bz = Math.sin(activeAttack.angle);
-      const proj = pos.x * bx + pos.z * bz;
-      if (proj > 0 && proj < activeAttack.len) {
-        const perp = Math.abs(pos.x * bz - pos.z * bx);
-        const yLowerHit = Math.abs((pos.y + 0.7) - 0.72) < 0.65;
-        if (perp < 0.42 && yLowerHit && damage(25, 'LASERED')) return;
+    const phase = t < LASER_CHARGE ? 'charge' : t < LASER_CHARGE + LASER_FIRE ? 'fire' : 'end';
+    const k = phase === 'end' ? Math.max(0, 1 - (t - LASER_CHARGE - LASER_FIRE) / LASER_END) : 1;
+    bossCharge = phase === 'charge' ? t / LASER_CHARGE : k;
+    if (bossCore) bossCore.getWorldPosition(laserFrom); else laserFrom.set(0, 4.7, 0);
+    laserTo.set(a.hx, ringTargetY, a.hz);
+    a.laser.update(dt, t, phase, laserFrom, laserTo, k, Math.min(1, t / LASER_CHARGE));
+
+    if (t < (a.graceUntil ?? -1)) a.angle += a.omega * dt;          // coasting past you while unlocked
+    if (phase === 'fire' && !(t < (a.graceUntil ?? -1))) {
+      const onRing = pos.y >= ringTargetY - 0.5 && pos.y <= ringTargetY + 2.6;
+      if (onRing && Math.hypot(pos.x - a.hx, pos.z - a.hz) < LASER_HIT_R + HALF_W) {
+        a.graceUntil = t + LASER_GRACE;
+        if (Math.abs(a.omega) < 0.5) a.omega = (a.omega < 0 ? -1 : 1) * 0.6;   // make sure it actually sweeps past
+        if (damage(25, 'LASERED')) return;
       }
-    } else {
+    }
+    if (t >= LASER_CHARGE + LASER_FIRE + LASER_END) {
       clearActiveAttack();
       setBossAnim('idle');
       attackCooldown = 1.8;
@@ -1258,7 +1304,7 @@ export function tick(dt) {
   if (!cfg) return;
   if (S.state === 'play') tickBossWorld(dt * S.ds.tickScale);
   if (bossArt) {
-    const aim = Math.atan2(S.pos.x, S.pos.z);
+    const aim = activeAttack && activeAttack.kind === 'laser' && activeAttack.aimYaw !== null ? activeAttack.aimYaw : Math.atan2(S.pos.x, S.pos.z);
     if (bossAnim === 'hit' && bossAnimTime > 0.55 && stage === 'boss_fight') setBossAnim('idle');
     bossArt.userData.state.anim = bossAnim;
     bossArt.userData.state.animTime = bossAnimTime;
@@ -1288,7 +1334,7 @@ window.__oosBoss = {
   get lowerSolid() { return lowerSolid; },
   get ringSolid() { return ringSolid; },
   get fenceSolid() { return fenceSolid; },
-  get activeAttack() { return activeAttack ? { kind: activeAttack.kind, cx: activeAttack.cx, cz: activeAttack.cz, r: activeAttack.r, t: activeAttack.t, sec: activeAttack.sec, secs: activeAttack.secs } : null; },
+  get activeAttack() { return activeAttack ? { kind: activeAttack.kind, cx: activeAttack.cx, cz: activeAttack.cz, r: activeAttack.r, t: activeAttack.t, sec: activeAttack.sec, secs: activeAttack.secs, hx: activeAttack.hx, hz: activeAttack.hz, omega: activeAttack.omega } : null; },
   get botCount() { return bots.length; },
   get botList() { return bots.map(b => ({ x: b.x, y: b.y, z: b.z, dead: b.dead })); },
   get botZones() { return bots.map(b => b.zone); },

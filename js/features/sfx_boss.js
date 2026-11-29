@@ -20,6 +20,7 @@ let deathTimers = [];
 function stopLoops(fade = 0.25) {
   for (const h of [ringLoop, fenceLoop, cageLoop, ...botLoops]) if (h) h.stop(fade);
   ringLoop = fenceLoop = cageLoop = null; botLoops = [];
+  stopLaserLoops(fade);
 }
 function reset() {
   stopLoops(0.15);
@@ -145,14 +146,27 @@ on('bossDeath', () => {
   later(1900, () => play('powerup', { vol: 0.3 }));
 });
 
+// the homing laser lost track of you after a temporal snap
+on('bossLaserLost', () => {
+  if (!live()) return;
+  play('ui.glitch', { vol: 0.35 });
+  play('phaser.down', { vol: 0.3, rate: 1.3, delay: 0.05 });
+});
+
 // ---------------- per-frame: attacks, loops ----------------
+let laserLoop = null, laserLoop2 = null;
+function stopLaserLoops(fade) {
+  if (laserLoop) { laserLoop.stop(fade); laserLoop = null; }
+  if (laserLoop2) { laserLoop2.stop(fade); laserLoop2 = null; }
+}
 function attackSounds() {
   const hook = window.__oosBoss;
   const a = hook && hook.activeAttack;
-  if (!a) { atk = null; if (cageLoop) { cageLoop.stop(0.15); cageLoop = null; } return; }
+  if (!a) { atk = null; if (cageLoop) { cageLoop.stop(0.15); cageLoop = null; } stopLaserLoops(0.2); return; }
   if (!atk || atk.kind !== a.kind || a.t < atk.lastT) {
     atk = { kind: a.kind, lastT: 0, flags: {}, beat: -1 };
     if (cageLoop) { cageLoop.stop(0.1); cageLoop = null; }
+    stopLaserLoops(0.15);
   }
   const t = a.t, f = atk.flags;
   atk.lastT = t;
@@ -186,9 +200,32 @@ function attackSounds() {
       play('impact.heavy', { vol: 0.6, delay: 0.08 });
     }
   } else if (a.kind === 'laser') {
-    if (!f.warn) { f.warn = true; play('laser.retro', { vol: 0.4, rate: 0.9 }); play('zap.up', { vol: 0.25, delay: 0.2 }); }
-    if (!f.sweep && t >= 1.0) { f.sweep = true; play('laser.large', { vol: 0.6 }); }
-    if (!f.sweep2 && t >= 2.1) { f.sweep2 = true; play('laser.large', { vol: 0.35, rate: 0.85 }); }
+    // homing core laser (boss.js): 1.4 s charge on the chest core, 7 s firing, 0.5 s power-down
+    if (!f.warn) {
+      f.warn = true;
+      play('phaser.up', { vol: 0.45, rate: 0.7 });                 // charging the reactor
+      play('forcefield', { vol: 0.35, rate: 0.8, delay: 0.3 });
+      play('zap.up', { vol: 0.3, delay: 0.9 });
+    }
+    if (!f.fire && t >= 1.4) {
+      f.fire = true;
+      play('laser.large', { vol: 0.75, rate: 0.75 });
+      play('explosion.low', { vol: 0.55, delay: 0.03 });
+      laserLoop = loop('engine.hum', { vol: 0, rate: 2.6 });          // sustained beam roar
+      laserLoop.setVolume(0.22, 0.2);
+      laserLoop2 = loop('forcefield', { vol: 0, rate: 0.6 });
+      laserLoop2.setVolume(0.14, 0.2);
+    }
+    if (f.fire && !f.end && t < 8.4) {                               // the roar wavers so it feels alive
+      if (laserLoop) laserLoop.setRate(2.4 + 0.4 * Math.sin(t * 7), 0.05);
+      const beat = Math.floor(t / 0.45);
+      if (beat !== atk.beat) { atk.beat = beat; play('zap', { vol: 0.12, rate: 0.8 + Math.random() * 0.4 }); }
+    }
+    if (!f.end && t >= 8.4) {
+      f.end = true;
+      play('phaser.down', { vol: 0.4, rate: 0.8 });
+      stopLaserLoops(0.4);
+    }
   }
 }
 
