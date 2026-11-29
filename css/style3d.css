@@ -51,7 +51,7 @@
     95%{transform:translate(calc(2px * var(--text-glitch-scale)), calc(-1px * var(--text-glitch-scale)))}
   }
 
-  #overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+  #overlay { position:fixed; inset:0; z-index:50; display:flex; align-items:center; justify-content:center;
     background:rgba(11,14,20,.82); cursor:default; text-align:center; padding:16px; }
   #overlay .card { max-width:580px; }
   #overlay h1 { font-size:54px; letter-spacing:.25em; margin:0 0 12px; }

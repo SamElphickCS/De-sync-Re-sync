@@ -59,6 +59,7 @@ let foldingCubes = [];
 let cubeMap = new Map();
 
 const squareHalf = () => cfg.cubeSize * ((cfg.squareRings ?? 4) + 0.5);
+const is2P = () => S.playerMode === 'two';
 const objective = text => emit('bossObjective', { text });
 const alert = (text, ms = 2600) => emit('bossAlert', { text, ms });
 
@@ -815,7 +816,9 @@ function transitionToBossArena() {
 
   sfxSnap();
   S.glitch = 0.9;
-  const msg = '<b>Launch with [2]</b> onto the upper rings and press both buttons of each quadrant in quick succession using <b>[1]</b> temporal snap! Each quadrant deals 25% damage and heals you.';
+  const msg = is2P()
+    ? '<b>Have Player 2 launch you with [2]</b> onto the upper rings and press both buttons of each quadrant in quick succession using <b>Player 2\'s [1]</b> temporal snap! Each quadrant deals 25% damage and heals you.'
+    : '<b>Launch with [2]</b> onto the upper rings and press both buttons of each quadrant in quick succession using <b>[1]</b> temporal snap! Each quadrant deals 25% damage and heals you.';
   $('hint').innerHTML = msg;
   objective(msg);
   S.bossStatus = '<span class="open">KERNEL CORE ONLINE · QUADRANTS 0/4</span>';
@@ -878,14 +881,18 @@ function startNextAttack() {
 
     sfxCorrupt();
     activeAttack = { kind: 'cage', t: 0, cx, floorY, cz, r, group: g, warnMat, killBeam };
-    banner('CYBER CAGE · [3] UNDERCLOCK OUT!', 1300);
-    alert('<b>CAGED!</b> Press <b>[3]</b> to phase through the blue barrier before the floor fires!', 2600);
+    banner(is2P() ? 'CYBER CAGE · P2 [3] UNDERCLOCK OUT!' : 'CYBER CAGE · [3] UNDERCLOCK OUT!', 1300);
+    alert(is2P()
+      ? '<b>CAGED!</b> Tell <b>Player 2</b> to trigger <b>[3]</b> on the console so you can phase through the blue barrier!'
+      : '<b>CAGED!</b> Press <b>[3]</b> to phase through the blue barrier before the floor fires!', 2600);
     showPopupOnce('cage', {
       tag: '! WARNING // CYBER CAGE',
       title: 'ESCAPE THE CAGE',
       theme: 'underclock',
       warn: true,
-      html: 'You are trapped inside a <b>Cyber Cage</b>!<br>Press <span class="key">[3]</span> <b>Underclock</b> to phase straight through the blue barrier before the floor fires, then press <span class="key">[3]</span> again to resync.',
+      html: is2P()
+        ? 'You are trapped inside a <b>Cyber Cage</b>!<br>Tell <b>Player 2</b> to trigger <span class="key">[3]</span> <b>Underclock</b> on the console so you can phase straight through the blue barrier before the floor fires, then press <span class="key">[3]</span> again to resync.'
+        : 'You are trapped inside a <b>Cyber Cage</b>!<br>Press <span class="key">[3]</span> <b>Underclock</b> to phase straight through the blue barrier before the floor fires, then press <span class="key">[3]</span> again to resync.',
     });
     return;
   }
@@ -1095,7 +1102,9 @@ function tickButtonPairs(dt) {
     if (pairsLocked < 4) {
       setBossAnim('hit');
       banner('QUADRANT CLEARED · -25% HP · FULL HEALTH!', 1700);
-      const msg = `<b>Quadrant ${pairsLocked}/4 cleared!</b> Press both buttons of the remaining quadrants in quick succession using <b>[1]</b>!`;
+      const msg = is2P()
+        ? `<b>Quadrant ${pairsLocked}/4 cleared!</b> Press both buttons of the remaining quadrants in quick succession with <b>Player 2 ([1])</b>!`
+        : `<b>Quadrant ${pairsLocked}/4 cleared!</b> Press both buttons of the remaining quadrants in quick succession using <b>[1]</b>!`;
       $('hint').innerHTML = msg;
       objective(msg);
       S.bossStatus = `<span class="open">QUADRANTS ${pairsLocked}/4 CLEARED</span>`;
@@ -1253,7 +1262,9 @@ on('step', ({ dt = STEP } = {}) => {
         tag: '> OBJECTIVE // SECOND LEVEL',
         title: 'LAUNCH TO THE SECOND LEVEL',
         theme: 'spatial',
-        html: 'Use <span class="key">[2]</span> <b>Spatial Slingshot</b> to jump up to the second level!<br>Jump and press <span class="key">[2]</span> to pin your ghost, pull back, then press <span class="key">[2]</span> again to launch onto the upper ring.',
+        html: is2P()
+          ? 'Have <b>Player 2</b> use <span class="key">[2]</span> <b>Spatial Slingshot</b> on the console to launch you up to the second level!<br>Jump while Player 2 presses <span class="key">[2]</span> to pin your ghost, pull back, then have Player 2 press <span class="key">[2]</span> again to launch onto the upper ring.'
+          : 'Use <span class="key">[2]</span> <b>Spatial Slingshot</b> to jump up to the second level!<br>Jump and press <span class="key">[2]</span> to pin your ghost, pull back, then press <span class="key">[2]</span> again to launch onto the upper ring.',
       });
     }
     return;
@@ -1268,7 +1279,9 @@ on('step', ({ dt = STEP } = {}) => {
         tag: '> OBJECTIVE // BUTTON PAIRS',
         title: 'HIT BOTH BUTTONS',
         theme: 'temporal',
-        html: 'Hit both buttons on a quadrant in quick succession to damage the boss!<br>Press <span class="key">[1]</span> <b>Temporal Desync</b> near one button, run to the other, then press <span class="key">[1]</span> (or <span class="key">[Q]</span>) to teleport back.<br>Each quadrant deals <b>25% damage</b> and restores <b>full health</b>.',
+        html: is2P()
+          ? 'Hit both buttons on a quadrant in quick succession to damage the boss!<br>Have <b>Player 2</b> trigger <span class="key">[1]</span> <b>Temporal Desync</b> on the console near one button, run to the other, then have Player 2 press <span class="key">[1]</span> again to teleport you back.<br>Each quadrant deals <b>25% damage</b> and restores <b>full health</b>.'
+          : 'Hit both buttons on a quadrant in quick succession to damage the boss!<br>Press <span class="key">[1]</span> <b>Temporal Desync</b> near one button, run to the other, then press <span class="key">[1]</span> (or <span class="key">[Q]</span>) to teleport back.<br>Each quadrant deals <b>25% damage</b> and restores <b>full health</b>.',
       });
     }
     tickButtonPairs(dt);

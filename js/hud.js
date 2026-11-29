@@ -56,7 +56,9 @@ export function showOverlay(title, text, go, st) {
   overlay.querySelector('h1').textContent = title; overlay.querySelector('h1').dataset.text = title;
   $('ovText').innerHTML = text;
   const ovMenu = $('ovMenu');
-  if (ovMenu) ovMenu.style.display = 'none';   // start screen is just the title + tagline; click anywhere to play
+  if (ovMenu) ovMenu.style.display = st === 'menu' ? 'flex' : 'none';
+  const ovHint = $('ovHint');
+  if (ovHint) ovHint.style.display = st === 'menu' ? 'block' : 'none';
   const ovGo = $('ovGo');
   ovGo.textContent = go;
   ovGo.style.display = go ? 'block' : 'none';

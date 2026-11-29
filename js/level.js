@@ -97,7 +97,11 @@ function sampleIslandSurface(x, y, z, padHalf = 0, solids = S.solids) {
 export function addProp(p, parent = undefined, islandBox = null, islandArt = null) {
   const def = PROPS[p.asset];
   if (!def) { console.warn(`[level] unknown prop "${p.asset}"`); return null; }
-  const art = addArt(def.create(p.options || {}), parent);
+  let opts = p.options || {};
+  if (p.asset === 'info_sign' && S.playerMode === 'two' && opts.text2p) {
+    opts = { ...opts, text: opts.text2p };
+  }
+  const art = addArt(def.create(opts), parent);
   let py = p.pos[1];
   let sy = py;
   if (islandBox && islandArt?.userData?.getSurfaceY) {

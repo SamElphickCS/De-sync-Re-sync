@@ -31,6 +31,7 @@ export const S = {
   afterimages: [],
 
   // flow: 'menu' | 'play' | 'won' | 'end'
+  playerMode: 'single',
   state: 'menu', levelPack: 'main', levelIdx: 0, L: null, winTimer: 0,
   checkpoint: null, exitLocked: false, bossStatus: '', bossPopup: false,
   failCount: 0, lastFail: '',

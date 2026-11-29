@@ -17,7 +17,8 @@ export default {
   props: [
     // One optional signpost (look at it to read it full-screen; ignore it if you know what you're doing)
     { asset: 'info_sign', pos: [3.7, 0, -5.6], options: { theme: 'winter', title: 'FROST SKEW',
-      text: 'Wooden walls ahead! Press 3 to UNDERCLOCK: your body slows while your smooth ghost phases through thin boards. Follow your ghost through, then press 3 again to resync. Weave around the pines!' } },
+      text: 'Wooden walls ahead! Press 3 to UNDERCLOCK: your body slows while your smooth ghost phases through thin boards. Follow your ghost through, then press 3 again to resync. Weave around the pines!',
+      text2p: 'Wooden walls ahead! Have Player 2 press 3 on the console to UNDERCLOCK: your body slows while your smooth ghost phases through thin boards. Follow your ghost through, then have Player 2 press 3 again to resync. Weave around the pines!' } },
     { asset: 'floor_marking', pos: [0, 0, 0.5], options: { kind: 'arrow', width: 1.4, depth: 2.4 } },
     { asset: 'floor_marking', pos: [-3.8, 0, 12.5], options: { kind: 'arrow', width: 1.2, depth: 2.2 } },
     { asset: 'floor_marking', pos: [3.8, 0, 12.5], options: { kind: 'arrow', width: 1.2, depth: 2.2 } },

@@ -25,7 +25,8 @@ export default {
   props: [
     // One optional signpost (look at it to read it full-screen; ignore it if you know what you're doing)
     { asset: 'info_sign', pos: [4.0, 0, -0.6], options: { theme: 'meadow', title: 'WELCOME',
-      text: 'WASD move · SHIFT sprint · SPACE jump · MOUSE look · R restart.\nYour ECHO trails you 3.5s behind. Wait at the far edge ~3.5s, sprint back and hit the amber button, press 1 to show your echo, then 1 or Q to snap back and jump across!' } },
+      text: 'WASD move · SHIFT sprint · SPACE jump · MOUSE look · R restart.\nYour ECHO trails you 3.5s behind. Wait at the far edge ~3.5s, sprint back and hit the amber button, press 1 to show your echo, then 1 or Q to snap back and jump across!',
+      text2p: 'WASD move · SHIFT sprint · SPACE jump · MOUSE look · R restart.\nYour ECHO trails you 3.5s behind. Wait at the far edge ~3.5s, sprint back and hit the amber button, then have Player 2 press 1 on the console to show your echo and 1 again to snap you back!' } },
     { asset: 'floor_marking', pos: [0, 0, 10.0], options: { kind: 'wait_here', width: 1.6, depth: 1.6 } },
     { asset: 'floor_marking', pos: [0, 0, 4.5], options: { kind: 'arrow', width: 1.3, depth: 2.2 } },
     { asset: 'poly_tree', pos: [4.2, 0, -5.8], options: { scale: 1.1, seed: 1 } },

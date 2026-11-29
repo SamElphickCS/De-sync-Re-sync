@@ -28,7 +28,7 @@
     <div class="bar" id="dbar"><div id="dbarfill"></div></div>
     <div id="keys">[Q] / CLICK SNAP &nbsp;·&nbsp; [R] RESTART &nbsp;·&nbsp; [1-9] TEST LVL &nbsp;·&nbsp; [M] MENU</div>
   </div>
-  <button id="openP2" type="button" title="Open Player 2 Desync Console in a separate window" style="position:fixed;left:16px;bottom:16px;z-index:40;pointer-events:auto;background:rgba(7,9,16,.75);color:var(--cyan);border:1px solid rgba(62,242,255,.45);font:11px/1 ui-monospace,monospace;letter-spacing:.14em;padding:6px 10px;cursor:pointer;">P2 CONSOLE ↗</button>
+  <button id="openP2" type="button" title="Open Player 2 Desync Console in a separate window" style="display:none;position:fixed;left:16px;bottom:16px;z-index:40;pointer-events:auto;background:rgba(7,9,16,.75);color:var(--cyan);border:1px solid rgba(62,242,255,.45);font:11px/1 ui-monospace,monospace;letter-spacing:.14em;padding:6px 10px;cursor:pointer;">P2 CONSOLE ↗</button>
   <div id="banner"></div>
 </div>
 
@@ -36,6 +36,11 @@
   <div class="card">
     <h1 class="glitch" data-text="OUT OF SYNC">OUT OF SYNC</h1>
     <p id="ovText">The world doesn't rewind. <b>You</b> do.</p>
+    <div class="menu-actions" id="ovMenu">
+      <button id="btnSingle" class="menu-btn primary" type="button" title="Control movement and abilities yourself">SINGLE PLAYER</button>
+      <button id="btnTwo" class="menu-btn" type="button" title="Player 1 moves; Player 2 controls all abilities via console">TWO PLAYER</button>
+    </div>
+    <div class="controls" id="ovHint">SINGLE PLAYER: move + abilities &nbsp;·&nbsp; TWO PLAYER: P1 moves, P2 Console controls abilities</div>
     <div class="go" id="ovGo" style="display:none">[ CLICK TO START ]</div>
   </div>
 </div>

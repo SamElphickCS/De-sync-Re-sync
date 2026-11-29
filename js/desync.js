@@ -99,6 +99,7 @@ export function getDesyncState() {
     tickScale: d.tickScale,
     gridSize: d.gridSize,
     desync: S.desync,
+    playerMode: S.playerMode,
     levelPack: S.levelPack,
     levelIdx: S.levelIdx,
     levelName: S.L ? S.L.name : '',

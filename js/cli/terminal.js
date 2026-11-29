@@ -114,6 +114,9 @@ export function createTerminal(container, { bus, runner } = {}) {
     if (item.disabled) {
       return { active: false, text: 'DISABLED' };
     }
+    if (s?.playerMode === 'single') {
+      return { active: false, text: '1P MODE · STANDBY' };
+    }
     if (!isAbilityUnlocked(item, s)) {
       return { active: false, text: `LOCKED · LVL ${item.unlockIdx + 1}` };
     }
@@ -139,7 +142,7 @@ export function createTerminal(container, { bus, runner } = {}) {
     for (const { item, btn, statusEl } of slotMap.values()) {
       const unlocked = isAbilityUnlocked(item, s);
       const cooling = item.name === 'spatial' && Number(s.spatialCooldownLeft) > 0;
-      const blocked = !unlocked || cooling;
+      const blocked = !unlocked || cooling || s?.playerMode === 'single';
       btn.disabled = blocked;
       btn.classList.toggle('locked', blocked);
       btn.setAttribute('aria-disabled', String(blocked));
@@ -231,7 +234,8 @@ export function createTerminal(container, { bus, runner } = {}) {
     const lvlNum = Number(s.levelIdx);
     const lvl = Number.isFinite(lvlNum) ? `LVL ${Math.trunc(lvlNum) + 1}` : 'LVL -';
     const delayNum = Number(s.delay ?? 0);
-    metaEl.textContent = `${lvl} · DELAY ${(Number.isFinite(delayNum) ? delayNum : 0).toFixed(1)}s`;
+    const modeTag = s.playerMode === 'two' ? '2P · ' : s.playerMode === 'single' ? '1P · ' : '';
+    metaEl.textContent = `${modeTag}${lvl} · DELAY ${(Number.isFinite(delayNum) ? delayNum : 0).toFixed(1)}s`;
 
     const rawDesync = Number(s.desync ?? 0);
     const d = Math.max(0, Math.min(1, Number.isFinite(rawDesync) ? rawDesync : 0));

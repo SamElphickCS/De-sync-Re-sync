@@ -1,7 +1,7 @@
 // Keyboard + mouse input.
 import { S } from './state.js';
 import { $ } from './util.js';
-import { getLevels, loadLevel, openMenu } from './game.js';
+import { getLevels, loadLevel, openMenu, setPlayerMode } from './game.js';
 import { audio } from './audio.js';
 import { banner, hideOverlay } from './hud.js';
 import { emit } from './events.js';
@@ -30,7 +30,7 @@ export function setupInput(canvas) {
     if (S.state === 'menu' && e.code === 'KeyT') { audio(); lock(); hideOverlay(); loadLevel(0, 'test'); return; }   // hidden: sandbox test levels
     if (e.code === 'KeyM' && S.state === 'play') { openMenu(); return; }
     if (S.state !== 'play' && S.state !== 'won') return;
-    if (e.code === 'KeyQ' || e.code === 'KeyE') S.wantSnap = true;
+    if (S.playerMode !== 'two' && (e.code === 'KeyQ' || e.code === 'KeyE')) S.wantSnap = true;
     if (e.code === 'Space') S.jumpBuffer = 0.12;
     if (e.code === 'KeyR') loadLevel(S.levelIdx, undefined, !e.shiftKey && Boolean(S.checkpoint));
     const n = parseInt(e.key, 10);
@@ -39,12 +39,14 @@ export function setupInput(canvas) {
     if (e.code === 'BracketLeft') { loadLevel((S.levelIdx - 1 + levels.length) % levels.length); return; }
     if (!S.keys.has('KeyL') && !S.keys.has('KeyT')) {
       if (S.levelPack === 'main') {
-        let msg = '';
-        if (n === 1 && S.levelIdx >= 0) msg = toggleTemporalAnchor();
-        else if (n === 2 && S.levelIdx >= 1) msg = stepSpatialDesync();
-        else if (n === 3 && S.levelIdx >= 2) msg = toggleUnderclock();
-        else if (n === 4 && S.levelIdx >= 3) msg = toggleInvincible();
-        if (msg) banner(msg, 900);
+        if (S.playerMode !== 'two') {
+          let msg = '';
+          if (n === 1 && S.levelIdx >= 0) msg = toggleTemporalAnchor();
+          else if (n === 2 && S.levelIdx >= 1) msg = stepSpatialDesync();
+          else if (n === 3 && S.levelIdx >= 2) msg = toggleUnderclock();
+          else if (n === 4 && S.levelIdx >= 3) msg = toggleInvincible();
+          if (msg) banner(msg, 900);
+        }
       } else if (n >= 1 && n <= levels.length) {
         loadLevel(n - 1);
       }
@@ -58,7 +60,7 @@ export function setupInput(canvas) {
     if (S.bossPopup) { emit('bossPopupDismiss'); return; }
     if (S.state !== 'play') return;
     if (locked()) {
-      S.wantSnap = true;
+      if (S.playerMode !== 'two') S.wantSnap = true;
     } else if (e.button === 0) lock();
   });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -69,17 +71,19 @@ export function setupInput(canvas) {
     S.pitch = Math.max(-0.25, Math.min(1.2, S.pitch + e.movementY * 0.0012));
   });
 
-  const startPack = (pack) => (e) => {
+  const startMode = (mode) => (e) => {
     e.stopPropagation();
-    audio(); lock(); hideOverlay();
-    loadLevel(0, pack);
+    audio();
+    if (mode === 'single') lock();
+    hideOverlay();
+    setPlayerMode(mode);
+    loadLevel(0, 'main');
   };
-  $('btnMain')?.addEventListener('click', startPack('main'));
-  $('btnTest')?.addEventListener('click', startPack('test'));
+  $('btnSingle')?.addEventListener('click', startMode('single'));
+  $('btnTwo')?.addEventListener('click', startMode('two'));
 
-  // click anywhere on the start screen to play the main levels; the end screen restarts them
+  // end screen restarts in the current mode; menu requires picking Single or Two Player
   $('overlay').addEventListener('click', () => {
-    if (S.state === 'menu') { audio(); lock(); hideOverlay(); loadLevel(0, 'main'); return; }
     if (S.state !== 'end') return;
     audio(); lock(); hideOverlay();
     loadLevel(0);

@@ -3,6 +3,7 @@
 if (typeof history !== 'undefined' && typeof location !== 'undefined' && location.search) {
   history.replaceState(null, '', location.pathname);
 }
+import { S } from '../state.js';
 import { on } from '../events.js';
 import {
   DESYNC_COLORS, getDesyncState, setDesync, triggerSnap, resetDesync,
@@ -44,6 +45,16 @@ bus.onMessage(msg => {
       return;
     }
     hasRemote = true;
+    if (S.playerMode !== 'two' && msg.line.trim().toLowerCase() !== 'status') {
+      bus.send({
+        type: 'result',
+        from: msg.from,
+        ok: false,
+        error: 'SINGLE_PLAYER_MODE :: Switch game to TWO PLAYER mode to use console abilities.',
+        state: getDesyncState(),
+      });
+      return;
+    }
     const res = runner.execute(msg.line, desyncApi);
     const state = res.state || getDesyncState();
     bus.send({ type: 'result', from: msg.from, ...res, state });
@@ -58,6 +69,14 @@ on('snap', () => broadcastState());
 broadcastState({ boot: true });
 
 const openBtn = document.getElementById('openP2');
+let copyBtn = null;
+function syncP2Controls() {
+  const show = S.playerMode === 'two';
+  if (openBtn) openBtn.style.display = show ? '' : 'none';
+  if (copyBtn) copyBtn.style.display = show ? '' : 'none';
+}
+on('modeChange', () => { syncP2Controls(); broadcastState(); });
+syncP2Controls();
 if (openBtn) {
   openBtn.addEventListener('click', () => {
     window.open('cli.html', 'oos-p2-cli', 'popup,width=600,height=680');
@@ -67,7 +86,7 @@ if (openBtn) {
     const TUNNEL_URL_RE = /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com\/cli\.html\?key=[A-Za-z0-9_-]{16,128}$/;
     const LOCAL_URL_RE = /^http:\/\/127\.0\.0\.1:[0-9]{1,5}\/cli\.html\?key=[A-Za-z0-9_-]{16,128}$/;
 
-    const copyBtn = document.createElement('button');
+    copyBtn = document.createElement('button');
     copyBtn.id = 'copyP2Invite';
     copyBtn.type = 'button';
     copyBtn.disabled = true;
@@ -88,6 +107,7 @@ if (openBtn) {
       opacity: '0.7',
     });
     openBtn.insertAdjacentElement('afterend', copyBtn);
+    syncP2Controls();
 
     let activeUrl = null;
     let idleLabel = 'COPY P2 LINK';
