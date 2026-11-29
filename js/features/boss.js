@@ -251,9 +251,9 @@ function makeOctagonFloorMesh(innerR, outerR, height, colorHex, rimHex) {
 
 // A very rare glitch: 1 in EGG_CHANCE spawned robots flashes a face over its head for EGG_TIME seconds, once.
 // Short and rare enough that people will swear they imagined it. Silently disabled if the image is missing.
-// (Testing: set window.__oosEggChance = 1 in the console.)
-const EGG_CHANCE = 1 / 1000, EGG_TIME = 0.2, EGG_IMG = 'media/bot_decal_07.jpg';
-let eggTex = null;
+// At most once per page load. (Testing: set window.__oosEggChance = 1 in the console, then reload to re-arm.)
+const EGG_CHANCE = 1 / 1000, EGG_TIME = 0.1, EGG_IMG = 'media/bot_decal_07.jpg';
+let eggTex = null, eggUsed = false;   // at most once per page load, ever
 new THREE.TextureLoader().load(EGG_IMG, t => { t.colorSpace = THREE.SRGBColorSpace; eggTex = t; }, undefined, () => {});
 const eggTmp = new THREE.Vector3();
 
@@ -295,7 +295,7 @@ function spawnBot(x, y, z, hp = 2, minOctR = 0, maxOctR = 4.6) {
     attackTimer: 0, attackCd: 0.9,
     hitTimer: 0, deadTimer: 0, dead: false,
     art,
-    egg: Math.random() < (window.__oosEggChance ?? EGG_CHANCE) ? { at: 0.5 + Math.random() * 2.5, t: 0, mesh: null } : null,
+    egg: !eggUsed && Math.random() < (window.__oosEggChance ?? EGG_CHANCE) ? (eggUsed = true, { at: 0.5 + Math.random() * 2.5, t: 0, mesh: null }) : null,
   };
   bots.push(bot);
   return bot;

@@ -50,7 +50,7 @@ TUNNEL_ORIGIN_RE = re.compile(
 )
 
 ALLOWED_EXACT = {"/index-3d.html", "/cli.html"}
-ALLOWED_PREFIX_PARTS = {"js", "css", "art"}
+ALLOWED_PREFIX_PARTS = {"js", "css", "art", "media"}
 ALLOWED_TYPES = {"hello", "cmd", "result", "state"}
 P2_ALLOWED_TYPES = {"hello", "cmd"}
 P2_EXACT_STATIC = {"/cli.html", "/css/cli.css"}
