@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { S } from '../state.js';
 import { $ } from '../util.js';
 import { on, emit } from '../events.js';
-import { STEP, HALF_W } from '../config.js';
+import { STEP, HALF_W, HEIGHT } from '../config.js';
 import { addArt, removeArt } from '../art.js';
 import { camera } from '../scene.js';
 import { damage, heal, MAX_HP } from '../health.js';
@@ -67,6 +67,7 @@ let bossArt = null;
 let bossAnim = 'idle';
 let bossAnimTime = 0;
 let bossCharge = 0;
+let bossLaunchCd = 0;
 let bots = [];
 let botSpawnTimer = BOT_SPAWN_INTERVAL;
 
@@ -155,6 +156,7 @@ function cleanup() {
   bossAnim = 'idle';
   bossAnimTime = 0;
   bossCharge = 0;
+  bossLaunchCd = 0;
   botSpawnTimer = BOT_SPAWN_INTERVAL;
   attackCooldown = 1.6;
   attackIndex = 0;
@@ -1049,6 +1051,27 @@ function tickButtonPairs(dt) {
   }
 }
 
+function tickBossContact(dt) {
+  bossLaunchCd = Math.max(0, bossLaunchCd - dt);
+  if (!bossSolid || bossLaunchCd > 0) return;
+  const { pos } = S;
+  const pad = HALF_W + 0.16;
+  if (pos.x < bossSolid.min.x - pad || pos.x > bossSolid.max.x + pad ||
+      pos.z < bossSolid.min.z - pad || pos.z > bossSolid.max.z + pad ||
+      pos.y >= bossSolid.max.y || pos.y + HEIGHT <= bossSolid.min.y) return;
+
+  const r = Math.hypot(pos.x, pos.z);
+  const rx = r > 0.05 ? pos.x / r : 0;
+  const rz = r > 0.05 ? pos.z / r : 1;
+  S.vel.set(rx * 6.0, 7.6, rz * 6.0);
+  S.grounded = false;
+  S.launchUntil = S.simTime + 0.45;
+  bossLaunchCd = 0.45;
+  S.shake = Math.max(S.shake, 0.25);
+  spawnBurst(pos.x, pos.y + 0.9, pos.z, 0.45);
+  sfxSnap();
+}
+
 on('levelStart', ({ level }) => {
   cleanup();
   if (!level.boss || level.boss.kind !== 'cyber_cube_arena') return;
@@ -1124,6 +1147,7 @@ on('step', () => {
 
   if (stage === 'fold_arena') {
     bossAnimTime += DT;
+    tickBossContact(DT);
     const p = Math.min(1, stageTimer / RING_DROP_DUR);
     const ease = 1 - Math.pow(1 - p, 3);
     if (ringGroup) {
@@ -1145,6 +1169,7 @@ on('step', () => {
 
   if (stage === 'boss_fight') {
     bossAnimTime += DT;
+    tickBossContact(DT);
     tickButtonPairs(DT);
     if (stage !== 'boss_fight') return;
     botSpawnTimer -= DT;

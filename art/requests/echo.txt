@@ -1,4 +1,4 @@
-STATUS: DONE
+STATUS: PENDING
 ASSET: art/assets/echo.js
 BOUNDS: [0.6, 1.8, 0.6]
 PIVOT: bottom_center
@@ -15,3 +15,6 @@ NOTES: Same state fields as before (anim, animTime, speed, opacity). Keep corrup
 REVISION 2026-11-28 (3): Terrain foot-stepping IK on bumpy ground (contract §9).
 ANIMATIONS: step_ik (blend): same terrain foot-IK adaptation using state.footOffsetL, state.footOffsetR, state.groundSlope so the echo steps on bumpy low-poly terrain cleanly too.
 NOTES: Game writes state = { anim, animTime, speed, opacity, footOffsetL, footOffsetR, groundSlope } every frame. Keep cyber hologram look, opacity multiplication, and corruption magenta/jitter on top!
+REVISION 2026-11-29: Expressive airborne arms (driven by state.vy) & stun compatibility.
+ANIMATIONS: jump, fall, stun: share the updated dynamic velocity-driven airborne arm motion from state.vy (arms accelerating overhead during fast falls instead of freezing statically, active counter-balance through apex) and support state.anim = "stun" / state.stunned cleanly via createRunnerAnimator in art/materials.js.
+NOTES: Game now writes state = { anim, animTime, speed, vy, stunned, opacity, footOffsetL, footOffsetR, groundSlope } every frame (vy/stunned default 0/false). Keep opacity multiplication and corruption magenta/jitter on top.

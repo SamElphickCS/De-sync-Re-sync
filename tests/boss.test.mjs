@@ -297,6 +297,15 @@ assert.ok(Math.abs(S.pos.x - stunStartX) < 0.25, 'player movement halted during 
 stepSec(0.35);
 assert.ok(S.simTime >= S.stunUntil, 'damage stun clears cleanly after brief duration');
 
+// Touching the boss launches the player outward and upward inside the lower octagon
+S.pos.set(2.35, 0, 0);
+S.vel.set(0, 0, 0);
+S.grounded = true;
+physStep(STEP);
+assert.ok(S.vel.x > 5.0 && S.vel.y > 5.0 && !S.grounded, 'touching boss launches player outward and upward');
+stepSec(1.2);
+assert.ok(Math.abs(S.pos.x) < 9.0 && Math.abs(S.pos.z) < 9.0, 'boss launch lands safely inside lower octagon');
+
 // 7. Lock all 4 quadrant pairs -> victory -> automatic win()
 hits.length = 0;
 deaths = 0;

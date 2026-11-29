@@ -14,8 +14,9 @@ let playerIdleTime = 0;
 export function overrideEchoAnim(name) { echoOverride = name; }
 export function overridePlayerAnim(name) { playerOverride = name; }
 
-function choose(t, { grounded, vy, speed, snapped }) {
+function choose(t, { grounded, vy, speed, snapped, stunned }) {
   if (snapped) return 'snap';
+  if (stunned) return 'stun';
   if (!grounded) return vy > 0.5 ? 'jump' : 'fall';
   if (t.anim === 'jump' || t.anim === 'fall') return 'land';
   if (t.anim === 'land' && t.animTime < 0.15) return 'land';
@@ -25,14 +26,14 @@ function choose(t, { grounded, vy, speed, snapped }) {
 function step(t, want, dt, hold) {
   if (want === t.anim) { t.animTime += dt; t.candidate = want; t.candidateTime = 0; return; }
   if (want === t.candidate) t.candidateTime += dt; else { t.candidate = want; t.candidateTime = 0; }
-  // jumps, snaps, landings and victory switch immediately; everything else must persist for `hold` seconds
-  if (want === 'jump' || want === 'snap' || want === 'land' || want === 'victory' || t.candidateTime >= hold) { t.anim = want; t.animTime = 0; }
+  // jumps, snaps, landings, stuns and victory switch immediately; everything else must persist for `hold` seconds
+  if (want === 'jump' || want === 'snap' || want === 'land' || want === 'stun' || want === 'victory' || t.candidateTime >= hold) { t.anim = want; t.animTime = 0; }
   else t.animTime += dt;
 }
 
-function write(art, t, speed) {
+function write(art, t, speed, vy = 0, stunned = false) {
   const s = art.userData.state;
-  s.anim = t.anim; s.animTime = t.animTime; s.speed = speed;
+  s.anim = t.anim; s.animTime = t.animTime; s.speed = speed; s.vy = vy; s.stunned = Boolean(stunned);
 }
 
 const clampVal = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -64,24 +65,25 @@ export function updateAnimations(dt) {
   const playing = S.state === 'play' || S.state === 'won';
 
   const pSpeed = Math.hypot(S.vel.x, S.vel.z);
+  const pStunned = playing && S.simTime < (S.stunUntil ?? -1);
   const sinceSnap = S.lastSnap < 0 ? Infinity : S.simTime - S.lastSnap;
-  if (playing && S.grounded && pSpeed <= 0.5 && !playerOverride && sinceSnap >= 0.3) {
+  if (playing && S.grounded && pSpeed <= 0.5 && !playerOverride && !pStunned && sinceSnap >= 0.3) {
     playerIdleTime += dt;
   } else {
     playerIdleTime = 0;
   }
-  let pWant = playerOverride || (playing ? choose(playerT, { grounded: S.grounded, vy: S.vel.y, speed: pSpeed, snapped: sinceSnap < 0.3 }) : 'idle');
+  let pWant = playerOverride || (playing ? choose(playerT, { grounded: S.grounded, vy: S.vel.y, speed: pSpeed, snapped: sinceSnap < 0.3, stunned: pStunned }) : 'idle');
   if (pWant === 'idle' && playerIdleTime >= 4.0) pWant = 'bored';
   step(playerT, pWant, dt, 0.05);
-  write(playerArt, playerT, playerOverride === 'run' ? 6 : pSpeed);
+  write(playerArt, playerT, playerOverride === 'run' ? 6 : pSpeed, S.vel.y, pStunned);
   S.groundBumpY = updateTerrainIK(playerArt, S.pos.x, S.pos.y, S.pos.z, player.rotation.y, S.grounded);
   playerOverride = null;
 
   const e = S.echo, eSpeed = Math.hypot(e.vx, e.vz);
   const eGrounded = Math.abs(e.vy) < 0.05;
-  const want = echoOverride || (playing ? choose(echoT, { grounded: eGrounded, vy: e.vy, speed: eSpeed, snapped: false }) : 'idle');
+  const want = echoOverride || (playing ? choose(echoT, { grounded: eGrounded, vy: e.vy, speed: eSpeed, snapped: false, stunned: false }) : 'idle');
   step(echoT, want, dt, 0.08);
-  write(echoArt, echoT, echoOverride === 'sprint' ? 10 : eSpeed);
+  write(echoArt, echoT, echoOverride === 'sprint' ? 10 : eSpeed, e.vy, false);
   S.echoBumpY = updateTerrainIK(echoArt, e.x, e.y, e.z, ghost.rotation.y, eGrounded);
   echoOverride = null;     // must be re-requested every frame
 }
