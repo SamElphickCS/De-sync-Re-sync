@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { S } from '../state.js';
 import { $ } from '../util.js';
-import { on } from '../events.js';
+import { on, emit } from '../events.js';
 import { STEP, HALF_W } from '../config.js';
 import { addArt, removeArt } from '../art.js';
 import { player, camera } from '../scene.js';
@@ -143,6 +143,7 @@ function cleanup() {
   attackIndex = 0;
   S.hasSword = false;
   S.bossStatus = '';
+  emit('bossHide');
 }
 
 on('levelUnload', cleanup);
@@ -411,6 +412,7 @@ function resolveSwordStrike() {
     const dist = Math.hypot(pos.x, pos.z);
     if (dist < 4.8 && pos.y < 1.5) {
       stage = 'victory';
+      emit('bossDeath', { x: 0, y: 0, z: 0 });
       swordFinT = 0.6;
       setBossAnim('defeated');
       if (bossArt) bossArt.userData.state.hpRatio = 0;
@@ -577,6 +579,7 @@ function transitionToBossArena() {
   S.glitch = 0.9;
   $('hint').innerHTML = '<b>BOSS ARENA!</b> Use green jump pads to reach the upper ring. Lock all <b>4 button pairs</b> simultaneously with <b>[1] TEMPORAL</b> — survive cage (<b>[3]</b>) &amp; quadrant (<b>[2]</b>) attacks!';
   S.bossStatus = '<span class="locked">KERNEL CORE ONLINE · PAIRS 0/4</span>';
+  emit('bossShow', { name: 'KERNEL CORE' });
 }
 
 function startNextAttack() {
@@ -798,8 +801,8 @@ function tickButtonPairs() {
     for (const btn of pair.buttons) {
       const pHit = Math.hypot(pos.x - btn.x, pos.z - btn.z) < 1.15 && Math.abs(pos.y - ringY) < 1.1;
       const eHit = temporal && Math.hypot(echo.x - btn.x, echo.z - btn.z) < 1.15 && Math.abs(echo.y - ringY) < 1.1;
-      if (pHit) btn.playerLitUntil = S.simTime + 0.55;
-      if (eHit) btn.echoLitUntil = S.simTime + 0.55;
+      if (pHit) btn.playerLitUntil = S.simTime + 1.0;    // was 0.55: you + echo no longer need near-frame-perfect sync
+      if (eHit) btn.echoLitUntil = S.simTime + 1.0;
       const isLit = pHit || eHit || S.simTime < btn.playerLitUntil || S.simTime < btn.echoLitUntil;
       btn.art.userData.state.pressed = isLit;
       if (pHit && S.simTime > btn.echoLitUntil) litPartnerNotice = true;
@@ -813,6 +816,7 @@ function tickButtonPairs() {
     if (simultaneous) {
       pair.locked = true;
       lockedPairs++;
+      emit('bossHit', { hp: (5 - lockedPairs) / 5, pairs: lockedPairs });
       sfxSnap();
       S.glitch = 0.85;
       setBossAnim('hit');
@@ -1013,6 +1017,7 @@ on('step', () => {
     bossAnimTime += DT;
     if (stageTimer >= 0.72) {
       stage = 'boss_down';
+      emit('bossVulnerable');
       stageTimer = 0;
       S.bossStatus = '<span class="open">BOSS DOWN · STRIKE WITH SWORD!</span>';
       $('hint').innerHTML = '<b>BOSS DOWN!</b> Walk up and finish it with your cyber sword (<b>CLICK / F</b>)!';

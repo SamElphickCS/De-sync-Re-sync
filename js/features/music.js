@@ -27,6 +27,12 @@ async function load(ctx) {
 }
 
 on('key', ({ code }) => { if (code === 'KeyB') enabled = !enabled; });
+// the boss death sequence wants dead silence, not a fade
+on('musicCut', () => {
+  if (!source || !ctxRef) return;
+  gain.gain.cancelScheduledValues(ctxRef.currentTime); gain.gain.setValueAtTime(0, ctxRef.currentTime);
+  source.stop(); source.disconnect(); source = null;
+});
 
 export function tick() {
   const { ctx } = getAudio();
