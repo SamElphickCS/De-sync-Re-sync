@@ -8,8 +8,9 @@ import { sampleGroundHeight } from './physics.js';
 // A tracker smooths out one-frame blips (e.g. the echo's vy crossing 0 at the top of a jump).
 function tracker() { return { anim: 'idle', animTime: 0, candidate: 'idle', candidateTime: 0 }; }
 const playerT = tracker(), echoT = tracker();
-let echoOverride = null;     // e.g. 'dance' while the echo taunts (set by features/taunts.js each frame)
+let echoOverride = null;     // e.g. 'smug' during death replays (set by features/replays.js each frame)
 let playerOverride = null;   // e.g. 'victory' during portal exit (set by features/portal.js each frame)
+let playerIdleTime = 0;
 export function overrideEchoAnim(name) { echoOverride = name; }
 export function overridePlayerAnim(name) { playerOverride = name; }
 
@@ -64,7 +65,13 @@ export function updateAnimations(dt) {
 
   const pSpeed = Math.hypot(S.vel.x, S.vel.z);
   const sinceSnap = S.lastSnap < 0 ? Infinity : S.simTime - S.lastSnap;
-  const pWant = playerOverride || (playing ? choose(playerT, { grounded: S.grounded, vy: S.vel.y, speed: pSpeed, snapped: sinceSnap < 0.3 }) : 'idle');
+  if (playing && S.grounded && pSpeed <= 0.5 && !playerOverride && sinceSnap >= 0.3) {
+    playerIdleTime += dt;
+  } else {
+    playerIdleTime = 0;
+  }
+  let pWant = playerOverride || (playing ? choose(playerT, { grounded: S.grounded, vy: S.vel.y, speed: pSpeed, snapped: sinceSnap < 0.3 }) : 'idle');
+  if (pWant === 'idle' && playerIdleTime >= 4.0) pWant = 'bored';
   step(playerT, pWant, dt, 0.05);
   write(playerArt, playerT, playerOverride === 'run' ? 6 : pSpeed);
   S.groundBumpY = updateTerrainIK(playerArt, S.pos.x, S.pos.y, S.pos.z, player.rotation.y, S.grounded);

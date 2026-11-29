@@ -3,22 +3,23 @@
     font-family: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace; color:var(--fg); }
   canvas { display:block; }
   #hud { position:fixed; inset:0; pointer-events:none; }
-  #title { position:absolute; top:16px; left:16px; max-width:480px; }
+  #title { display:none; }
   #title h1 { margin:0; font-size:22px; letter-spacing:.18em; }
   #delay { color:var(--cyan); font-size:13px; margin-top:4px; letter-spacing:.15em; }
   #hint { margin:8px 0 0; font-size:13px; line-height:1.5; opacity:.85; }
   #hint b { color:var(--cyan); }
-  #doors { position:absolute; top:16px; right:16px; text-align:right; font-size:13px; line-height:1.7; letter-spacing:.1em; }
+  #doors { display:none; }
   #doors .open { color:var(--green); } #doors .locked { color:var(--pink); }
-  #buffer { position:absolute; bottom:22px; left:50%; transform:translateX(-50%); width:360px; max-width:calc(100% - 32px);
-    text-align:center; font-size:12px; letter-spacing:.2em; }
-  .bar { height:8px; border:1px solid var(--cyan); margin:6px 0 10px; }
+  #buffer { position:absolute; bottom:50px; left:50%; transform:translateX(-50%); width:360px; max-width:calc(100% - 32px);
+    text-align:center; font-size:12px; letter-spacing:.2em; display:none; }
+  #bufLabel { display:none; }
+  .bar { height:8px; border:1px solid #d946ef; margin:6px 0 10px; }
   .bar > div { height:100%; width:0; }
-  #barfill { background:var(--cyan); box-shadow:0 0 12px var(--cyan); }
-  #dbar { border-color:var(--pink); height:5px; }
-  #dbarfill { background:var(--pink); box-shadow:0 0 12px var(--pink); }
-  #desyncLabel { color:var(--pink); }
-  #keys { opacity:.6; font-size:11px; }
+  #barfill { background:#d946ef; box-shadow:0 0 12px #d946ef; }
+  #dbar, #desyncLabel, #keys { display:none; }
+  #stageTag { position:fixed; right:20px; bottom:20px; text-align:right; font-size:15px; letter-spacing:.22em;
+    color:var(--fg); text-shadow:0 0 12px rgba(0,240,255,.35); pointer-events:none; opacity:0; transition:opacity 1s ease; }
+  #stageTag.show { opacity:.9; transition:opacity .25s ease; }
   #echoWarn { position:absolute; top:30%; left:0; right:0; text-align:center; color:var(--pink); font-size:18px;
     letter-spacing:.4em; opacity:0; }
   #echoWarn.on { animation:blink .25s infinite steps(2); opacity:1; }

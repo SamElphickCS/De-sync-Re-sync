@@ -12,6 +12,9 @@ export function audio() {
   if (actx && actx.state === 'suspended') actx.resume();
 }
 
+// shared context/noise for other synths (e.g. the boss music); null until the first user gesture
+export const getAudio = () => ({ ctx: actx, noise: noiseBuf });
+
 export function tone(f0, f1, dur, type = 'square', vol = 0.1, delay = 0) {
   if (!actx) return;
   const t = actx.currentTime + delay, o = actx.createOscillator(), g = actx.createGain();

@@ -249,10 +249,11 @@ function makeOctagonFloorMesh(innerR, outerR, height, colorHex, rimHex) {
   return g;
 }
 
-// A very rare glitch: 1 in EGG_CHANCE spawned robots flashes a face over its head for EGG_TIME seconds, once.
-// Short and rare enough that people will swear they imagined it. Silently disabled if the image is missing.
-// (Testing: set window.__oosEggChance = 1 in the console.)
-const EGG_CHANCE = 1 / 1000, EGG_TIME = 0.2, EGG_IMG = 'media/bot_decal_07.jpg';
+// A rare glitch: while robots are on the field, a random one flashes a face over its head for EGG_TIME seconds,
+// on average once every EGG_MEAN_INTERVAL seconds (random/Poisson, so it can't be timed). Short enough that people
+// will swear they imagined it. Silently disabled if the image is missing.
+// (Testing: set window.__oosEggInterval = 1 in the console to make it near-constant.)
+const EGG_MEAN_INTERVAL = 100, EGG_TIME = 0.1, EGG_IMG = 'media/bot_decal_07.jpg';
 let eggTex = null;
 new THREE.TextureLoader().load(EGG_IMG, t => { t.colorSpace = THREE.SRGBColorSpace; eggTex = t; }, undefined, () => {});
 const eggTmp = new THREE.Vector3();
@@ -295,13 +296,22 @@ function spawnBot(x, y, z, hp = 2, minOctR = 0, maxOctR = 4.6) {
     attackTimer: 0, attackCd: 0.9,
     hitTimer: 0, deadTimer: 0, dead: false,
     art,
-    egg: Math.random() < (window.__oosEggChance ?? EGG_CHANCE) ? { at: 0.5 + Math.random() * 2.5, t: 0, mesh: null } : null,
+    egg: null,
   };
   bots.push(bot);
   return bot;
 }
 
+function maybeTriggerEgg(dt) {
+  const alive = bots.filter(b => !b.dead);
+  if (!alive.length || alive.some(b => b.egg)) return;
+  if (Math.random() < dt / (window.__oosEggInterval ?? EGG_MEAN_INTERVAL)) {
+    alive[Math.floor(Math.random() * alive.length)].egg = { at: 0, t: 0, mesh: null };
+  }
+}
+
 function tickBots(dt) {
+  maybeTriggerEgg(dt);
   const { pos } = S;
   for (let i = bots.length - 1; i >= 0; i--) {
     const b = bots[i];
@@ -1014,6 +1024,15 @@ on('step', () => {
     bossAnimTime += DT;
   }
 });
+
+// 0 = silent, 1 = duel, 2 = boss fight, 3 = finale / last pair (read by features/music.js)
+export function musicIntensity() {
+  if (!cfg) return 0;
+  if (stage === 'duel') return 1;
+  if (stage === 'fold_arena' || stage === 'boss_fight') return lockedPairs >= 3 ? 3 : 2;
+  if (stage === 'finale_lower' || stage === 'finale_bridge' || stage === 'boss_down') return 3;
+  return 0;   // intro, unfolding, victory
+}
 
 export function tick(dt, t) {
   if (!cfg) return;
