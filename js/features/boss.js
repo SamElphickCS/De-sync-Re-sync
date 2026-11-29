@@ -1042,6 +1042,7 @@ function tickButtonPairs(dt) {
       S.bossStatus = `<span class="open">QUADRANTS ${pairsLocked}/4 CLEARED</span>`;
     } else {
       clearActiveAttack();
+      bots.forEach((bot, i) => { if (!bot.dead) emit('bossBot', { kind: 'die', x: bot.x, y: bot.y, z: bot.z, wipe: i }); });
       for (const bot of bots) { removeEgg(bot); removeArt(bot.art); }
       bots = [];
       setBossAnim('defeated');

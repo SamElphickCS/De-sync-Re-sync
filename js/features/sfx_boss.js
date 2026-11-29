@@ -59,7 +59,7 @@ on('bossRing', ({ kind }) => {
 });
 
 // ---------------- robots and drones ----------------
-on('bossBot', ({ kind, x, y, z }) => {
+on('bossBot', ({ kind, x, y, z, wipe }) => {
   if (!live()) return;
   const pos = [x, y + 0.8, z];
   if (kind === 'spawn') {
@@ -68,8 +68,10 @@ on('bossBot', ({ kind, x, y, z }) => {
     play('laser.small', { vol: 0.35, pos, maxDist: 25 });
     play('zap', { vol: 0.2, delay: 0.3, pos, maxDist: 25 });
   } else if (kind === 'die') {
-    play('explosion', { vol: 0.4, rate: 1.2, pos, maxDist: 30 });
-    play('break.glass', { vol: 0.3, delay: 0.05, pos, maxDist: 30 });
+    // a wipe (every robot destroyed at once when the fight ends) is staggered and a bit quieter
+    const d = wipe === undefined ? 0 : 0.12 + wipe * 0.09, v = wipe === undefined ? 1 : 0.7;
+    play('explosion', { vol: 0.4 * v, rate: 1.2, delay: d, pos, maxDist: 30 });
+    play('break.glass', { vol: 0.3 * v, delay: d + 0.05, pos, maxDist: 30 });
   }
 });
 
@@ -94,6 +96,19 @@ on('bossLaunch', ({ x, y, z }) => {
   play('thruster', { vol: 0.4, rate: 1.3, duration: 0.5 });
   play('ui.glitch', { vol: 0.3, delay: 0.05 });
 });
+
+// ---------------- damage stun (js/health.js sets S.stunUntil on every hit) ----------------
+let stunned = false;
+on('hurt', () => {
+  if (!live() || !(S.simTime < (S.stunUntil ?? -1))) return;
+  stunned = true;
+  play('tone.down', { vol: 0.22, rate: 0.7, delay: 0.08 });          // dazed "wobble"
+  play('engine.low', { vol: 0.12, rate: 2.4, duration: 0.35, delay: 0.05 });
+});
+function tickStun() {
+  if (stunned && !(S.simTime < (S.stunUntil ?? -1))) { stunned = false; if (live()) play('ui.pluck', { vol: 0.18, rate: 1.2 }); }   // back in control
+}
+on('levelStart', () => { stunned = false; });
 
 // ---------------- boss hurt / heal ----------------
 on('bossHit', ({ buttons = 1, total = 4 }) => {
@@ -200,6 +215,7 @@ function fenceHum() {
 }
 
 export function tick() {
+  tickStun();
   const v = bossView();
   if (!v.active || !live()) {
     if (ringLoop || fenceLoop || cageLoop || botLoops.length) stopLoops(0.2);
