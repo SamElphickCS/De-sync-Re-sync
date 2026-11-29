@@ -1,6 +1,6 @@
 // Level 4: Kernel Panic — cyber-themed cube-folding boss encounter.
-// Starts as a 3x3 cube island with a cyber sword, folds out to 5x5 for a 1v1 duel,
-// then unfolds into a two-tier octagonal boss arena!
+// Starts as a 3x3 cube island with a cyber sword, folds out to 9x9 for a fight against 3 robots,
+// then the upper octagon ring falls out of the sky and the boss rises (see js/features/boss.js).
 export default {
   name: '04 // KERNEL PANIC',
   theme: null,
@@ -15,9 +15,10 @@ export default {
     kind: 'cyber_cube_arena',
     cubeSize: 2.0,
     cubeHeight: 2.0,
-    innerR: 8.5,          // lower deck (was 5.5)
-    ringInnerR: 10.5,     // keep the moat 2 m wide so the finale bridge spans it
-    ringOuterR: 18,       // upper ring (was 12.5)
-    ringY: 5.5,
+    squareRings: 4,       // 3x3 island unfolds by 3 rings -> 9x9 (18 m) lower deck
+    ringInnerR: 7.5,      // upper ring: inner diameter 15 m
+    ringOuterR: 12.5,     //             outer diameter 25 m
+    ringY: 2.6,           // top of the ring: reachable with the [2] spatial slingshot (peaks ~3.6-3.9 m)
+    ringThickness: 0.6,   // thin, so you can still walk on the floor underneath its edge (2.0 m clearance)
   },
 };

@@ -1,10 +1,12 @@
 // Level 4 ("Kernel Panic") Cyber Cube-Folding Boss Encounter.
 // Stages:
 //   0) intro        — 3x3 cube island + glowing cyber_sword pickup
-//   1) fold_5x5     — perimeter cubes fold 90 deg edge-to-edge into 5x5 -> duel red enemy_bot
-//   2) fold_arena   — unfolds into 10m central octagon + elevated 15-25m upper octagon ring + jump pads + 4 button pairs
-//   3) boss_fight   — cyber cage ([3] underclock), quadrant purge ([2] spatial), sweeping laser, minion summons, [1] temporal pairs
-//   4) finale_lower -> finale_bridge -> boss_down — ring lowers, 16 moat cubes fold to bridge the gap, 1-hit sword finisher!
+//   1) fold_square  — rings of cubes fold out 90 deg edge-to-edge: 3x3 -> 9x9
+//   2) duel         — 3 red enemy_bots on the N, E and W edges; destroy them to summon the boss
+//   3) fold_arena   — the upper octagon ring (15 m / 25 m diameters) falls out of the sky onto its spot, boss rises
+//   4) boss_fight   — reach the ring with [2] spatial slingshot; laser-grid cage ([3] to phase out), quadrant purge,
+//                     sweeping laser, drone summons; lock 4 button pairs with [1] temporal
+//   5) finale_lower -> boss_down — ring lowers flush onto the floor, 1-hit sword finisher!
 import * as THREE from 'three';
 import { S } from '../state.js';
 import { $ } from '../util.js';
@@ -15,7 +17,7 @@ import { player, camera } from '../scene.js';
 import { damage } from '../health.js';
 import { banner } from '../hud.js';
 import { isInvincible } from '../desync.js';
-import { sfxSnap, sfxButton, sfxJump, sfxCorrupt } from '../audio.js';
+import { sfxSnap, sfxButton, sfxJump, sfxCorrupt, tone } from '../audio.js';
 import { octDist } from '../physics.js';
 import { createAsset as createBlock } from '../../art/assets/level_block.js';
 import { createAsset as createEchoPad } from '../../art/assets/echo_pad.js';
@@ -25,9 +27,10 @@ import { createAsset as createBurst } from '../../art/assets/snap_burst.js';
 import { createAsset as createBossMech } from '../../art/assets/boss_mech.js';
 import { createAsset as createEnemyBot } from '../../art/assets/enemy_bot.js';
 import { createAsset as createCyberSword } from '../../art/assets/cyber_sword.js';
-import { createAsset as createJumpPad } from '../../art/assets/jump_pad.js';
 
 const DT = STEP;
+const RING_DROP = 45, RING_DROP_TIME = 1.8;   // the upper ring falls this far from the sky over this long
+const RAIL_H = 1.2, RAIL_T = 0.25;             // barrier around the ring's outer edge: catches [2] slingshot overshoots
 const OCT_RSCALE = 1 / Math.cos(Math.PI / 8);
 
 let cfg = null;
@@ -39,6 +42,7 @@ let arenaGroup = null;
 let ringGroup = null;
 let lowerSolid = null;
 let ringSolid = null;
+let railSolid = null;
 let bossSolid = null;
 let foldingCubes = [];
 let cubeMap = new Map();
@@ -61,7 +65,6 @@ let bossCharge = 0;
 let bots = [];
 
 // Arena interactables
-let jumpPads = [];
 let buttonPairs = [];
 let lockedPairs = 0;
 let uplinks = [];
@@ -112,8 +115,6 @@ function cleanup() {
   bots = [];
   for (const u of uplinks) removeArt(u.art);
   uplinks = [];
-  for (const p of jumpPads) removeArt(p.art);
-  jumpPads = [];
   for (const pair of buttonPairs) {
     for (const btn of pair.buttons) {
       removeArt(btn.art);
@@ -123,6 +124,7 @@ function cleanup() {
   buttonPairs = [];
   spliceSolid(lowerSolid); lowerSolid = null;
   spliceSolid(ringSolid); ringSolid = null;
+  spliceSolid(railSolid); railSolid = null;
   spliceSolid(bossSolid); bossSolid = null;
   if (arenaGroup) { disposeGroup(arenaGroup); arenaGroup = null; }
   ringGroup = null;
@@ -459,34 +461,22 @@ function resolveSwordStrike() {
   }
 }
 
-function transitionTo5x5() {
-  stage = 'fold_5x5';
+function transitionTo5x5() {          // (name kept for history) unfolds the 3x3 island out to a 9x9 square
+  stage = 'fold_square';
   stageTimer = 0;
-  const cs = cfg.cubeSize;
-  // Fold 12 cardinal perimeter cubes from the 3x3 edge cubes (Wave 1)
-  const cardinals = [
-    [-2, -1, -1, -1], [-2, 0, -1, 0], [-2, 1, -1, 1],
-    [2, -1, 1, -1], [2, 0, 1, 0], [2, 1, 1, 1],
-    [-1, -2, -1, -1], [0, -2, 0, -1], [1, -2, 1, -1],
-    [-1, 2, -1, 1], [0, 2, 0, 1], [1, 2, 1, 1],
-  ];
-  cardinals.forEach(([tx, tz, px, pz], i) => {
-    spawnFoldingCube({
-      px: px * cs, pz: pz * cs, tx: tx * cs, tz: tz * cs,
-      delay: (i % 3) * 0.07, dur: 0.42,
-    });
-  });
-  // Fold 4 diagonal corners from the newly unfolded cardinal edge cubes (Wave 2)
-  const corners = [
-    [-2, -2, -2, -1], [2, -2, 2, -1],
-    [-2, 2, -2, 1], [2, 2, 2, 1],
-  ];
-  corners.forEach(([tx, tz, px, pz]) => {
-    spawnFoldingCube({
-      px: px * cs, pz: pz * cs, tx: tx * cs, tz: tz * cs,
-      delay: 0.48, dur: 0.42,
-    });
-  });
+  const cs = cfg.cubeSize, N = cfg.squareRings ?? 4;          // 3x3 + rings 2..4 = 9x9
+  for (let n = 2; n <= N; n++) {
+    const base = (n - 2) * 0.9;
+    for (let g = -(n - 1); g <= n - 1; g++) {
+      const edges = [[n, g, n - 1, g], [-n, g, -(n - 1), g], [g, n, g, n - 1], [g, -n, g, -(n - 1)]];
+      for (const [tx, tz, px, pz] of edges) {
+        spawnFoldingCube({ px: px * cs, pz: pz * cs, tx: tx * cs, tz: tz * cs, delay: base + (((g % 3) + 3) % 3) * 0.07, dur: 0.42 });
+      }
+    }
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      spawnFoldingCube({ px: sx * n * cs, pz: sz * (n - 1) * cs, tx: sx * n * cs, tz: sz * n * cs, delay: base + 0.48, dur: 0.42 });
+    }
+  }
   sfxSnap();
   $('hint').innerHTML = 'Arena expanding... Prepare for combat! Use <b>CLICK / F</b> to swing your sword.';
   S.bossStatus = '<span class="locked">ARENA UNFOLDING</span>';
@@ -495,54 +485,19 @@ function transitionTo5x5() {
 function transitionToBossArena() {
   stage = 'fold_arena';
   stageTimer = 0;
-  const { innerR, ringInnerR, ringOuterR, ringY, cubeSize } = cfg;
+  const { ringInnerR, ringOuterR, ringY } = cfg;
+  const th = cfg.ringThickness ?? 0.6;
 
-  // Lower central octagon plate + neon rim (extends cleanly around the 5x5 grid)
-  const lowerOct = makeOctagonFloorMesh(0, innerR, cfg.cubeHeight, 0x0e1420, 0x00f0ff);
-  arenaGroup.add(lowerOct);
-  spliceSolid(lowerSolid);
-  lowerSolid = {
-    min: new THREE.Vector3(-innerR, -cfg.cubeHeight, -innerR),
-    max: new THREE.Vector3(innerR, 0, innerR),
-    oct: { cx: 0, cz: 0, innerR: 0, outerR: innerR },
-  };
-  S.solids.push(lowerSolid);
-
-  // Upper octagon ring visual + folding reveal
+  // Upper octagon ring: starts high in the sky and slams down onto its spot (see the 'fold_arena' step)
   ringGroup = new THREE.Group();
-  ringGroup.position.y = ringY;
-  ringGroup.scale.set(0.35, 0.35, 0.35);
+  ringGroup.position.y = ringY + RING_DROP;
   arenaGroup.add(ringGroup);
-  ringGroup.add(makeOctagonFloorMesh(ringInnerR, ringOuterR, 1.8, 0x101828, 0x00f0ff));
-
-  // Unfold cardinal edge cubes along the upper ring top for extra cube-fold flair
-  const foldDirs = [
-    [0, -1], [1, 0], [0, 1], [-1, 0],
-    [0.707, -0.707], [0.707, 0.707], [-0.707, 0.707], [-0.707, -0.707],
-  ];
-  foldDirs.forEach(([ex, ez], idx) => {
-    spawnFoldingCube({
-      px: ex * (innerR - 0.5), pz: ez * (innerR - 0.5), tx: ex * (ringInnerR + 1.1), tz: ez * (ringInnerR + 1.1),
-      yTop: ringY, width: cubeSize, height: 1.8, depth: cubeSize,
-      stepDist: ringInnerR + 1.6 - innerR, delay: 0.1 + idx * 0.06, dur: 0.5, parent: arenaGroup,
-    });
-  });
-
-  ringSolid = {
-    min: new THREE.Vector3(-ringOuterR, ringY - 1.8, -ringOuterR),
-    max: new THREE.Vector3(ringOuterR, ringY, ringOuterR),
-    oct: { cx: 0, cz: 0, innerR: ringInnerR, outerR: ringOuterR },
-  };
-  S.solids.push(ringSolid);
-
-  // 4 jump pads on the lower central octagon
-  const padR = innerR - 2.0;
-  const padCoords = [[0, 0, -padR], [padR, 0, 0], [0, 0, padR], [-padR, 0, 0]];
-  for (const [x, y, z] of padCoords) {
-    const art = addArt(createJumpPad(), arenaGroup);
-    art.position.set(x, y, z);
-    jumpPads.push({ x, y, z, art, cd: 0 });
-  }
+  const ringMesh = makeOctagonFloorMesh(ringInnerR, ringOuterR, th, 0x101828, 0x00f0ff);
+  ringMesh.position.y = -0.03;            // a hair below its collision top: no z-fighting when it lowers onto the floor
+  ringGroup.add(ringMesh);
+  const railMesh = makeOctagonFloorMesh(ringOuterR - RAIL_T, ringOuterR, RAIL_H, 0x1a1030, 0xff0055);
+  railMesh.position.y = RAIL_H;           // extrudes downward: spans the ring top .. +RAIL_H
+  ringGroup.add(railMesh);
 
   // 4 pairs of simultaneous temporal buttons on the 4 cardinal sides of the upper octagon ring
   const midR = (ringInnerR + ringOuterR) / 2, tang = midR * 0.39;
@@ -577,7 +532,7 @@ function transitionToBossArena() {
 
   sfxSnap();
   S.glitch = 0.9;
-  $('hint').innerHTML = '<b>BOSS ARENA!</b> Use green jump pads to reach the upper ring. Lock all <b>4 button pairs</b> simultaneously with <b>[1] TEMPORAL</b> — survive cage (<b>[3]</b>) &amp; quadrant (<b>[2]</b>) attacks!';
+  $('hint').innerHTML = '<b>BOSS ARENA!</b> Use <b>[2] SPATIAL</b> to slingshot up onto the ring. Lock all <b>4 button pairs</b> with <b>[1] TEMPORAL</b> (you on one pad, your echo on the other). Escape cages with <b>[3]</b>.';
   S.bossStatus = '<span class="locked">KERNEL CORE ONLINE · PAIRS 0/4</span>';
   emit('bossShow', { name: 'KERNEL CORE' });
 }
@@ -590,7 +545,7 @@ function startNextAttack() {
 
   if (kind === 'cage') {
     setBossAnim('cage');
-    const floorY = pos.y >= 3.2 ? ringGroup.position.y : 0;
+    const floorY = pos.y >= cfg.ringY * 0.6 ? ringGroup.position.y : 0;
     let cx = pos.x, cz = pos.z;
     if (floorY === 0 && Math.hypot(cx, cz) < 3.4) {
       const len = Math.hypot(cx, cz) || 1;
@@ -605,13 +560,16 @@ function startNextAttack() {
       [cx - r - th * 0.5, cx + r + th * 0.5, floorY, floorY + h, cz + r - th * 0.5, cz + r + th * 0.5],
     ];
     const g = new THREE.Group();
-    const wallMat = new THREE.MeshBasicMaterial({ color: 0xff0055, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false });
+    const laserMat = new THREE.MeshBasicMaterial({ color: 0xff0055, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
     const warnMat = new THREE.MeshBasicMaterial({ color: 0xff0055, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false });
+    const beamGeo = new THREE.BoxGeometry(1, 1, 1), BEAM = 0.045, GAP = 0.42;
+    const beam = (x, y, z, sx, sy, sz) => { const m = new THREE.Mesh(beamGeo, laserMat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); g.add(m); };
     for (const [x0, x1, y0, y1, z0, z1] of boxes) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), wallMat);
-      m.position.set((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5);
-      g.add(m);
-      const s = { min: new THREE.Vector3(x0, y0, z0), max: new THREE.Vector3(x1, y1, z1) };
+      // a grid of laser lines in the wall's plane (visual); the wall is still solid so you need [3] to phase out
+      const cx0 = (x0 + x1) * 0.5, cz0 = (z0 + z1) * 0.5, alongX = (x1 - x0) > (z1 - z0), len = alongX ? x1 - x0 : z1 - z0;
+      for (let y = y0 + 0.15; y <= y1 + 1e-3; y += GAP) beam(cx0, y, cz0, alongX ? len : BEAM, BEAM, alongX ? BEAM : len);
+      for (let k = -len / 2; k <= len / 2 + 1e-3; k += GAP) beam(alongX ? cx0 + k : cx0, (y0 + y1) * 0.5, alongX ? cz0 : cz0 + k, BEAM, y1 - y0, BEAM);
+      const s = { min: new THREE.Vector3(x0, y0, z0), max: new THREE.Vector3(x1, y1, z1), noCamera: true };
       S.solids.push(s);
       cageSolids.push(s);
     }
@@ -619,8 +577,14 @@ function startNextAttack() {
     floorWarn.rotation.x = -Math.PI * 0.5;
     floorWarn.position.set(cx, floorY + 0.06, cz);
     g.add(floorWarn);
-    const killBeam = new THREE.Mesh(new THREE.BoxGeometry(r * 1.9, 10, r * 1.9), new THREE.MeshBasicMaterial({ color: 0xff0055, transparent: true, opacity: 0, depthWrite: false }));
-    killBeam.position.set(cx, floorY + 5, cz);
+    // kill phase: a dense grid of vertical laser beams fills the cage (killBeam.material drives their opacity)
+    const killMat = new THREE.MeshBasicMaterial({ color: 0xff3d7f, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+    const killBeam = new THREE.Group(); killBeam.material = killMat;
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) {
+      const m = new THREE.Mesh(beamGeo, killMat);
+      m.position.set(cx - r + (i + 0.5) * (2 * r / 6), floorY + 5, cz - r + (j + 0.5) * (2 * r / 6)); m.scale.set(0.07, 10, 0.07);
+      killBeam.add(m);
+    }
     g.add(killBeam);
     arenaGroup.add(g);
 
@@ -774,21 +738,7 @@ function tickAttacks(dt) {
   }
 }
 
-function tickJumpPads(dt) {
-  const { pos, vel } = S;
-  for (const jp of jumpPads) {
-    jp.cd = Math.max(0, jp.cd - dt);
-    if (jp.cd <= 0 && pos.y < 0.8 && Math.hypot(pos.x - jp.x, pos.z - jp.z) < 1.18) {
-      jp.cd = 0.45;
-      const len = Math.hypot(jp.x, jp.z) || 1;
-      vel.set((jp.x / len) * 5.2, 16.5, (jp.z / len) * 5.2);
-      S.grounded = false;
-      S.launchUntil = S.simTime + 0.85;
-      jp.art.userData.state.triggered = 1.0;
-      sfxJump();
-    }
-  }
-}
+
 
 function tickButtonPairs() {
   const { pos, echo } = S;
@@ -924,16 +874,17 @@ on('step', () => {
     return;
   }
 
-  if (stage === 'fold_5x5') {
-    if (stageTimer >= 0.95) {
-      const half5 = cfg.cubeSize * 2.5;
-      lowerSolid.min.set(-half5, -cfg.cubeHeight, -half5);
-      lowerSolid.max.set(half5, 0, half5);
-      spawnBot(0, 0, 3.4, 2, 0, half5 - 0.5);
+  if (stage === 'fold_square') {
+    if (stageTimer >= 0.9 * ((cfg.squareRings ?? 4) - 2) + 0.95) {
+      const half = cfg.cubeSize * ((cfg.squareRings ?? 4) + 0.5);       // 9x9 of 2 m cubes -> +-9 m
+      lowerSolid.min.set(-half, -cfg.cubeHeight, -half);
+      lowerSolid.max.set(half, 0, half);
+      const e = half - 1.2;
+      for (const [x, z] of [[0, e], [e, 0], [-e, 0]]) spawnBot(x, 0, z, 2, 0, half - 0.6);
       stage = 'duel';
       stageTimer = 0;
-      $('hint').innerHTML = '<b>ROGUE UNIT DEPLOYED!</b> Defeat the red robot with your sword (<b>CLICK / F</b>).';
-      S.bossStatus = '<span class="locked">STAGE 2 · DUEL 1v1</span>';
+      $('hint').innerHTML = '<b>3 ROGUE UNITS DEPLOYED!</b> Destroy them all with your sword (<b>CLICK / F</b>) to summon the boss.';
+      S.bossStatus = '<span class="locked">STAGE 2 · 3 ROGUE UNITS</span>';
     }
     return;
   }
@@ -948,15 +899,27 @@ on('step', () => {
   }
 
   if (stage === 'fold_arena') {
-    const p = Math.min(1, stageTimer / 1.15);
-    const ease = p * p * (3 - 2 * p);
-    if (ringGroup) {
-      const sc = 0.35 + 0.65 * ease;
-      ringGroup.scale.set(sc, sc, sc);
-    }
     bossAnimTime += DT;
-    if (stageTimer >= 1.55) {
-      if (ringGroup) ringGroup.scale.set(1, 1, 1);
+    const p = Math.min(1, stageTimer / RING_DROP_TIME);
+    if (ringGroup) ringGroup.position.y = cfg.ringY + RING_DROP * Math.pow(1 - p, 3);   // fast fall, eases into the slot
+    if (p >= 1 && !ringSolid) {
+      const { ringInnerR, ringOuterR, ringY } = cfg, th = cfg.ringThickness ?? 0.6;
+      ringSolid = {
+        min: new THREE.Vector3(-ringOuterR, ringY - th, -ringOuterR),
+        max: new THREE.Vector3(ringOuterR, ringY, ringOuterR),
+        oct: { cx: 0, cz: 0, innerR: ringInnerR, outerR: ringOuterR },
+      };
+      S.solids.push(ringSolid);
+      railSolid = {
+        min: new THREE.Vector3(-ringOuterR, ringY, -ringOuterR),
+        max: new THREE.Vector3(ringOuterR, ringY + RAIL_H, ringOuterR),
+        oct: { cx: 0, cz: 0, innerR: ringOuterR - RAIL_T, outerR: ringOuterR },
+      };
+      S.solids.push(railSolid);
+      S.shake = Math.max(S.shake, 0.9); S.glitch = Math.max(S.glitch, 0.8);
+      sfxCorrupt(); tone(70, 30, 0.6, 'sawtooth', 0.14);
+    }
+    if (stageTimer >= RING_DROP_TIME + 0.45) {
       stage = 'boss_fight';
       stageTimer = 0;
       setBossAnim('idle');
@@ -966,7 +929,6 @@ on('step', () => {
 
   if (stage === 'boss_fight') {
     bossAnimTime += DT;
-    tickJumpPads(DT);
     tickButtonPairs();
     if (stage !== 'boss_fight') return;
     tickBots(DT);
@@ -981,46 +943,20 @@ on('step', () => {
     const nextY = Math.max(0, prevY - 2.6 * DT);
     const dy = nextY - prevY;
     ringGroup.position.y = nextY;
-    ringSolid.min.y = nextY - 1.8;
+    ringSolid.min.y = nextY - (cfg.ringThickness ?? 0.6);
+    if (railSolid) { railSolid.min.y = nextY; railSolid.max.y = nextY + RAIL_H; }
     ringSolid.max.y = nextY;
     const d = octDist(pos.x, pos.z);
     if (dy !== 0 && d + HALF_W > ringSolid.oct.innerR && d - HALF_W < ringSolid.oct.outerR && Math.abs(pos.y - prevY) < 0.35) {
       pos.y += dy;
     }
     if (nextY <= 0.001) {
-      // Unfold 16 bridge cubes across the 2m moat (from r=5.5 out to r=7.5)
-      for (let side = 0; side < 8; side++) {
-        const a = (side / 8) * Math.PI * 2;
-        const ex = Math.cos(a), ez = Math.sin(a);
-        const tx = -ez, tz = ex;
-        const sideLen = 2 * cfg.innerR * Math.tan(Math.PI / 8), n = Math.max(2, Math.floor(sideLen / 2.2));
-        for (let k = 0; k < n; k++) {
-          const tOff = (k - (n - 1) / 2) * 2.2;
-          spawnFoldingCube({
-            px: ex * (cfg.innerR - 1) + tx * tOff, pz: ez * (cfg.innerR - 1) + tz * tOff,
-            tx: ex * (cfg.innerR + 1) + tx * tOff, tz: ez * (cfg.innerR + 1) + tz * tOff,
-            yTop: 0, width: 2.0, height: 1.8, depth: 2.0,
-            stepDist: 2.0, delay: side * 0.04, dur: 0.45,
-          });
-        }
-      }
-      ringSolid.oct.innerR = 0;
-      stage = 'finale_bridge';
-      stageTimer = 0;
-      sfxSnap();
-      $('hint').innerHTML = 'Bridge unfolding — charge the downed boss and finish it (<b>CLICK / F</b>)!';
-    }
-    return;
-  }
-
-  if (stage === 'finale_bridge') {
-    bossAnimTime += DT;
-    if (stageTimer >= 0.72) {
       stage = 'boss_down';
-      emit('bossVulnerable');
       stageTimer = 0;
+      emit('bossVulnerable');
+      sfxSnap(); S.shake = Math.max(S.shake, 0.6);
       S.bossStatus = '<span class="open">BOSS DOWN · STRIKE WITH SWORD!</span>';
-      $('hint').innerHTML = '<b>BOSS DOWN!</b> Walk up and finish it with your cyber sword (<b>CLICK / F</b>)!';
+      $('hint').innerHTML = '<b>BOSS DOWN!</b> Run to the core and finish it with your cyber sword (<b>CLICK / F</b>)!';
     }
     return;
   }
@@ -1035,7 +971,7 @@ export function musicIntensity() {
   if (!cfg) return 0;
   if (stage === 'duel') return 1;
   if (stage === 'fold_arena' || stage === 'boss_fight') return lockedPairs >= 3 ? 3 : 2;
-  if (stage === 'finale_lower' || stage === 'finale_bridge' || stage === 'boss_down') return 3;
+  if (stage === 'finale_lower' || stage === 'boss_down') return 3;
   return 0;   // intro, unfolding, victory
 }
 

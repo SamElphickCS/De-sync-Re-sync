@@ -162,7 +162,7 @@ function updateCamera() {
   let dist = 6.5;
   camRay.set(target, back);
   for (const s of S.solids) {
-    if (s.oct || (s.door && s.door.open) || (s.phase && !s.phase.solid) || (S.ds.underclockThinWall && isThinWall(s))) continue;
+    if (s.oct || s.noCamera || (s.door && s.door.open) || (s.phase && !s.phase.solid) || (S.ds.underclockThinWall && isThinWall(s))) continue;
     if (camRay.intersectBox(s, hitV)) dist = Math.min(dist, Math.max(0.8, hitV.distanceTo(target) - 0.3));
   }
   camera.position.copy(target).addScaledVector(back, dist);
