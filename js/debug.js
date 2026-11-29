@@ -2,7 +2,7 @@
 //   __oos.load(0); __oos.sim(1.5, ['KeyW','ShiftLeft'], 'N'); __oos.snap(); __oos.sim(0.02); __oos.info
 //   directions: 'N' = +z, 'S' = -z, 'E' = +x, 'W' = -x, or [dx, dz]
 import { S } from './state.js';
-import { STEP } from './config.js';
+import { STEP, UNDERCLOCK_STEP } from './config.js';
 import { physStep } from './physics.js';
 import { loadLevel } from './game.js';
 import { hideOverlay } from './hud.js';
@@ -29,8 +29,9 @@ export function installDebugHook() {
     sim(sec, held = [], dir) {
       if (dir !== undefined) { const [dx, dz] = typeof dir === 'string' ? DIRS[dir] : dir; S.yaw = Math.atan2(-dx, -dz); }
       held.forEach(k => S.keys.add(k));
-      const n = Math.round(sec / STEP), fc = S.failCount;
-      for (let i = 0; i < n && S.state === 'play' && S.failCount === fc; i++) physStep(STEP);
+      const step = S.ds.underclockThinWall ? UNDERCLOCK_STEP : STEP;     // same tick rate as the real loop
+      const n = Math.round(sec / step), fc = S.failCount;
+      for (let i = 0; i < n && S.state === 'play' && S.failCount === fc; i++) physStep(step);
       held.forEach(k => S.keys.delete(k));
       return { ...this.pos, state: S.state, doors: this.doors, t: +S.simTime.toFixed(2), ...(S.failCount !== fc ? { died: S.lastFail } : {}) };
     },

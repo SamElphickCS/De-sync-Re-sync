@@ -1,7 +1,7 @@
 // Fixed-step simulation: movement, collision, buttons, doors, hazards, exit.
 import { S } from './state.js';
 import { $, approach } from './util.js';
-import { WALK, SPRINT, JUMP_V, GRAVITY, HALF_W, HEIGHT, DESYNC_DECAY, CORRUPT_LINGER } from './config.js';
+import { WALK, SPRINT, JUMP_V, GRAVITY, HALF_W, HEIGHT, DESYNC_DECAY, CORRUPT_LINGER, STEP } from './config.js';
 import { doSnap, sample, snapshot, echoCorrupt } from './echo.js';
 import { win, fail } from './game.js';
 import { banner } from './hud.js';
@@ -96,7 +96,7 @@ function moveAxis(k, d) {
   const { pos, vel } = S;
   pos[k] += d;
   for (const s of S.solids) {
-    if (!isSolid(s) || (S.ds.underclockThinWall && isThinWall(s))) continue;
+    if (!isSolid(s)) continue;
     if (s.oct) {
       if (!inOctXZ(pos.x, pos.z, s) || pos.y >= s.max.y || pos.y + HEIGHT <= s.min.y) continue;
       if (k === 'y') {
@@ -139,7 +139,7 @@ function moveAxis(k, d) {
 function depenetrate() {
   const { pos } = S;
   for (const s of S.solids) {
-    if (!isSolid(s) || (S.ds.underclockThinWall && isThinWall(s)) || !overlaps(s)) continue;
+    if (!isSolid(s) || !overlaps(s)) continue;
     if (s.oct) {
       if (s.max.y - pos.y <= STEP_UP) pos.y = s.max.y;
       else if (pos.y + HEIGHT - s.min.y <= 0.4) pos.y = s.min.y - HEIGHT;
@@ -199,7 +199,7 @@ export function physStep(dt) {
 
   if (S.grounded) S.ds.airJumpsLeft = S.ds.extraJumps;
   S.coyote = S.grounded ? 0.1 : S.coyote - dt;
-  S.jumpBuffer -= dt;
+  S.jumpBuffer -= Math.min(dt, STEP);   // a jump pressed during a long (underclocked) tick still counts
   if (!stunned && S.jumpBuffer > 0 && S.coyote > 0) { vel.y = JUMP_V; S.jumpBuffer = 0; S.coyote = 0; sfxJump(); }
   else if (!stunned && S.jumpBuffer > 0 && S.ds.airJumpsLeft > 0) { vel.y = JUMP_V; S.jumpBuffer = 0; S.ds.airJumpsLeft--; sfxJump(); }
   vel.y = Math.max(vel.y - GRAVITY * dt, -30);

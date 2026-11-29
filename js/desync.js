@@ -230,7 +230,7 @@ export function toggleUnderclock() {
     S.glitch = Math.max(S.glitch, 0.45);
     syncEcho();
     emit('desyncChange', getDesyncState());
-    return 'UNDERCLOCK · GHOST SMOOTH / PHASE THIN WALLS';
+    return 'UNDERCLOCK · 4 Hz BODY · SKIP THIN WALLS';
   }
   S.ds.underclockThinWall = false;
   S.underclockNextTick = 0;

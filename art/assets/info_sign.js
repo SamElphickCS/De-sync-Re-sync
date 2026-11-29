@@ -98,7 +98,7 @@ export function createAsset(options = {}) {
   }
 
   group.userData.sign = { title: options.title || '', text: options.text || '', theme };   // read by js/features/signs.js
-  const s = options.scale || 1; group.scale.setScalar(s);
+  const s = options.scale || 0.5; group.scale.setScalar(s);   // small in the world; js/features/signs.js pops it up full-screen
   group.userData.bounds = [BOARD_W * s, (POST_H + BOARD_H) * s, 0.3 * s];
   return group;
 }

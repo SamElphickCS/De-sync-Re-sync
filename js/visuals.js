@@ -10,6 +10,7 @@ import { removeArt } from './art.js';
 import { getDesyncColor, effectiveDelay, isSpatialActive, hasActiveGhost } from './desync.js';
 import { glitchConfig } from './glitchConfig.js';
 import { isThinWall } from './physics.js';
+import { UNDERCLOCK_STEP } from './config.js';
 
 const camRay = new THREE.Ray();
 const tmpV = new THREE.Vector3(), back = new THREE.Vector3(), hitV = new THREE.Vector3(), modeCol = new THREE.Color();
@@ -22,13 +23,10 @@ export function updateVisuals(dt, t) {
   const { pos, vel, echo } = S;
   const underclock = Boolean(S.ds.underclockThinWall);
 
-  // player (when underclocked, updates at low ~4.5Hz ticks while the smooth ghost & camera lead)
+  // player (when underclocked the physics itself only ticks at 4 Hz, so the body jumps from tick to tick)
   if (underclock) {
-    if (t >= S.underclockNextTick) {
-      S.underclockSnapPos.copy(pos);
-      S.underclockNextTick = t + 0.22;
-    }
-    player.position.copy(S.underclockSnapPos);
+    player.position.copy(pos);
+    if (S.grounded) player.position.y += S.groundBumpY;
     player.visible = true;
   } else {
     if (t < S.stutterUntil && Math.random() < 0.5) player.position.copy(S.stutterFrom);
@@ -54,8 +52,8 @@ export function updateVisuals(dt, t) {
   ghost.visible = showGhost;
   tether.visible = showGhost;
   if (underclock) {
-    ghost.position.copy(pos);
-    if (S.grounded) ghost.position.y += S.groundBumpY;
+    // client-side prediction: where your body "should" be between ticks (smooth, ignores collision)
+    ghost.position.set(pos.x + vel.x * S.acc, pos.y + (S.grounded ? S.groundBumpY : vel.y * S.acc), pos.z + vel.z * S.acc);
     if (Math.hypot(vel.x, vel.z) > 0.5) ghost.rotation.y = lerpAngle(ghost.rotation.y, Math.atan2(vel.x, vel.z), 1 - Math.exp(-15 * dt));
   } else if (showGhost) {
     ghost.position.set(echo.x, echo.y + S.echoBumpY, echo.z);
@@ -75,9 +73,9 @@ export function updateVisuals(dt, t) {
     for (let i = 0; i < TETHER_N; i++) {
       const k = i / (TETHER_N - 1);
       if (underclock) {
-        arr[i * 3] = lerp(S.underclockSnapPos.x, pos.x, k);
-        arr[i * 3 + 1] = lerp(S.underclockSnapPos.y, pos.y, k) + 0.9;
-        arr[i * 3 + 2] = lerp(S.underclockSnapPos.z, pos.z, k);
+        arr[i * 3] = lerp(pos.x, ghost.position.x, k);
+        arr[i * 3 + 1] = lerp(pos.y, ghost.position.y, k) + 0.9;
+        arr[i * 3 + 2] = lerp(pos.z, ghost.position.z, k);
       } else if (directTether) {
         arr[i * 3] = lerp(echo.x, pos.x, k); arr[i * 3 + 1] = lerp(echo.y, pos.y, k) + 0.9; arr[i * 3 + 2] = lerp(echo.z, pos.z, k);
       } else {
@@ -156,6 +154,11 @@ function updateCamera() {
   if (cameraOverride.fn) { cameraOverride.fn(camera); return; }
   const { pos } = S;
   const target = tmpV.set(pos.x, pos.y + 1.6, pos.z);
+  if (S.ds.underclockThinWall) {
+    // the body ticks at 4 Hz; glide the camera between the last two ticks so the screen itself doesn't stutter
+    const a = Math.min(1, S.acc / UNDERCLOCK_STEP), p0 = S.underclockSnapPos;
+    target.set(lerp(p0.x, pos.x, a), lerp(p0.y, pos.y, a) + 1.6, lerp(p0.z, pos.z, a));
+  }
   const cp = Math.cos(S.pitch);
   back.set(Math.sin(S.yaw) * cp, Math.sin(S.pitch), Math.cos(S.yaw) * cp);
   // pull the camera in front of walls: test against the collision boxes (art may be any shape)

@@ -1,6 +1,6 @@
 // Entry point: wires the modules together and runs the main loop.
 import { S } from './state.js';
-import { STEP } from './config.js';
+import { STEP, UNDERCLOCK_STEP } from './config.js';
 import { canvas, composer } from './scene.js';
 import { loadLevel } from './game.js';
 import { physStep } from './physics.js';
@@ -26,7 +26,13 @@ function frame(now) {
 
   if (S.state === 'play') {
     S.acc += dt * S.ds.tickScale;
-    while (S.acc >= STEP && S.state === 'play') { physStep(STEP); S.acc -= STEP; }
+    // ability 3 (underclock): your body's simulation really drops to a low tick rate. Each tick is one big
+    // step with collision only checked where you land, so a fast enough step skips clean over thin walls.
+    const step = S.ds.underclockThinWall ? UNDERCLOCK_STEP : STEP;
+    while (S.acc >= step && S.state === 'play') {
+      if (S.ds.underclockThinWall) S.underclockSnapPos.copy(S.pos);   // last tick's position, for smoothing the camera
+      physStep(step); S.acc -= step;
+    }
   }
   updateVisuals(dt, now / 1000);
   tickFeatures(dt, now / 1000);     // after visuals, so features can override meshes/camera
