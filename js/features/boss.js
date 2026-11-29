@@ -43,6 +43,7 @@ let ringGroup = null;
 let lowerSolid = null;
 let ringSolid = null;
 let railSolid = null;
+let ringMats = [], ringFade = 1;   // ring goes see-through when it's between the camera and the player
 let bossSolid = null;
 let foldingCubes = [];
 let cubeMap = new Map();
@@ -125,6 +126,7 @@ function cleanup() {
   spliceSolid(lowerSolid); lowerSolid = null;
   spliceSolid(ringSolid); ringSolid = null;
   spliceSolid(railSolid); railSolid = null;
+  ringMats = []; ringFade = 1;
   spliceSolid(bossSolid); bossSolid = null;
   if (arenaGroup) { disposeGroup(arenaGroup); arenaGroup = null; }
   ringGroup = null;
@@ -498,6 +500,8 @@ function transitionToBossArena() {
   const railMesh = makeOctagonFloorMesh(ringOuterR - RAIL_T, ringOuterR, RAIL_H, 0x1a1030, 0xff0055);
   railMesh.position.y = RAIL_H;           // extrudes downward: spans the ring top .. +RAIL_H
   ringGroup.add(railMesh);
+  ringMats = []; ringFade = 1;
+  for (const m of [ringMesh, railMesh]) m.traverse(o => { if (o.material) ringMats.push(o.material); });
 
   // 4 pairs of simultaneous temporal buttons on the 4 cardinal sides of the upper octagon ring
   const midR = (ringInnerR + ringOuterR) / 2, tang = midR * 0.39;
@@ -975,8 +979,18 @@ export function musicIntensity() {
   return 0;   // intro, unfolding, victory
 }
 
+// When you're on the floor under the ring and the camera has risen above it, fade the ring so it doesn't hide you.
+function updateRingFade(dt) {
+  if (!ringGroup || !ringMats.length) return;
+  const bottom = ringGroup.position.y - (cfg.ringThickness ?? 0.6);
+  const target = S.pos.y + 1.6 < bottom && camera.position.y > bottom - 0.05 ? 0.2 : 1;
+  ringFade += (target - ringFade) * (1 - Math.exp(-10 * dt));
+  for (const m of ringMats) { m.transparent = true; m.opacity = ringFade; m.depthWrite = ringFade > 0.95; }
+}
+
 export function tick(dt, t) {
   if (!cfg) return;
+  updateRingFade(dt);
   if (swordArt) {
     const sw = swingTimer > 0 ? Math.sin((1 - swingTimer / 0.28) * Math.PI) : 0;
     swordArt.rotation.x = 0.25 + sw * 1.45;
