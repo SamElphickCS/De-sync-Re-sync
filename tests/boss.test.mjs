@@ -147,21 +147,20 @@ loadLevel(3, 'main');
 assert.equal(boss.stage, 'intro', 'starts in intro stage');
 assert.equal(boss.activeButton, null, 'no buttons in intro');
 
-// 2. Grab sword -> fold_square; sprint straight ahead and confirm player never falls through unfolding floor
-S.pos.set(0, 0, 1.2);
-physStep(STEP);
-assert.equal(boss.stage, 'fold_square', 'transitions to fold_square on sword pickup');
+// 2. Auto-unfold -> fold_square; sprint straight ahead and confirm player never falls through unfolding floor
+stepSec(0.4);
+assert.equal(boss.stage, 'fold_square', 'transitions to fold_square automatically without sword');
 
 S.keys.add('KeyW');
 S.keys.add('ShiftLeft');
 S.yaw = Math.PI; // face +Z
 let minY = Infinity;
 let sawExpandedMidFold = false;
-for (let i = 0; i < Math.round(4.0 / STEP); i++) {
+for (let i = 0; i < Math.round(5.0 / STEP); i++) {
   physStep(STEP);
   if (boss.stage === 'fold_square') {
     if (S.pos.y < minY) minY = S.pos.y;
-    if (boss.lowerSolid.max.x >= 7.0) sawExpandedMidFold = true;
+    if (boss.lowerSolid.max.x >= 9.0) sawExpandedMidFold = true;
   } else {
     break;
   }
@@ -171,13 +170,14 @@ S.keys.clear();
 assert.ok(minY >= -0.001, `player never fell below floor during unfold (minY=${minY})`);
 assert.ok(sawExpandedMidFold, 'lowerSolid expands progressively while floor is still unfolding');
 
-// 3. Boss rises immediately after unfold (no sword duel, no octagon ring, no buttons yet)
+// 3. Boss rises and upper partitioned octagon drops from sky + 12 ramps spawned
 assert.equal(boss.stage, 'fold_arena', 'boss rises directly after floor unfold');
 assert.equal(boss.botCount, 2, 'initial enemies deploy when boss rises');
 assert.equal(boss.activeButton, null, 'no buttons before abilities are used');
-assert.equal(S.solids.some(s => Boolean(s.oct)), false, 'octagon ring solids removed');
+assert.equal(S.solids.filter(s => Boolean(s.oct)).length, 2, 'lower and upper octagon solids present');
+assert.equal(S.solids.filter(s => Boolean(s.ramp)).length, 12, '4 lower and 8 upper ramps present');
 
-// Finish boss rise animation
+// Finish sky-drop & boss rise animation
 stepSec(1.6);
 assert.equal(boss.stage, 'boss_fight', 'enters boss_fight after rise');
 assert.equal(boss.activeButton, null, 'still no button before [1] and [3]');
@@ -275,6 +275,32 @@ stepSec(2.05);
 assert.equal(wins, 1, 'win() triggered automatically after 2nd button explosion');
 assert.equal(S.state, 'won', 'game state transitioned to won');
 assert.equal(cameraOverride.fn, null, 'portal.js skips hidden exit dive on boss win');
+
+// 9. Verify ramp climb and 10 s bot despawn in a fresh Level 4 run
+loadLevel(3, 'main');
+stepSec(0.4); // fold_square
+stepSec(3.0); // fold_arena
+stepSec(1.6); // boss_fight
+assert.equal(boss.botCount, 2, '2 initial bots active at start of boss_fight');
+
+// Walk east onto lower +X ramp centered at (8.2, 0, 0)
+S.pos.set(6.9, 0, 0);
+S.vel.set(0, 0, 0);
+S.grounded = true;
+S.yaw = -Math.PI / 2; // +X
+S.keys.add('KeyW');
+stepSec(0.45);
+S.keys.clear();
+assert.ok(S.pos.x > 7.8 && S.pos.y > 0.3, `player walks smoothly up edge-aligned ramp (x=${S.pos.x.toFixed(2)}, y=${S.pos.y.toFixed(2)})`);
+
+// Move safely onto East upper ring & verify bots despawn after 10 s
+S.pos.set(16.0, 3.0, 0);
+S.vel.set(0, 0, 0);
+S.grounded = true;
+stepSec(9.4); // total boss_fight time ~9.85 s (< 10 s)
+assert.equal(boss.botCount, 2, 'bots remain alive before 10 s lifetime');
+stepSec(0.7); // past 10.0 s + 0.45 s die anim
+assert.equal(boss.botCount, 0, 'bots despawn after 10 s');
 
 clearTimeout(S.winTimer);
 console.log('boss.test.mjs: all assertions passed');

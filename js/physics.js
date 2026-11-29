@@ -42,12 +42,26 @@ function terrainTopY(s, px, pz) {
   return best;
 }
 
+function rampTopY(s, px, pz) {
+  const r = s.ramp;
+  const dx = px - r.cx, dz = pz - r.cz;
+  const u = dx * r.dirX + dz * r.dirZ;
+  const v = -dx * r.dirZ + dz * r.dirX;
+  if (u + HALF_W <= -r.halfLen || u - HALF_W >= r.halfLen || Math.abs(v) >= r.halfWid + HALF_W) return null;
+  const t = Math.max(0, Math.min(1, (u + r.halfLen) / (2 * r.halfLen)));
+  return r.y0 + t * r.h;
+}
+
 export function overlapsAt(px, py, pz, s) {
   if (s.oct) {
     return inOctXZ(px, pz, s) && py < s.max.y && py + HEIGHT > s.min.y;
   }
   if (px - HALF_W >= s.max.x || px + HALF_W <= s.min.x ||
       pz - HALF_W >= s.max.z || pz + HALF_W <= s.min.z) return false;
+  if (s.ramp) {
+    const topY = rampTopY(s, px, pz);
+    return topY !== null && py < topY && py + HEIGHT > s.min.y;
+  }
   if (s.terrain) {
     const topY = terrainTopY(s, px, pz);
     return topY !== null && py < topY && py + HEIGHT > s.min.y;
@@ -57,7 +71,7 @@ export function overlapsAt(px, py, pz, s) {
 const overlaps = s => overlapsAt(S.pos.x, S.pos.y, S.pos.z, s);
 const isSolid = s => !(s.door && s.door.open) && !(s.phase && !s.phase.solid);
 export const isThinWall = s => Boolean(
-  !s.door && !s.phase && !s.oct &&
+  !s.door && !s.phase && !s.oct && !s.ramp &&
   (s.max.y - s.min.y) >= 1.5 &&
   ((s.max.x - s.min.x) <= 0.55 || (s.max.z - s.min.z) <= 0.55)
 );
@@ -72,6 +86,11 @@ export function sampleGroundHeight(x, y, z) {
       continue;
     }
     if (x + HALF_W <= s.min.x || x - HALF_W >= s.max.x || z + HALF_W <= s.min.z || z - HALF_W >= s.max.z) continue;
+    if (s.ramp) {
+      const sy = rampTopY(s, x, z);
+      if (sy !== null && sy <= y + 0.75 && (best === null || sy > best)) best = sy;
+      continue;
+    }
     let sy = s.max.y;
     const fn = s.islandArt && s.islandArt.userData && s.islandArt.userData.getSurfaceY;
     if (typeof fn === 'function') {
@@ -110,8 +129,8 @@ function moveAxis(k, d) {
     }
     if (pos.x - HALF_W >= s.max.x || pos.x + HALF_W <= s.min.x ||
         pos.z - HALF_W >= s.max.z || pos.z + HALF_W <= s.min.z) continue;
-    if (s.terrain) {
-      const topY = terrainTopY(s, pos.x, pos.z);
+    if (s.terrain || s.ramp) {
+      const topY = s.ramp ? rampTopY(s, pos.x, pos.z) : terrainTopY(s, pos.x, pos.z);
       if (topY === null || pos.y >= topY || pos.y + HEIGHT <= s.min.y) continue;
       if (k === 'y') {
         if (d < 0) { pos.y = topY; S.grounded = true; vel.y = 0; }
@@ -152,9 +171,13 @@ function depenetrate() {
       }
       continue;
     }
-    if (s.terrain) {
-      const topY = terrainTopY(s, pos.x, pos.z);
+    if (s.terrain || s.ramp) {
+      const topY = s.ramp ? rampTopY(s, pos.x, pos.z) : terrainTopY(s, pos.x, pos.z);
       if (topY !== null && topY - pos.y <= STEP_UP) pos.y = topY;
+      else if (s.ramp && topY !== null) {
+        pos.x -= s.ramp.dirX * 0.08;
+        pos.z -= s.ramp.dirZ * 0.08;
+      }
       continue;
     }
     const opts = [
@@ -209,10 +232,10 @@ export function physStep(dt) {
   moveAxis('y', vel.y * dt);
   if (wasGrounded && !S.grounded && vel.y <= 0) {
     for (const s of S.solids) {
-      if (!isSolid(s) || !s.terrain) continue;
+      if (!isSolid(s) || (!s.terrain && !s.ramp)) continue;
       if (pos.x - HALF_W >= s.max.x || pos.x + HALF_W <= s.min.x ||
           pos.z - HALF_W >= s.max.z || pos.z + HALF_W <= s.min.z) continue;
-      const topY = terrainTopY(s, pos.x, pos.z);
+      const topY = s.ramp ? rampTopY(s, pos.x, pos.z) : terrainTopY(s, pos.x, pos.z);
       if (topY !== null && pos.y >= topY && pos.y - topY <= 0.45) {
         pos.y = topY; S.grounded = true; vel.y = 0; break;
       }

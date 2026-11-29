@@ -27,7 +27,6 @@ export function setupInput(canvas) {
     if (e.code === 'KeyM' && S.state === 'play') { openMenu(); return; }
     if (S.state !== 'play' && S.state !== 'won') return;
     if (e.code === 'KeyQ' || e.code === 'KeyE') S.wantSnap = true;
-    if (e.code === 'KeyF' && S.hasSword) emit('swordSwing');
     if (e.code === 'Space') S.jumpBuffer = 0.12;
     if (e.code === 'KeyR') loadLevel(S.levelIdx, undefined, !e.shiftKey && Boolean(S.checkpoint));
     const n = parseInt(e.key, 10);
@@ -54,8 +53,7 @@ export function setupInput(canvas) {
     audio();
     if (S.state !== 'play') return;
     if (locked()) {
-      if (S.hasSword && e.button === 0) emit('swordSwing');
-      else S.wantSnap = true;
+      S.wantSnap = true;
     } else if (e.button === 0) lock();
   });
   canvas.addEventListener('contextmenu', e => e.preventDefault());

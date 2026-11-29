@@ -1,10 +1,10 @@
 // Level 4: Kernel Panic — cyber-themed cube-folding boss encounter.
-// Starts as a 3x3 cube island with a cyber sword, folds out to 7x7 with an upper octagon ring (see js/features/boss.js).
+// Starts as a 3x3 cube island, folds out into a 9x9 trimmed octagon with a partitioned 13-19 upper ring (see js/features/boss.js).
 export default {
   name: '04 // KERNEL PANIC',
   theme: null,
   delay: 3.5,
-  hint: 'Step forward to claim the <b>cyber sword</b> and initialize the arena.',
+  hint: 'The arena is unfolding — prepare for the boss!',
   spawn: [0, 0, -2.0],
   face: [0, 1],
   boxes: [],
@@ -14,10 +14,10 @@ export default {
     kind: 'cyber_cube_arena',
     cubeSize: 2.0,
     cubeHeight: 2.0,
-    squareRings: 3,       // 3x3 island unfolds by 2 rings -> 7x7 (14 m) octagonal platform
-    ringHeightBlocks: 1.5, // 1.5 blocks above the inner 7x7 (top at y = 3 m)
-    ringInnerDiam: 11,    // inner diameter = 11 blocks (22 m, apothem 11 m)
-    ringOuterDiam: 15,    // outer diameter = 15 blocks (30 m, apothem 15 m)
+    squareRings: 4,       // 3x3 island unfolds by 3 rings -> 9x9 (18 m) trimmed octagon
+    ringHeightBlocks: 1.5, // 1.5 blocks above the inner octagon (top at y = 3 m)
+    ringInnerDiam: 13,    // inner diameter = 13 blocks (26 m, apothem 13 m)
+    ringOuterDiam: 19,    // outer diameter = 19 blocks (38 m, apothem 19 m)
     ringGapWidth: 5.0,    // diagonal gap width separating the 4 upper ring sections
   },
 };
