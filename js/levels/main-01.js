@@ -11,7 +11,7 @@ export default {
     {
       box: [-6, 6, -4.0, 0, 13.2, 27.2, 'island_meadow'],
       offsetY: 3.6,
-      open: 2.5,
+      open: 1.2,
       carriesExit: true,
       props: [
         { asset: 'poly_tree', pos: [-3.8, 0, 19.2], options: { scale: 1.0, seed: 3 } },
@@ -21,7 +21,7 @@ export default {
       ],
     },
   ],
-  buttons: [{ pos: [-3.5, 0, -6.5], lifts: [0] }],
+  buttons: [{ pos: [-2.0, 0, -6.5], lifts: [0] }],
   props: [
     // One optional signpost (look at it to read it full-screen; ignore it if you know what you're doing)
     { asset: 'info_sign', pos: [4.0, 0, -0.6], options: { theme: 'meadow', title: 'WELCOME',
