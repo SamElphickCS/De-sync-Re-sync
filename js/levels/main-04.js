@@ -14,9 +14,10 @@ export default {
     kind: 'cyber_cube_arena',
     cubeSize: 2.0,
     cubeHeight: 2.0,
-    squareRings: 3,       // 3x3 island unfolds by 2 rings -> 7x7 (14 m) central platform
-    ringHeightBlocks: 3,  // 3 blocks above the inner 7x7 (top at y = 6 m)
+    squareRings: 3,       // 3x3 island unfolds by 2 rings -> 7x7 (14 m) octagonal platform
+    ringHeightBlocks: 1.5, // 1.5 blocks above the inner 7x7 (top at y = 3 m)
     ringInnerDiam: 11,    // inner diameter = 11 blocks (22 m, apothem 11 m)
     ringOuterDiam: 15,    // outer diameter = 15 blocks (30 m, apothem 15 m)
+    ringGapWidth: 5.0,    // diagonal gap width separating the 4 upper ring sections
   },
 };

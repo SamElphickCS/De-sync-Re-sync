@@ -53,6 +53,7 @@ let foldingCubes = [];
 let cubeMap = new Map();
 let slingshotGroup = null;
 let slingshotSolids = [];
+let ledgeSolids = [];
 
 const squareHalf = () => cfg.cubeSize * ((cfg.squareRings ?? 4) + 0.5);
 const objective = text => emit('bossObjective', { text });
@@ -148,6 +149,8 @@ function cleanup() {
   spentButtons = [];
   for (const s of slingshotSolids) spliceSolid(s);
   slingshotSolids = [];
+  for (const s of ledgeSolids) spliceSolid(s);
+  ledgeSolids = [];
   if (slingshotGroup) { disposeGroup(slingshotGroup); slingshotGroup = null; }
   spliceSolid(lowerSolid); lowerSolid = null;
   spliceSolid(ringSolid); ringSolid = null;
@@ -198,7 +201,7 @@ function addStaticCube(gx, gz, yTop = 0, parent = arenaGroup) {
 // pre-rotated -90 deg inside `cell` so it lands upright with the same top floor grid texture as the 3x3!
 function spawnFoldingCube({
   px, pz, tx, tz, yTop = 0, width = cfg.cubeSize, height = cfg.cubeHeight, depth = cfg.cubeSize,
-  stepDist = cfg.cubeSize, delay = 0, dur = 0.45, parent = arenaGroup, onDone = null,
+  stepDist = cfg.cubeSize, delay = 0, dur = 0.45, parent = arenaGroup, onDone = null, makeArt = null,
 }) {
   const dx = tx - px, dz = tz - pz;
   const dist = Math.hypot(dx, dz) || 1;
@@ -214,7 +217,10 @@ function spawnFoldingCube({
   cell.quaternion.setFromAxisAngle(axis, -Math.PI * 0.5);
   hinge.add(cell);
 
-  const art = addArt(createBlock({ width, height, depth, surface: 'circuit' }), cell);
+  const art = makeArt
+    ? makeArt()
+    : addArt(createBlock({ width, height, depth, surface: 'circuit' }), cell);
+  if (makeArt) cell.add(art);
   art.position.set(0, -height * 0.5, 0);
 
   const fc = { hinge, art, axis, t: -delay, dur, done: false, onDone };
@@ -222,71 +228,115 @@ function spawnFoldingCube({
   return fc;
 }
 
-function makeOctagonRingMesh(innerR, outerR, height, cs) {
-  const g = new THREE.Group();
-  if (typeof THREE.ExtrudeGeometry !== 'function' || typeof THREE.Shape !== 'function') return g;
-  const shape = new THREE.Shape();
-  const oRad = outerR * OCT_RSCALE;
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-    const x = Math.cos(a) * oRad, y = Math.sin(a) * oRad;
-    if (i === 0) shape.moveTo(x, y); else shape.lineTo(x, y);
+function getFloorMaterials() {
+  const sample = cubeMap.get('0,0');
+  let capMat = null;
+  let sideMat = null;
+  if (sample?.traverse) {
+    sample.traverse(o => {
+      if (!capMat && o.isMesh && Array.isArray(o.material) && o.material.length >= 3) {
+        sideMat = o.material[0]?.clone ? o.material[0].clone() : o.material[0];
+        capMat = o.material[2]?.clone ? o.material[2].clone() : o.material[2];
+      }
+    });
   }
-  shape.closePath();
-
-  const hole = new THREE.Path();
-  const iRad = innerR * OCT_RSCALE;
-  for (let i = 7; i >= 0; i--) {
-    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-    const x = Math.cos(a) * iRad, y = Math.sin(a) * iRad;
-    if (i === 7) hole.moveTo(x, y); else hole.lineTo(x, y);
+  if (!capMat) {
+    capMat = new THREE.MeshStandardMaterial({ color: 0x0e1420, roughness: 0.42, metalness: 0.72 });
   }
-  hole.closePath();
-  shape.holes.push(hole);
+  if (!sideMat) {
+    sideMat = capMat.clone ? capMat.clone() : capMat;
+  }
+  return [capMat, sideMat];
+}
 
+function makeExtrudedCyberMesh(shape, height, cs, capMat, sideMat) {
   const geo = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false });
   geo.rotateX(Math.PI * 0.5);
-  const mat = new THREE.MeshStandardMaterial({
-    color: 0x0e1420,
-    roughness: 0.42,
-    metalness: 0.72,
-    flatShading: true,
-  });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.castShadow = mesh.receiveShadow = true;
-  g.add(mesh);
-
-  const rimMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
-  const addRim = (rad, yOff) => {
-    const pts = [];
-    for (let i = 0; i <= 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-      pts.push(new THREE.Vector3(Math.cos(a) * rad, yOff, Math.sin(a) * rad));
+  const pos = geo.attributes?.position;
+  const uv = geo.attributes?.uv;
+  const norm = geo.attributes?.normal;
+  if (pos && uv && norm) {
+    for (let i = 0; i < uv.count; i++) {
+      if (Math.abs(norm.getY(i)) > 0.5) {
+        uv.setXY(i, pos.getX(i) / cs + 0.5, pos.getZ(i) / cs + 0.5);
+      } else {
+        uv.setXY(i, uv.getX(i) / cs, (pos.getY(i) + height) / cs);
+      }
     }
-    g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), rimMat));
-  };
-  addRim(outerR * OCT_RSCALE, 0.03);
-  addRim(innerR * OCT_RSCALE, 0.03);
-  addRim(outerR * OCT_RSCALE, -height - 0.02);
-  addRim(innerR * OCT_RSCALE, -height - 0.02);
-
-  // Subtle 2m unit grid lines on top so block scale matches the central 7x7
-  const gridPts = [];
-  const step = 0.5;
-  for (let c = -outerR + cs; c <= outerR - cs; c += cs) {
-    for (let p = -outerR; p < outerR; p += step) {
-      const m = p + step * 0.5;
-      const dX = octDist(c, m);
-      if (dX >= innerR + 0.08 && dX <= outerR - 0.08) gridPts.push(c, 0.02, p, c, 0.02, p + step);
-      const dZ = octDist(m, c);
-      if (dZ >= innerR + 0.08 && dZ <= outerR - 0.08) gridPts.push(p, 0.02, c, p + step, 0.02, c);
-    }
+    uv.needsUpdate = true;
   }
-  if (gridPts.length > 0) {
-    const gridGeo = new THREE.BufferGeometry();
-    gridGeo.setAttribute('position', new THREE.Float32BufferAttribute(gridPts, 3));
-    const gridMat = new THREE.LineBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.28 });
-    g.add(new THREE.LineSegments(gridGeo, gridMat));
+  const mesh = new THREE.Mesh(geo, [capMat, sideMat]);
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+
+function spawnFoldingTriangle(gx, gz, px, pz, delay, dur = 0.42) {
+  const cs = cfg.cubeSize, ch = cfg.cubeHeight, h = cs * 0.5;
+  const sx = Math.sign(gx), sz = Math.sign(gz);
+  return spawnFoldingCube({
+    px: px * cs, pz: pz * cs, tx: gx * cs, tz: gz * cs, delay, dur,
+    makeArt: () => {
+      const g = new THREE.Group();
+      if (typeof THREE.ExtrudeGeometry !== 'function' || typeof THREE.Shape !== 'function') return g;
+      const p0 = [-sx * h, -sz * h], p1 = [sx * h, -sz * h], p2 = [-sx * h, sz * h];
+      const pts = sx * sz < 0 ? [p0, p2, p1] : [p0, p1, p2];
+      const shape = new THREE.Shape();
+      shape.moveTo(pts[0][0], pts[0][1]);
+      shape.lineTo(pts[1][0], pts[1][1]);
+      shape.lineTo(pts[2][0], pts[2][1]);
+      shape.closePath();
+      const [capMat, sideMat] = getFloorMaterials();
+      const mesh = makeExtrudedCyberMesh(shape, ch, cs, capMat, sideMat);
+      mesh.position.y = ch;
+      g.add(mesh);
+      return g;
+    },
+  });
+}
+
+function addLedge(cx, y, cz, w, h, d, parent = arenaGroup, worldY = y) {
+  const art = addArt(createBlock({ width: w, height: h, depth: d, surface: 'hazard' }), parent);
+  art.position.set(cx, y, cz);
+  const solid = {
+    min: new THREE.Vector3(cx - w * 0.5, worldY, cz - d * 0.5),
+    max: new THREE.Vector3(cx + w * 0.5, worldY + h, cz + d * 0.5),
+  };
+  S.solids.push(solid);
+  ledgeSolids.push(solid);
+  return solid;
+}
+
+function makePartitionedOctagonRing(innerR, outerR, height, cs, diagGap) {
+  const g = new THREE.Group();
+  if (typeof THREE.ExtrudeGeometry !== 'function' || typeof THREE.Shape !== 'function') return g;
+  const s = Math.SQRT1_2;
+  const t = Math.tan(Math.PI / 8);
+  const pts = [
+    [(outerR + diagGap) * s, -(outerR - diagGap) * s],
+    [outerR, -outerR * t],
+    [outerR, outerR * t],
+    [(outerR + diagGap) * s, (outerR - diagGap) * s],
+    [(innerR + diagGap) * s, (innerR - diagGap) * s],
+    [innerR, innerR * t],
+    [innerR, -innerR * t],
+    [(innerR + diagGap) * s, -(innerR - diagGap) * s],
+  ];
+  const shape = new THREE.Shape();
+  shape.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) shape.lineTo(pts[i][0], pts[i][1]);
+  shape.closePath();
+
+  const [capMat, sideMat] = getFloorMaterials();
+  for (let k = 0; k < 4; k++) {
+    const secGroup = new THREE.Group();
+    secGroup.rotation.y = k * Math.PI * 0.5;
+    const mesh = makeExtrudedCyberMesh(shape, height, cs, capMat, sideMat);
+    secGroup.add(mesh);
+    if (typeof THREE.EdgesGeometry === 'function' && typeof THREE.LineSegments === 'function') {
+      const edgeMat = new THREE.LineBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.45 });
+      secGroup.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 25), edgeMat));
+    }
+    g.add(secGroup);
   }
   return g;
 }
@@ -580,14 +630,22 @@ function transitionToUnfold() {
   lowerSolid.max.set(r2Half, 0, r2Half);
   for (let n = 2; n <= N; n++) {
     const base = (n - 2) * 0.9;
+    const isOctRing = n === N;
     for (let g = -(n - 1); g <= n - 1; g++) {
       const edges = [[n, g, n - 1, g], [-n, g, -(n - 1), g], [g, n, g, n - 1], [g, -n, g, -(n - 1)]];
+      const delay = base + (((g % 3) + 3) % 3) * 0.07;
       for (const [tx, tz, px, pz] of edges) {
-        spawnFoldingCube({ px: px * cs, pz: pz * cs, tx: tx * cs, tz: tz * cs, delay: base + (((g % 3) + 3) % 3) * 0.07, dur: 0.42 });
+        if (isOctRing && Math.abs(g) === n - 1) {
+          spawnFoldingTriangle(tx, tz, px, pz, delay, 0.42);
+        } else {
+          spawnFoldingCube({ px: px * cs, pz: pz * cs, tx: tx * cs, tz: tz * cs, delay, dur: 0.42 });
+        }
       }
     }
-    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      spawnFoldingCube({ px: sx * n * cs, pz: sz * (n - 1) * cs, tx: sx * n * cs, tz: sz * n * cs, delay: base + 0.48, dur: 0.42 });
+    if (!isOctRing) {
+      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        spawnFoldingCube({ px: sx * n * cs, pz: sz * (n - 1) * cs, tx: sx * n * cs, tz: sz * n * cs, delay: base + 0.48, dur: 0.42 });
+      }
     }
   }
   sfxSnap();
@@ -600,13 +658,14 @@ function transitionToBossArena() {
   stage = 'fold_arena';
   stageTimer = 0;
 
-  // Upper octagon ring: 3 blocks above the inner 7x7, inner diameter 11 blocks, outer diameter 15 blocks
+  // Partitioned 4-section upper octagon ring: 1.5 blocks above the inner 7x7, inner diameter 11, outer diameter 15
   const cs = cfg.cubeSize;
   const ch = cfg.cubeHeight;
-  const ringY = (cfg.ringHeightBlocks ?? 3) * ch;
+  const ringY = (cfg.ringHeightBlocks ?? 1.5) * ch;
   const ringInnerR = ((cfg.ringInnerDiam ?? 11) * 0.5) * cs;
   const ringOuterR = ((cfg.ringOuterDiam ?? 15) * 0.5) * cs;
-  ringGroup = makeOctagonRingMesh(ringInnerR, ringOuterR, ch, cs);
+  const diagGap = (cfg.ringGapWidth ?? 5.0) * 0.5;
+  ringGroup = makePartitionedOctagonRing(ringInnerR, ringOuterR, ch, cs, diagGap);
   ringGroup.position.y = ringY;
   ringGroup.scale.set(0.35, 0.35, 0.35);
   arenaGroup.add(ringGroup);
@@ -614,9 +673,27 @@ function transitionToBossArena() {
   ringSolid = {
     min: new THREE.Vector3(-ringOuterR, ringY - ch, -ringOuterR),
     max: new THREE.Vector3(ringOuterR, ringY, ringOuterR),
-    oct: { cx: 0, cz: 0, innerR: ringInnerR, outerR: ringOuterR },
+    oct: { cx: 0, cz: 0, innerR: ringInnerR, outerR: ringOuterR, diagGap },
   };
   S.solids.push(ringSolid);
+
+  // 4 small lower launch ledges on cardinal edges of the lower octagon
+  for (const sgn of [-1, 1]) {
+    addLedge(0, 0, sgn * 5.9, 2.2, 1.15, 1.4, arenaGroup, 0);
+    addLedge(sgn * 5.9, 0, 0, 1.4, 1.15, 2.2, arenaGroup, 0);
+  }
+
+  // 8 small launch ledges on both sides of all 4 upper ring sections
+  const midR = (ringInnerR + ringOuterR) * 0.5;
+  const off = diagGap + 1.0;
+  const a = (midR + off) * Math.SQRT1_2;
+  const b = (midR - off) * Math.SQRT1_2;
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      addLedge(sx * a, 0, sz * b, 1.6, 1.15, 1.6, ringGroup, ringY);
+      addLedge(sx * b, 0, sz * a, 1.6, 1.15, 1.6, ringGroup, ringY);
+    }
+  }
 
   bossArt = addArt(createBossMech());
   bossArt.position.set(0, 0, 0);
@@ -972,6 +1049,7 @@ on('step', () => {
       const half = squareHalf();
       lowerSolid.min.set(-half, -cfg.cubeHeight, -half);
       lowerSolid.max.set(half, 0, half);
+      lowerSolid.oct = { cx: 0, cz: 0, innerR: 0, outerR: half };
       transitionToBossArena();
     }
     return;

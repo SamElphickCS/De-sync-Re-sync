@@ -12,8 +12,15 @@ import { effectiveDelay, computeEcho, isInvincible } from './desync.js';
 const STEP_UP = 0.65;
 export const octDist = (x, z) => Math.max(Math.abs(x), Math.abs(z), (Math.abs(x) + Math.abs(z)) * Math.SQRT1_2);
 function inOctXZ(px, pz, s) {
-  const d = octDist(px - s.oct.cx, pz - s.oct.cz);
-  return d + HALF_W > s.oct.innerR && d - HALF_W < s.oct.outerR;
+  const dx = px - s.oct.cx;
+  const dz = pz - s.oct.cz;
+  const d = octDist(dx, dz);
+  if (!(d + HALF_W > s.oct.innerR && d - HALF_W < s.oct.outerR)) return false;
+  if (s.oct.diagGap) {
+    const diagDiff = Math.abs(Math.abs(dx) - Math.abs(dz)) * Math.SQRT1_2;
+    if (diagDiff + HALF_W <= s.oct.diagGap) return false;
+  }
+  return true;
 }
 
 function terrainTopY(s, px, pz) {
